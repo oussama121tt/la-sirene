@@ -1,27 +1,23 @@
-import { ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
-import {
-  FastifyAdapter,
-  NestFastifyApplication,
-} from '@nestjs/platform-fastify';
+import { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AppModule } from './app.module.js';
+import { configureApp, createFastifyAdapter } from './app.setup.js';
+import { Env } from './config/env.validation.js';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
-    new FastifyAdapter({ logger: true }),
+    createFastifyAdapter({ logger: true }),
   );
+  await configureApp(app);
+  // Ferme proprement la base à l'arrêt (SIGINT, SIGTERM).
+  app.enableShutdownHooks();
 
-  app.setGlobalPrefix('api');
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-    }),
+  const config = app.get<ConfigService<Env, true>>(ConfigService);
+  await app.listen(
+    config.get('PORT', { infer: true }),
+    config.get('HOST', { infer: true }),
   );
-
-  const port = Number(process.env.PORT) || 3001;
-  await app.listen(port, '0.0.0.0');
 }
 await bootstrap();

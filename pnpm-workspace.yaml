@@ -1,3 +1,9 @@
 packages:
   - "apps/*"
   - "packages/*"
+
+# Seuls ces paquets peuvent exécuter un script d'installation.
+allowBuilds:
+  "@prisma/engines": true
+  esbuild: true
+  prisma: true

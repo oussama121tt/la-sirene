@@ -7,6 +7,12 @@ export default defineConfig({
   test: {
     globals: true,
     root: './',
-    include: ['**/*.spec.ts'],
+    // Tout : unitaires, e2e et intégration. Les deux derniers demandent
+    // `docker compose up -d` et un apps/api/.env.
+    include: [
+      'src/**/*.spec.ts',
+      'test/**/*.e2e-spec.ts',
+      'test/**/*.int-spec.ts',
+    ],
   },
 });

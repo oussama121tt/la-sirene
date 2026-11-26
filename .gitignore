@@ -8,3 +8,6 @@ coverage
 .turbo
 
 *.tsbuildinfo
+
+# Client Prisma généré
+apps/api/src/generated/

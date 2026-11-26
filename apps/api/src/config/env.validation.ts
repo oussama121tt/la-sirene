@@ -1,0 +1,108 @@
+import { plainToInstance, Type } from 'class-transformer';
+import {
+  IsInt,
+  IsString,
+  Matches,
+  Max,
+  Min,
+  MinLength,
+  validateSync,
+  ValidateBy,
+} from 'class-validator';
+import { isIP } from 'node:net';
+
+export function parseOrigins(value: string): string[] {
+  return value.split(',').map((origin) => origin.trim());
+}
+
+// Une origine exacte : schéma + hôte + port, sans chemin ni joker.
+function isOrigin(value: string): boolean {
+  const url = URL.parse(value);
+  return (
+    url !== null &&
+    ['http:', 'https:'].includes(url.protocol) &&
+    url.origin === value
+  );
+}
+
+function Check(
+  name: string,
+  validate: (value: string) => boolean,
+  message: string,
+) {
+  return ValidateBy({
+    name,
+    validator: {
+      validate: (value) => typeof value === 'string' && validate(value),
+      defaultMessage: () => message,
+    },
+  });
+}
+
+export class Env {
+  @Type(() => Number)
+  @IsInt({ message: 'doit être un entier' })
+  @Min(1, { message: 'doit être entre 1 et 65535' })
+  @Max(65535, { message: 'doit être entre 1 et 65535' })
+  PORT: number;
+
+  @Check(
+    'host',
+    (v) => v === 'localhost' || isIP(v) !== 0,
+    'doit être une adresse IP ou « localhost »',
+  )
+  HOST: string;
+
+  @Matches(/^postgres(ql)?:\/\/.+/, {
+    message: 'doit être une URL postgresql://',
+  })
+  DATABASE_URL: string;
+
+  @Check(
+    'httpUrl',
+    (v) => ['http:', 'https:'].includes(URL.parse(v)?.protocol ?? ''),
+    'doit être une URL http(s)',
+  )
+  MEILI_HOST: string;
+
+  @IsString({ message: 'est obligatoire' })
+  @MinLength(16, { message: 'doit contenir au moins 16 caractères' })
+  MEILI_API_KEY: string;
+
+  @Check(
+    'origins',
+    (v) => parseOrigins(v).every(isOrigin),
+    'doit être une liste d’origines séparées par des virgules, ex. http://localhost:3000 (sans « / » final ni « * »)',
+  )
+  CORS_ORIGINS: string;
+
+  // Limitation de débit (facultatif).
+  @Type(() => Number)
+  @IsInt({ message: 'doit être un entier' })
+  @Min(1, { message: 'doit être supérieur ou égal à 1' })
+  THROTTLE_LIMIT: number = 100;
+
+  @Type(() => Number)
+  @IsInt({ message: 'doit être un entier' })
+  @Min(1000, { message: 'doit être supérieur ou égal à 1000' })
+  THROTTLE_TTL_MS: number = 60_000;
+}
+
+export function validateEnv(config: Record<string, unknown>): Env {
+  const env = plainToInstance(Env, config);
+  const errors = validateSync(env);
+  if (errors.length > 0) {
+    // On ne cite jamais les valeurs reçues : elles peuvent être secrètes.
+    const lines = errors.map((error) => {
+      const reason =
+        config[error.property] === undefined
+          ? 'variable manquante'
+          : Object.values(error.constraints ?? {})[0];
+      return `  - ${error.property} : ${reason}`;
+    });
+    throw new Error(
+      `Configuration invalide, l'API refuse de démarrer (voir apps/api/.env.example) :\n${lines.join('\n')}`,
+    );
+  }
+  return env;
+}
