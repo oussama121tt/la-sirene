@@ -10,6 +10,6 @@
       "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
     },
     "lint": {},
-    "test": {}
+    "test": { "cache": false }
   }
 }

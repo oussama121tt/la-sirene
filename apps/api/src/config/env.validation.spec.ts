@@ -15,7 +15,13 @@ describe('validateEnv', () => {
     const env = validateEnv(valid);
     expect(env.PORT).toBe(3001);
     expect(env.THROTTLE_LIMIT).toBe(100);
+    expect(env.SESSION_MAX_AGE_MINUTES).toBe(480);
+    expect(env.SESSION_IDLE_MINUTES).toBe(30);
     expect(env.THROTTLE_TTL_MS).toBe(60_000);
+  });
+
+  it('traite un NODE_ENV absent comme la production', () => {
+    expect(validateEnv(valid).NODE_ENV).toBe('production');
   });
 
   it.each(Object.keys(valid))('refuse si %s manque', (key) => {
@@ -34,6 +40,9 @@ describe('validateEnv', () => {
     ['CORS_ORIGINS', '*'],
     ['CORS_ORIGINS', 'http://localhost:3000/'],
     ['THROTTLE_LIMIT', '0'],
+    ['SESSION_MAX_AGE_MINUTES', '481'],
+    ['SESSION_IDLE_MINUTES', '31'],
+    ['NODE_ENV', 'prod'],
   ])('refuse %s=%s', (key, value) => {
     expect(() => validateEnv({ ...valid, [key]: value })).toThrow(key);
   });

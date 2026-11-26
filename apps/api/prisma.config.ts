@@ -5,7 +5,8 @@ import { defineConfig } from 'prisma/config';
 process.env.CHECKPOINT_DISABLE = '1';
 
 // Prisma 7 ne lit plus .env tout seul. Node sait le faire sans dépendance.
-if (existsSync('.env')) {
+// Une DATABASE_URL déjà définie (tests) a la priorité : .env n'est pas lu.
+if (!process.env.DATABASE_URL && existsSync('.env')) {
   process.loadEnvFile('.env');
 }
 

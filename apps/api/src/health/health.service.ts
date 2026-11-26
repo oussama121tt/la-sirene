@@ -35,12 +35,15 @@ export class HealthService {
     await this.prisma.$queryRaw`SELECT 1`;
   }
 
+  // Requête qui exige la clé : /health répondrait même avec une clé fausse.
   private async checkSearch() {
     const url = new URL(
-      '/health',
+      '/indexes?limit=1',
       this.config.get('MEILI_HOST', { infer: true }),
     );
+    const key = this.config.get('MEILI_API_KEY', { infer: true });
     const response = await fetch(url, {
+      headers: { authorization: `Bearer ${key}` },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!response.ok) {

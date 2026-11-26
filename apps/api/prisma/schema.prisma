@@ -207,6 +207,24 @@ model AdminUser {
   updatedAt        DateTime  @updatedAt @db.Timestamptz(3)
 
   loginLogs LoginLog[]
+  sessions  AdminSession[]
+}
+
+model AdminSession {
+  id          String    @id @default(cuid())
+  adminUserId String
+  // SHA-256 du jeton. Le jeton en clair n'est jamais stocké.
+  tokenHash   String    @unique
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  lastSeenAt  DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt   DateTime  @db.Timestamptz(3)
+  revokedAt   DateTime? @db.Timestamptz(3)
+  ip          String?
+  userAgent   String?
+
+  adminUser AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+
+  @@index([adminUserId])
 }
 
 model AuditLog {

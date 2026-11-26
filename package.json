@@ -3,12 +3,15 @@
   "private": true,
   "packageManager": "pnpm@12.23.0",
   "scripts": {
-    "dev": "turbo run dev",
-    "build": "turbo run build",
-    "lint": "turbo run lint",
-    "test": "turbo run test"
+    "dev": "TURBO_TELEMETRY_DISABLED=1 turbo run dev",
+    "build": "TURBO_TELEMETRY_DISABLED=1 turbo run build",
+    "lint": "TURBO_TELEMETRY_DISABLED=1 turbo run lint",
+    "test": "TURBO_TELEMETRY_DISABLED=1 turbo run test"
   },
   "devDependencies": {
     "turbo": "^2.11.13"
+  },
+  "engines": {
+    "node": ">=24 <25"
   }
 }

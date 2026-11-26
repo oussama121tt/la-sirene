@@ -11,6 +11,8 @@ export class PrismaService
 {
   constructor(config: ConfigService<Env, true>) {
     super({
+      // Messages d'erreur courts : moins de données dans les logs.
+      errorFormat: 'minimal',
       adapter: new PrismaPg({
         connectionString: config.get('DATABASE_URL', { infer: true }),
         // Sans cela, pg attend indéfiniment une base injoignable.

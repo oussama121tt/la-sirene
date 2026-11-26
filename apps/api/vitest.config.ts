@@ -7,12 +7,16 @@ export default defineConfig({
   test: {
     globals: true,
     root: './',
-    // Tout : unitaires, e2e et intégration. Les deux derniers demandent
-    // `docker compose up -d` et un apps/api/.env.
+    // Tout : unitaires, e2e et intégration. Demande `docker compose up -d`
+    // et un apps/api/.env.test.
     include: [
       'src/**/*.spec.ts',
       'test/**/*.e2e-spec.ts',
       'test/**/*.int-spec.ts',
     ],
+    globalSetup: ['./test/global-setup.ts'],
+    setupFiles: ['./test/setup-env.ts'],
+    // Une seule base de test : un fichier à la fois.
+    fileParallelism: false,
   },
 });

@@ -1,5 +1,6 @@
 // Réglages communs à main.ts et aux tests, pour que les tests vérifient
 // exactement ce qui tourne en vrai.
+import fastifyCookie from '@fastify/cookie';
 import helmet from '@fastify/helmet';
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -12,7 +13,7 @@ import { Env, parseOrigins } from './config/env.validation.js';
 export const BODY_LIMIT_BYTES = 1024 * 1024;
 
 export function createFastifyAdapter(
-  options: { logger?: boolean } = {},
+  options: { logger?: boolean | { stream: NodeJS.WritableStream } } = {},
 ): FastifyAdapter {
   return new FastifyAdapter({
     logger: options.logger ?? false,
@@ -35,6 +36,8 @@ export async function configureApp(app: NestFastifyApplication) {
       },
     },
   });
+
+  await app.register(fastifyCookie);
 
   app.enableCors({
     origin: parseOrigins(config.get('CORS_ORIGINS', { infer: true })),

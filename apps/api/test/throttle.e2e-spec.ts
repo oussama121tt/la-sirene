@@ -7,7 +7,7 @@ describe('Limitation de débit (e2e)', () => {
 
   beforeAll(async () => {
     vi.stubEnv('THROTTLE_LIMIT', '3');
-    app = await createTestApp();
+    app = await createTestApp({ throttling: true });
   });
 
   afterAll(async () => {

@@ -2,6 +2,9 @@ packages:
   - "apps/*"
   - "packages/*"
 
+# Shell intégré à pnpm : « VAR=1 commande » marche aussi sous Windows.
+shellEmulator: true
+
 # Seuls ces paquets peuvent exécuter un script d'installation.
 allowBuilds:
   "@prisma/engines": true

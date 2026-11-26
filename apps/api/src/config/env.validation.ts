@@ -1,5 +1,6 @@
 import { plainToInstance, Type } from 'class-transformer';
 import {
+  IsIn,
   IsInt,
   IsString,
   Matches,
@@ -75,6 +76,25 @@ export class Env {
     'doit être une liste d’origines séparées par des virgules, ex. http://localhost:3000 (sans « / » final ni « * »)',
   )
   CORS_ORIGINS: string;
+
+  // Absent : « production », pour que les cookies soient Secure par défaut.
+  @IsIn(['development', 'test', 'production'], {
+    message: 'doit valoir development, test ou production',
+  })
+  NODE_ENV: string = 'production';
+
+  // Sessions admin : 8 h au maximum, 30 min d'inactivité au maximum.
+  @Type(() => Number)
+  @IsInt({ message: 'doit être un entier' })
+  @Min(1, { message: 'doit être entre 1 et 480' })
+  @Max(480, { message: 'doit être entre 1 et 480' })
+  SESSION_MAX_AGE_MINUTES: number = 480;
+
+  @Type(() => Number)
+  @IsInt({ message: 'doit être un entier' })
+  @Min(1, { message: 'doit être entre 1 et 30' })
+  @Max(30, { message: 'doit être entre 1 et 30' })
+  SESSION_IDLE_MINUTES: number = 30;
 
   // Limitation de débit (facultatif).
   @Type(() => Number)

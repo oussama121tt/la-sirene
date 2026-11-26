@@ -68,10 +68,16 @@ describe('API (e2e)', () => {
   });
 
   it('refuse un corps de plus de 1 Mo (413)', async () => {
-    await http()
-      .post('/api/test/echo')
-      .send({ data: 'a'.repeat(1024 * 1024) })
-      .expect(413);
+    // inject : sans réseau, la connexion ne peut pas être coupée en plein envoi.
+    const res = await app
+      .getHttpAdapter()
+      .getInstance()
+      .inject({
+        method: 'POST',
+        url: '/api/test/echo',
+        payload: { data: 'a'.repeat(1024 * 1024) },
+      });
+    expect(res.statusCode).toBe(413);
   });
 
   it('ne détaille jamais une erreur 500', async () => {
