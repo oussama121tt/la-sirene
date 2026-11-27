@@ -23,7 +23,13 @@
       "cache": false,
       "dependsOn": [
         "^build"
+      ],
+      "passThroughEnv": [
+        "CI",
+        "E2E_BROWSER_CHANNEL",
+        "PLAYWRIGHT_BROWSERS_PATH"
       ]
-    }
+    },
+    "typecheck": {}
   }
 }

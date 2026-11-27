@@ -43,16 +43,28 @@ Le fichier source est `assets/logo-la-sirene.png`. Après l'avoir remplacé,
 ## Vérifications
 
 ```sh
-pnpm build
-pnpm lint
-pnpm test          # unitaires, composants et API (Docker lancé)
-pnpm test:e2e      # parcours de connexion, sur un écran de téléphone
+pnpm verify        # lint, types, tests et build (Docker lancé)
+pnpm test:e2e      # parcours sur un écran de téléphone
 ```
 
 `pnpm test:e2e` utilise Microsoft Edge, déjà installé sous Windows (autre
 navigateur : variable `E2E_BROWSER_CHANNEL`). Il démarre sa propre API sur la
 base `peche_test` : **arrêter `pnpm dev` avant**, sinon il refuse de démarrer.
 Il demande `apps/api/.env.test`.
+
+## Intégration continue
+
+`.github/workflows/ci.yml` s'exécute à chaque envoi et pull request vers `main` :
+installation, migration d'une base de test, lint, types, tests, build, Playwright
+(Chromium) et audit des dépendances. Une faille haute ou critique dans une
+dépendance de production fait échouer la CI. Elle n'utilise aucun secret : les
+valeurs du workflow sont fictives. En cas d'échec, le rapport Playwright est
+joint à l'exécution.
+
+Les actions sont épinglées par commit. Dependabot (`.github/dependabot.yml`)
+propose chaque semaine les mises à jour npm et GitHub Actions.
+
+Avant d'envoyer : `pnpm verify`, puis `pnpm test:e2e`.
 
 ## Tester depuis un téléphone
 
@@ -86,6 +98,7 @@ Le projet n'envoie pas de télémétrie.
   fois par machine : `pnpm exec turbo telemetry disable`.
 - **Next.js** : `NEXT_TELEMETRY_DISABLED=1` dans les scripts des fronts.
 - **Prisma** : désactivée dans `apps/api/prisma.config.ts`.
+- **Meilisearch** : `MEILI_NO_ANALYTICS` dans `docker-compose.yml` et la CI.
 
 ## À faire avant la mise en ligne
 

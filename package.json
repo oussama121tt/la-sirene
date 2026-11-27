@@ -7,8 +7,10 @@
     "build": "TURBO_TELEMETRY_DISABLED=1 turbo run build",
     "lint": "TURBO_TELEMETRY_DISABLED=1 turbo run lint",
     "test": "TURBO_TELEMETRY_DISABLED=1 turbo run test",
-    "test:e2e": "TURBO_TELEMETRY_DISABLED=1 turbo run test:e2e --concurrency=1",
-    "logo": "node scripts/generate-logo.mjs"
+    "test:e2e": "TURBO_TELEMETRY_DISABLED=1 turbo run test:e2e --concurrency=1 --filter=admin --filter=boutique",
+    "logo": "node scripts/generate-logo.mjs",
+    "typecheck": "TURBO_TELEMETRY_DISABLED=1 turbo run typecheck",
+    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
   },
   "devDependencies": {
     "sharp": "^0.35.5",

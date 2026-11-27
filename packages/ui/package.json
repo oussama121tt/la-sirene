@@ -13,8 +13,9 @@
     "./skeleton": "./src/skeleton.tsx"
   },
   "scripts": {
-    "lint": "oxlint src/ && tsc --noEmit",
-    "test": "vitest run"
+    "lint": "oxlint src/",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",

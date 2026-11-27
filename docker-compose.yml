@@ -22,6 +22,8 @@ services:
       - "127.0.0.1:7700:7700"
     environment:
       MEILI_ENV: development
+      # Pas de télémétrie.
+      MEILI_NO_ANALYTICS: "true"
       MEILI_MASTER_KEY: ${MEILI_MASTER_KEY}
     volumes:
       - meili_data:/meili_data

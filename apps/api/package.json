@@ -14,7 +14,7 @@
     "start:dev": "prisma generate && nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
-    "lint": "oxlint --type-aware src/ test/",
+    "lint": "prisma generate && oxlint --type-aware src/ test/",
     "test": "prisma generate && vitest run",
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
@@ -24,7 +24,8 @@
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
     "admin:create": "prisma generate && tsx src/cli/admin-create.ts",
-    "e2e:server": "pnpm build && tsx test/e2e-prepare.ts && node test/e2e-start.mjs"
+    "e2e:server": "pnpm build && tsx test/e2e-prepare.ts && node test/e2e-start.mjs",
+    "typecheck": "prisma generate && tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",
