@@ -2,13 +2,13 @@
 
 import { Button } from '@la-sirene/ui/button';
 import { cn } from '@la-sirene/ui/cn';
+import { PasswordInput } from '@la-sirene/ui/password-input';
 import { useState, type FormEvent } from 'react';
 import { api, ApiError } from '../lib/api';
 import { errorMessage } from '../lib/error-message';
 import { passwordRules } from '../lib/password-rules';
 import { useHydrated } from '../lib/use-hydrated';
 import { Alert } from './alert';
-import { PasswordInput } from './password-input';
 
 export function PasswordForm() {
   const hydrated = useHydrated();

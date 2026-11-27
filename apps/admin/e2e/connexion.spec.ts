@@ -60,3 +60,37 @@ test('sans session, /tableau-de-bord redirige vers /login', async ({
   await page.goto('/tableau-de-bord');
   await expect(page).toHaveURL('/login');
 });
+
+test('l’icône d’œil affiche puis masque le mot de passe', async ({ page }) => {
+  await page.goto('/login');
+  const field = page.getByLabel('Mot de passe', { exact: true });
+  const show = page.getByRole('button', { name: 'Afficher le mot de passe' });
+  const hide = page.getByRole('button', { name: 'Masquer le mot de passe' });
+  await field.fill(E2E_ADMIN.password);
+  await expect(field).toHaveAttribute('type', 'password');
+
+  // Zone touchable de 44 px, placée à l'intérieur du champ, à droite.
+  const button = (await show.boundingBox())!;
+  const input = (await field.boundingBox())!;
+  expect(button.width).toBe(44);
+  expect(button.height).toBe(44);
+  expect(button.x + button.width).toBeCloseTo(input.x + input.width, 0);
+  expect(button.y).toBeCloseTo(input.y, 0);
+  await expect(field).toHaveCSS('padding-right', '48px');
+
+  await show.click();
+  await expect(field).toHaveAttribute('type', 'text');
+  await expect(hide).toHaveAttribute('aria-pressed', 'true');
+  await hide.click();
+  await expect(field).toHaveAttribute('type', 'password');
+
+  // Au clavier : Tab depuis le champ, puis Entrée et Espace.
+  await field.focus();
+  await page.keyboard.press('Tab');
+  await expect(show).toBeFocused();
+  await expect(show).toHaveCSS('outline-style', 'solid');
+  await page.keyboard.press('Enter');
+  await expect(field).toHaveAttribute('type', 'text');
+  await page.keyboard.press('Space');
+  await expect(field).toHaveAttribute('type', 'password');
+});

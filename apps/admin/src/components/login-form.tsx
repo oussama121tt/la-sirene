@@ -2,13 +2,13 @@
 
 import { Button } from '@la-sirene/ui/button';
 import { Input } from '@la-sirene/ui/input';
+import { PasswordInput } from '@la-sirene/ui/password-input';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { api, ApiError } from '../lib/api';
 import { errorMessage } from '../lib/error-message';
 import { useHydrated } from '../lib/use-hydrated';
 import { Alert } from './alert';
-import { PasswordInput } from './password-input';
 
 export function LoginForm() {
   const router = useRouter();

@@ -15,6 +15,11 @@
     font-family: var(--font-display);
   }
 
+  /* Edge ajoute son propre œil : on garde uniquement le nôtre. */
+  input::-ms-reveal {
+    display: none;
+  }
+
   /* Focus toujours visible au clavier. */
   :focus-visible {
     outline: 3px solid var(--color-brand-teal);
