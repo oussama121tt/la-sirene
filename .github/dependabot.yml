@@ -5,10 +5,15 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    open-pull-requests-limit: 5
-    # Les mises à jour mineures et correctives sont regroupées.
+    # Les versions majeures se font à la main. Cette règle ne bloque pas les
+    # mises à jour de sécurité.
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+    # Mineures et correctifs : une seule pull request par semaine.
     groups:
       mineures-et-correctifs:
+        patterns: ['*']
         update-types: [minor, patch]
 
   - package-ecosystem: github-actions
