@@ -1,5 +1,6 @@
 import { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { CATEGORY_NAMES, seed } from '../prisma/seed-data.js';
+import { AttributesService } from '../src/attributes/attributes.service.js';
 import { StorageService } from '../src/media/storage.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { resetCatalog } from './catalog-reset.js';
@@ -30,6 +31,7 @@ describe('Seed (intégration)', () => {
     variants: await prisma.productVariant.count(),
     movements: await prisma.stockMovement.count(),
     images: await prisma.productImage.count(),
+    attributes: await prisma.attributeDefinition.count(),
   });
 
   it('relancé deux fois, ne crée aucun doublon', async () => {
@@ -40,12 +42,13 @@ describe('Seed (intégration)', () => {
     expect(await counts()).toEqual(first);
     expect(first).toEqual({
       categories: 20,
-      brands: 2,
+      brands: 14,
       products: 3,
       links: 6,
       variants: 5,
       movements: 4,
       images: 4,
+      attributes: 34,
     });
   });
 
@@ -78,6 +81,59 @@ describe('Seed (intégration)', () => {
     expect(await prisma.category.count()).toBe(20);
     await resetCatalog(prisma);
     await seed(prisma, storage);
+  });
+
+  it('conserve une marque renommée et une caractéristique modifiée', async () => {
+    const brand = await prisma.brand.update({
+      where: { slug: 'shimano' },
+      data: { name: 'Shimano Tunisie', isActive: false },
+    });
+    // Slug changé : reconnue par son nom.
+    await prisma.brand.update({
+      where: { slug: 'daiwa' },
+      data: { slug: 'daiwa-japon' },
+    });
+    const attribute = await prisma.attributeDefinition.findFirstOrThrow({
+      where: { key: 'materiau' },
+    });
+    await prisma.attributeDefinition.update({
+      where: { id: attribute.id },
+      data: { label: 'Matière' },
+    });
+
+    await seed(prisma, storage);
+
+    expect(
+      await prisma.brand.findUniqueOrThrow({ where: { id: brand.id } }),
+    ).toMatchObject({ name: 'Shimano Tunisie', isActive: false });
+    expect(await prisma.brand.count()).toBe(14);
+    expect(await prisma.attributeDefinition.count()).toBe(34);
+    expect(
+      (
+        await prisma.attributeDefinition.findUniqueOrThrow({
+          where: { id: attribute.id },
+        })
+      ).label,
+    ).toBe('Matière');
+    await resetCatalog(prisma);
+    await seed(prisma, storage);
+  });
+
+  it('crée des valeurs de démonstration valides', async () => {
+    const products = await prisma.product.findMany({
+      include: { categories: true, variants: true },
+    });
+    const attributes = app.get(AttributesService);
+    for (const product of products) {
+      const ids = product.categories.map((link) => link.categoryId);
+      const check = async (level: 'PRODUCT' | 'VARIANT', values: unknown) =>
+        (await attributes.validate(ids, level, values as object as never))
+          .errors;
+      expect(await check('PRODUCT', product.attributes)).toEqual({});
+      for (const variant of product.variants) {
+        expect(await check('VARIANT', variant.attributes)).toEqual({});
+      }
+    }
   });
 
   it('respecte l’ordre demandé', async () => {

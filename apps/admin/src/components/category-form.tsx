@@ -3,7 +3,7 @@
 import { Button } from '@la-sirene/ui/button';
 import { Input } from '@la-sirene/ui/input';
 import { Switch } from '@la-sirene/ui/switch';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent } from 'react';
 import { ApiError } from '../lib/api';
 import {
   categoriesApi,
@@ -15,50 +15,7 @@ import { errorMessage } from '../lib/error-message';
 import { slugify } from '../lib/slugify';
 import { Alert } from './alert';
 import { CategoryPhoto } from './category-photo';
-
-const CONTROL =
-  'min-h-11 w-full rounded-ui border border-ink/60 bg-white px-3 text-base aria-invalid:border-brand-orange-dark disabled:opacity-60';
-
-type Errors = Record<string, string>;
-
-function Field({
-  name,
-  label,
-  errors,
-  hint,
-  children,
-}: {
-  name: string;
-  label: string;
-  errors: Errors;
-  hint?: string;
-  children: (props: {
-    id: string;
-    'aria-invalid': boolean;
-    'aria-describedby': string;
-  }) => ReactNode;
-}) {
-  const id = `category-${name}`;
-  return (
-    <div className="space-y-1">
-      <label htmlFor={id} className="block font-semibold">
-        {label}
-      </label>
-      {children({
-        id,
-        'aria-invalid': Boolean(errors[name]),
-        'aria-describedby': `${id}-info`,
-      })}
-      <p id={`${id}-info`} className="text-sm">
-        {errors[name] ? (
-          <span className="text-brand-orange-dark">{errors[name]}</span>
-        ) : (
-          <span className="text-stock-order">{hint}</span>
-        )}
-      </p>
-    </div>
-  );
-}
+import { CONTROL, Field, type Errors } from './field';
 
 export function CategoryForm({
   category,

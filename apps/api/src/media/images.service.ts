@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { ProcessedImage, WIDTHS } from './image-processor.js';
 import { StorageService } from './storage.service.js';
 
-export type ImageFolder = 'categories' | 'products';
+export type ImageFolder = 'categories' | 'products' | 'brands';
 
 /** URL des trois formats, par largeur maximale en pixels. */
 export type ImageUrls = Record<`${(typeof WIDTHS)[number]}`, string>;

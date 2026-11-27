@@ -194,3 +194,88 @@ test('ajouter, remplacer puis supprimer la photo d’une catégorie', async () =
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   await expect(thumbnail).toBeHidden();
 });
+
+// Navigation par le menu : aucun rechargement, donc un seul jeton CSRF.
+async function menu(name: string) {
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page
+    .getByRole('dialog', { name: 'Menu' })
+    .getByRole('link', { name })
+    .click();
+}
+
+test('créer une marque avec son logo', async () => {
+  await menu('Marques');
+  await page.getByRole('button', { name: 'Nouvelle marque' }).click();
+  await page.getByLabel('Nom').fill('Marque Bout en Bout');
+  await expect(page.getByLabel('Slug')).toHaveValue('marque-bout-en-bout');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(row('Marque Bout en Bout')).toContainText('0 produit');
+
+  await page
+    .getByRole('button', { name: 'Modifier Marque Bout en Bout' })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Modifier la marque' });
+  await dialog
+    .locator('input[type="file"]')
+    .setInputFiles(await makePhoto('#144e76'));
+  await loaded(dialog.getByRole('img', { name: 'Logo actuel de la marque' }));
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await loaded(row('Marque Bout en Bout').getByTestId('logo'));
+
+  await page.getByLabel('Rechercher une marque').fill('bout en');
+  await expect(page.getByRole('listitem')).toHaveCount(1);
+});
+
+test('caractéristiques de Cannes : ajout, ordre et refus', async () => {
+  await menu('Catégories');
+  await page.getByRole('tab', { name: 'Familles' }).click();
+  await page.getByRole('link', { name: 'Caractéristiques de Cannes' }).click();
+  await expect(row('Matériau')).toContainText('Un choix');
+
+  await page.getByRole('button', { name: 'Nouvelle caractéristique' }).click();
+  const create = page.getByRole('dialog', {
+    name: 'Nouvelle caractéristique',
+  });
+  await create.getByLabel('Libellé').fill('Action');
+  await create.getByLabel('Type').selectOption('SELECT');
+  // Seuls les champs utiles au type sont affichés.
+  await expect(create.getByLabel('Minimum')).toHaveCount(0);
+  for (const option of ['Pointe', 'Semi-parabolique', 'Parabolique']) {
+    await create.getByLabel('Nouvelle option').fill(option);
+    await create.getByLabel('Nouvelle option').press('Enter');
+  }
+  await create
+    .getByRole('button', { name: 'Monter l’option Parabolique' })
+    .click();
+  await create.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(row('Action')).toContainText('Un choix');
+
+  // L'ordre des options est conservé.
+  await page.getByRole('button', { name: 'Modifier Action' }).click();
+  await expect(page.getByLabel('Nom de l’option 2')).toHaveValue('Parabolique');
+  await page.getByRole('button', { name: 'Fermer' }).click();
+
+  // Les flèches réordonnent les caractéristiques.
+  const order = () =>
+    page
+      .getByRole('main')
+      .getByRole('listitem')
+      .evaluateAll((items) => items.map((i) => i.getAttribute('aria-label')));
+  expect((await order()).slice(-2)).toEqual(['Poids', 'Action']);
+  await page.getByRole('button', { name: 'Monter Action' }).click();
+  await expect
+    .poll(async () => (await order()).slice(-2))
+    .toEqual(['Action', 'Poids']);
+
+  // « Matériau » est utilisé par les cannes de démonstration.
+  await page.getByRole('button', { name: 'Modifier Matériau' }).click();
+  const edit = page.getByRole('dialog', {
+    name: 'Modifier la caractéristique',
+  });
+  await edit.getByLabel('Type').selectOption('TEXT');
+  await edit.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(edit.getByRole('alert')).toContainText(
+    'Impossible de changer le type de « Matériau » : 2 produits l’utilisent.',
+  );
+});

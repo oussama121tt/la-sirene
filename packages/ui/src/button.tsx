@@ -4,7 +4,7 @@ import { cn } from './cn';
 
 export const buttonVariants = cva(
   // 44 px minimum de zone touchable. Seuls transform et opacity sont animés.
-  'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-ui px-4 py-2 text-base font-semibold transition-[transform,opacity] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60',
+  'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-ui wrap-normal px-4 py-2 text-base font-semibold transition-[transform,opacity] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60',
   {
     variants: {
       variant: {

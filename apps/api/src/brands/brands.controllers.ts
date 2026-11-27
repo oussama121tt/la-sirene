@@ -1,0 +1,82 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Header,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Req,
+} from '@nestjs/common';
+import { Roles } from '../auth/decorators.js';
+import type { AdminRequest } from '../auth/http.js';
+import { PUBLIC_CACHE } from '../categories/categories.controller.js';
+import { actorOf } from '../common/audit.js';
+import { readImages } from '../media/read-uploads.js';
+import type { UploadRequest } from '../media/read-uploads.js';
+import { UploadThrottle } from '../media/upload-throttle.js';
+import { CreateBrandDto, UpdateBrandDto } from './brands.dto.js';
+import { BrandsService } from './brands.service.js';
+
+@Controller('brands')
+export class BrandsController {
+  constructor(private readonly brands: BrandsService) {}
+
+  @Get()
+  @Header('Cache-Control', PUBLIC_CACHE)
+  list() {
+    return this.brands.publicList();
+  }
+}
+
+// Session et CSRF sont exigés par les guards globaux.
+@Roles('ADMIN', 'CATALOG')
+@Controller('admin/brands')
+export class AdminBrandsController {
+  constructor(private readonly brands: BrandsService) {}
+
+  @Get()
+  list() {
+    return this.brands.adminList();
+  }
+
+  @Post()
+  create(@Body() body: CreateBrandDto, @Req() request: AdminRequest) {
+    return this.brands.create(body, actorOf(request));
+  }
+
+  @Patch(':id')
+  update(
+    @Param('id') id: string,
+    @Body() body: UpdateBrandDto,
+    @Req() request: AdminRequest,
+  ) {
+    return this.brands.update(id, body, actorOf(request));
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async remove(@Param('id') id: string, @Req() request: AdminRequest) {
+    await this.brands.remove(id, actorOf(request));
+  }
+
+  @Put(':id/logo')
+  @UploadThrottle()
+  async setLogo(
+    @Param('id') id: string,
+    @Req() request: AdminRequest & UploadRequest,
+  ) {
+    const [image] = await readImages(request, 1);
+    return this.brands.setLogo(id, image, actorOf(request));
+  }
+
+  @Delete(':id/logo')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async removeLogo(@Param('id') id: string, @Req() request: AdminRequest) {
+    await this.brands.removeLogo(id, actorOf(request));
+  }
+}

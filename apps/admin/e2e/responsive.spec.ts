@@ -33,9 +33,35 @@ for (const width of CHECKED_WIDTHS) {
 
       test('pages protégées', async ({ page }) => {
         for (const route of ADMIN_ROUTES.filter((r) => r.auth)) {
-          await open(page, route.path, route.heading);
+          if (route.from) {
+            await page.goto(route.from.page);
+            await page.getByRole('tab', { name: route.from.tab }).click();
+            await page.getByRole('link', { name: route.from.link }).click();
+            await expect(
+              page.getByRole('heading', { name: route.heading }),
+            ).toBeVisible();
+          } else {
+            await open(page, route.path, route.heading);
+          }
           await check(page, width, route.path);
         }
+      });
+
+      test('formulaires de marque et de caractéristique', async ({ page }) => {
+        await open(page, '/marques', 'Marques');
+        await page.getByRole('button', { name: 'Modifier Shimano' }).click();
+        await check(page, width, 'formulaire de marque');
+        await page.keyboard.press('Escape');
+
+        await open(page, '/categories', 'Catégories');
+        await page.getByRole('tab', { name: 'Familles' }).click();
+        await page
+          .getByRole('link', { name: 'Caractéristiques de Cannes' })
+          .click();
+        // Une liste de choix : le formulaire le plus chargé.
+        await page.getByRole('button', { name: 'Modifier Matériau' }).click();
+        await expect(page.getByLabel('Nom de l’option 3')).toBeVisible();
+        await check(page, width, 'formulaire de caractéristique');
       });
 
       test('listes, menu et panneaux', async ({ page }) => {

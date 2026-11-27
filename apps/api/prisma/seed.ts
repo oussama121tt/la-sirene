@@ -30,6 +30,19 @@ try {
       `${type} (${list.length}) : ${list.map((c) => c.slug).join(', ')}`,
     );
   }
+  const families = await prisma.category.findMany({
+    where: { attributeDefinitions: { some: {} } },
+    orderBy: { position: 'asc' },
+    include: { attributeDefinitions: { orderBy: { position: 'asc' } } },
+  });
+  for (const family of families) {
+    console.log(
+      `${family.name} : ${family.attributeDefinitions.map((a) => a.key).join(', ')}`,
+    );
+  }
+  console.log(
+    `Marques : ${(await prisma.brand.findMany({ orderBy: { position: 'asc' } })).map((b) => b.name).join(', ')}`,
+  );
   console.log(
     `Seed terminé : ${categories.length} catégories, ` +
       `${await prisma.brand.count()} marques, ` +

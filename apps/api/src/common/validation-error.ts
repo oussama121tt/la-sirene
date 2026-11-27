@@ -1,15 +1,22 @@
 import { BadRequestException } from '@nestjs/common';
 import type { ValidationError } from 'class-validator';
 
+function firstMessage(error: ValidationError): string {
+  const own = Object.values(error.constraints ?? {})[0];
+  if (own) {
+    return own;
+  }
+  return error.children?.length
+    ? firstMessage(error.children[0])
+    : 'Valeur invalide.';
+}
+
 /** Un message par champ, pour l'afficher sous le champ concerné. */
 export function validationError(errors: ValidationError[]) {
   return new BadRequestException({
     message: 'Données invalides.',
     errors: Object.fromEntries(
-      errors.map((error) => [
-        error.property,
-        Object.values(error.constraints ?? {})[0] ?? 'Valeur invalide.',
-      ]),
+      errors.map((error) => [error.property, firstMessage(error)]),
     ),
   });
 }

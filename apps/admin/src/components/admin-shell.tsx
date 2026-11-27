@@ -20,6 +20,7 @@ interface Entry {
 const ENTRIES: Entry[] = [
   { href: '/tableau-de-bord', label: 'Tableau de bord' },
   { href: '/categories', label: 'Catégories', roles: ['ADMIN', 'CATALOG'] },
+  { href: '/marques', label: 'Marques', roles: ['ADMIN', 'CATALOG'] },
 ];
 
 function Navigation({ onNavigate }: { onNavigate?: () => void }) {

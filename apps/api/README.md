@@ -130,6 +130,38 @@ Deux types : techniques et familles, sur deux niveaux au maximum.
   `categories/` et `products/`, nommés `<uuid>-<largeur>.webp`, et servis sous
   `/media/` avec un cache d'un an. **Ce dossier est à sauvegarder avec la base.**
 
+## Marques et caractéristiques
+
+| Route                                                             | Accès          |
+| ----------------------------------------------------------------- | -------------- |
+| `GET /api/brands`                                                 | public         |
+| `GET, POST /api/admin/brands`                                     | ADMIN, CATALOG |
+| `PATCH, DELETE /api/admin/brands/:id`                             | ADMIN, CATALOG |
+| `PUT, DELETE /api/admin/brands/:id/logo`                          | ADMIN, CATALOG |
+| `GET, POST /api/admin/categories/:id/attributes`                  | ADMIN, CATALOG |
+| `PATCH /api/admin/categories/:id/attributes/reorder`              | ADMIN, CATALOG |
+| `PATCH, DELETE /api/admin/categories/:id/attributes/:attributeId` | ADMIN, CATALOG |
+
+Les caractéristiques se définissent sur les familles ; une sous-famille hérite
+de son parent. Les valeurs sont stockées par clé dans `Product.attributes` ou
+`ProductVariant.attributes`, selon le niveau :
+
+```json
+{ "nombre_d_elements": 3, "materiau": "carbone", "usages": ["bord"] }
+```
+
+| Type          | Valeur                |
+| ------------- | --------------------- |
+| `NUMBER`      | nombre (`4.2`)        |
+| `TEXT`        | texte                 |
+| `SELECT`      | id d'option           |
+| `MULTISELECT` | liste d'ids d'options |
+| `BOOLEAN`     | `true` ou `false`     |
+
+L'id d'une option ne change pas quand on la renomme. La clé d'une
+caractéristique ne change jamais. Pour contrôler des valeurs :
+`AttributesService.validate(categoryIds, niveau, valeurs)`.
+
 ## Tester depuis un téléphone
 
 Voir [le README à la racine](../../README.md). Pour l'API seule : `HOST=0.0.0.0`

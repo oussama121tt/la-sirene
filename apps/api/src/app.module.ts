@@ -3,7 +3,9 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AdminAuthGuard } from './auth/admin-auth.guard.js';
+import { AttributesModule } from './attributes/attributes.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { BrandsModule } from './brands/brands.module.js';
 import { CsrfGuard } from './auth/csrf.guard.js';
 import { RolesGuard } from './auth/roles.guard.js';
 import { CategoriesModule } from './categories/categories.module.js';
@@ -39,6 +41,8 @@ import { ProductsModule } from './products/products.module.js';
     CategoriesModule,
     MediaModule,
     ProductsModule,
+    BrandsModule,
+    AttributesModule,
   ],
   providers: [
     // L'ordre compte : débit, CSRF, authentification, puis rôles.

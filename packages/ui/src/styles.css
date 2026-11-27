@@ -17,6 +17,13 @@
     font-family: var(--font-display);
   }
 
+  /* Boutons et menus : on coupe entre les mots, jamais au milieu. */
+  button,
+  nav a,
+  label {
+    overflow-wrap: normal;
+  }
+
   /* Edge ajoute son propre œil : on garde uniquement le nôtre. */
   input::-ms-reveal {
     display: none;

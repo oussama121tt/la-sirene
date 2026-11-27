@@ -6,6 +6,7 @@ export interface PageRoute {
   heading: string;
   /** Demande une session d'administrateur. */
   auth?: boolean;
+  from?: { page: string; tab: string; link: string };
 }
 
 export const ADMIN_ROUTES: PageRoute[] = [
@@ -14,6 +15,18 @@ export const ADMIN_ROUTES: PageRoute[] = [
   { path: '/tableau-de-bord', heading: 'Bonjour', auth: true },
   { path: '/categories', heading: 'Catégories', auth: true },
   { path: '/compte/mot-de-passe', heading: 'mot de passe', auth: true },
+  { path: '/marques', heading: 'Marques', auth: true },
+  {
+    path: '/categories/[id]/caracteristiques',
+    heading: 'Caractéristiques',
+    auth: true,
+    // Adresse variable : on y arrive en cliquant.
+    from: {
+      page: '/categories',
+      tab: 'Familles',
+      link: 'Caractéristiques de Cannes',
+    },
+  },
   { path: '/page-inexistante', heading: 'Page introuvable', auth: true },
 ];
 

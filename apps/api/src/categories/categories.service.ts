@@ -167,6 +167,7 @@ export class CategoriesService {
           );
         }
         await this.checkParent(tx, parentId, type);
+        await this.checkAttributes(tx, before, type, parentId);
       }
       if (moved || name !== before.name) {
         await this.checkName(tx, name, type, parentId, id);
@@ -272,6 +273,46 @@ export class CategoriesService {
       throw new NotFoundException('Catégorie introuvable.');
     }
     return category;
+  }
+
+  private async checkAttributes(
+    tx: Tx,
+    category: Category,
+    type: CategoryType,
+    parentId: string | null,
+  ) {
+    const own = await tx.attributeDefinition.findMany({
+      where: { categoryId: category.id },
+      select: { key: true },
+    });
+    if (own.length && type !== 'FAMILY') {
+      throw new BadRequestException(
+        fieldError(
+          'type',
+          'Cette famille a des caractéristiques : son type ne peut pas changer.',
+        ),
+      );
+    }
+    if (parentId === null || parentId === category.parentId) {
+      return;
+    }
+    // La clé doit rester unique dans la famille d'accueil.
+    const clash = await tx.attributeDefinition.findFirst({
+      where: {
+        key: { in: own.map((entry) => entry.key) },
+        category: { OR: [{ id: parentId }, { parentId }] },
+        categoryId: { not: category.id },
+      },
+      select: { label: true },
+    });
+    if (clash) {
+      throw new BadRequestException(
+        fieldError(
+          'parentId',
+          `La famille d’accueil a déjà la caractéristique « ${clash.label} ».`,
+        ),
+      );
+    }
   }
 
   private async checkParent(

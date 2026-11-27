@@ -1,10 +1,11 @@
 'use client';
 
-import { Button } from '@la-sirene/ui/button';
+import { Button, buttonVariants } from '@la-sirene/ui/button';
 import { cn } from '@la-sirene/ui/cn';
 import { Sheet } from '@la-sirene/ui/sheet';
 import { Skeleton } from '@la-sirene/ui/skeleton';
 import { Switch } from '@la-sirene/ui/switch';
+import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../lib/api';
 import {
@@ -32,14 +33,21 @@ function message(cause: unknown): string {
   return errorMessage(cause);
 }
 
+// Mémorisé tant que l'application est ouverte.
+let lastType: CategoryType = 'TECHNIQUE';
+
 export function CategoriesManager() {
   const [tree, setTree] = useState<Category[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [type, setType] = useState<CategoryType>('TECHNIQUE');
+  const [type, setType] = useState<CategoryType>(lastType);
   // null : fermé ; 'new' : création ; sinon la catégorie modifiée.
   const [edited, setEdited] = useState<Category | 'new' | null>(null);
   const [removed, setRemoved] = useState<Category | null>(null);
   const busy = useRef(false);
+
+  useEffect(() => {
+    lastType = type;
+  }, [type]);
 
   const load = useCallback(async () => {
     try {
@@ -237,6 +245,19 @@ export function CategoriesManager() {
                   </Button>
                 </div>
               </div>
+              {category.type === 'FAMILY' && (
+                <Link
+                  href={`/categories/${category.id}/caracteristiques`}
+                  aria-label={`Caractéristiques de ${category.name}`}
+                  className={buttonVariants({
+                    variant: 'secondary',
+                    fullWidth: true,
+                    className: 'mt-2',
+                  })}
+                >
+                  Caractéristiques
+                </Link>
+              )}
             </li>
           ))}
         </ul>

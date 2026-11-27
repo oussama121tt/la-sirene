@@ -20,8 +20,17 @@ enum CategoryType {
 enum AttributeType {
   NUMBER
   TEXT
-  ENUM
+  // Un choix.
+  SELECT
+  // Plusieurs choix.
+  MULTISELECT
   BOOLEAN
+}
+
+// La valeur se saisit sur le produit ou sur chaque variante.
+enum AttributeLevel {
+  PRODUCT
+  VARIANT
 }
 
 enum ProductStatus {
@@ -79,25 +88,39 @@ model Brand {
   id        String   @id @default(cuid())
   name      String   @unique
   slug      String   @unique
-  logoUrl   String?
+  // Clé de stockage du logo, pas une URL.
+  logoKey   String?
+  isActive  Boolean  @default(true)
+  position  Int      @default(0)
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
   products Product[]
+
+  @@index([position])
 }
 
+// Sur les catégories de type FAMILY ; une sous-catégorie hérite de son parent.
 model AttributeDefinition {
-  id         String        @id @default(cuid())
+  id         String         @id @default(cuid())
   categoryId String
+  // Dérivée du libellé, jamais modifiée : les valeurs s'y rattachent.
   key        String
   label      String
   unit       String?
   type       AttributeType
+  level      AttributeLevel @default(PRODUCT)
+  // NUMBER : bornes et nombre de décimales.
+  min        Decimal?       @db.Decimal(12, 3)
+  max        Decimal?       @db.Decimal(12, 3)
+  decimals   Int            @default(0)
+  // SELECT, MULTISELECT : liste ordonnée de { id, label }. L'id est stable.
   options    Json?
-  filterable Boolean       @default(false)
-  position   Int           @default(0)
-  createdAt  DateTime      @default(now()) @db.Timestamptz(3)
-  updatedAt  DateTime      @updatedAt @db.Timestamptz(3)
+  filterable Boolean        @default(false)
+  required   Boolean        @default(false)
+  position   Int            @default(0)
+  createdAt  DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime       @updatedAt @db.Timestamptz(3)
 
   // Restrict : on ne perd pas les attributs en supprimant une catégorie.
   category Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
@@ -145,6 +168,8 @@ model ProductVariant {
   sku                String       @unique
   ean                String?      @unique
   label              String
+  // Valeurs des caractéristiques de niveau VARIANT : { clé: valeur }.
+  attributes         Json         @default("{}")
   price              Decimal      @db.Decimal(12, 3)
   compareAtPrice     Decimal?     @db.Decimal(12, 3)
   costPrice          Decimal?     @db.Decimal(12, 3)

@@ -5,10 +5,12 @@ import {
   ProductStatus,
   type PrismaClient,
 } from '../src/generated/prisma/client.js';
+import { toKey, uniqueKey } from '../src/attributes/attribute-types.js';
 import { slugify } from '../src/categories/slugify.js';
 import { processImage } from '../src/media/image-processor.js';
 import { ImagesService } from '../src/media/images.service.js';
 import type { StorageService } from '../src/media/storage.service.js';
+import { BRANDS, FAMILY_ATTRIBUTES } from './catalog-data.js';
 import { demoImage } from './demo-images.js';
 
 /** Dans l'ordre d'affichage. */
@@ -39,7 +41,7 @@ export const CATEGORY_NAMES = {
   ],
 };
 
-const brands = [
+const demoBrands = [
   { slug: 'demo-marine', name: 'Démo Marine' },
   { slug: 'demo-rivage', name: 'Démo Rivage' },
 ];
@@ -51,14 +53,26 @@ const products = [
     name: 'Canne surfcasting Démo 4,20 m',
     brand: 'demo-marine',
     categories: ['surfcasting', 'cannes'],
-    attributes: { longueur_m: 4.2, puissance_g: '100-200' },
+    attributes: { nombre_d_elements: 3, materiau: 'carbone' },
     colors: [
       ['#144e76', '#0d7b95'],
       ['#0d7b95', '#01d0ce'],
     ],
     variants: [
-      { sku: 'DEMO-CS-420', label: '4,20 m', price: '189.900', stock: 8 },
-      { sku: 'DEMO-CS-450', label: '4,50 m', price: '209.500', stock: 2 },
+      {
+        sku: 'DEMO-CS-420',
+        attributes: { longueur: 4.2, poids_de_lancer_maximum: 200 },
+        label: '4,20 m',
+        price: '189.900',
+        stock: 8,
+      },
+      {
+        sku: 'DEMO-CS-450',
+        attributes: { longueur: 4.5, poids_de_lancer_maximum: 200 },
+        label: '4,50 m',
+        price: '209.500',
+        stock: 2,
+      },
     ],
   },
   {
@@ -66,10 +80,16 @@ const products = [
     name: 'Canne spinning Démo 2,40 m',
     brand: 'demo-rivage',
     categories: ['spinning', 'cannes'],
-    attributes: { longueur_m: 2.4, puissance_g: '10-30' },
+    attributes: { nombre_d_elements: 2, materiau: 'composite' },
     colors: [['#1f2933', '#144e76']],
     variants: [
-      { sku: 'DEMO-CSP-240', label: '2,40 m', price: '129.000', stock: 5 },
+      {
+        sku: 'DEMO-CSP-240',
+        attributes: { longueur: 2.4, poids_de_lancer_maximum: 30 },
+        label: '2,40 m',
+        price: '129.000',
+        stock: 5,
+      },
     ],
   },
   {
@@ -77,14 +97,58 @@ const products = [
     name: 'Moulinet Démo Mer',
     brand: 'demo-marine',
     categories: ['surfcasting', 'moulinets'],
-    attributes: { roulements: 6 },
+    attributes: { nombre_de_roulements: 6 },
     colors: [['#4b5563', '#0d7b95']],
     variants: [
-      { sku: 'DEMO-MM-4000', label: 'Taille 4000', price: '99.750', stock: 12 },
-      { sku: 'DEMO-MM-6000', label: 'Taille 6000', price: '119.250', stock: 0 },
+      {
+        sku: 'DEMO-MM-4000',
+        attributes: { taille: 4000, rapport_de_recuperation: '5.2:1' },
+        label: 'Taille 4000',
+        price: '99.750',
+        stock: 12,
+      },
+      {
+        sku: 'DEMO-MM-6000',
+        attributes: { taille: 6000, rapport_de_recuperation: '4.9:1' },
+        label: 'Taille 6000',
+        price: '119.250',
+        stock: 0,
+      },
     ],
   },
 ];
+
+async function seedAttributes(prisma: PrismaClient) {
+  for (const [slug, attributes] of Object.entries(FAMILY_ATTRIBUTES)) {
+    const category = await prisma.category.findFirst({
+      where: { slug, type: CategoryType.FAMILY },
+    });
+    if (!category) {
+      continue;
+    }
+    for (const [position, attribute] of attributes.entries()) {
+      const key = toKey(attribute.label);
+      const existing = await prisma.attributeDefinition.findFirst({
+        where: {
+          categoryId: category.id,
+          OR: [{ key }, { label: attribute.label }],
+        },
+      });
+      if (existing) {
+        continue;
+      }
+      const taken = new Set<string>();
+      const options = attribute.options?.map((label) => {
+        const id = uniqueKey(label, taken);
+        taken.add(id);
+        return { id, label };
+      });
+      await prisma.attributeDefinition.create({
+        data: { ...attribute, categoryId: category.id, key, options, position },
+      });
+    }
+  }
+}
 
 /**
  * Crée ce qui manque, sans jamais modifier ce qui existe : les changements
@@ -108,13 +172,26 @@ export async function seed(prisma: PrismaClient, storage: StorageService) {
     }
   }
 
-  for (const brand of brands) {
-    await prisma.brand.upsert({
-      where: { slug: brand.slug },
-      update: {},
-      create: brand,
+  const brands = [
+    ...BRANDS.map((name) => ({ name, slug: slugify(name) })),
+    ...demoBrands,
+  ];
+  for (const [position, brand] of brands.entries()) {
+    // Présente par son slug ou son nom : renommée ou non, on n'y touche pas.
+    const existing = await prisma.brand.findFirst({
+      where: {
+        OR: [
+          { slug: brand.slug },
+          { name: { equals: brand.name, mode: 'insensitive' } },
+        ],
+      },
     });
+    if (!existing) {
+      await prisma.brand.create({ data: { ...brand, position } });
+    }
   }
+
+  await seedAttributes(prisma);
 
   for (const product of products) {
     const { id: productId } = await prisma.product.upsert({
