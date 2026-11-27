@@ -1,4 +1,5 @@
 import { api } from './api';
+import type { ImageUrls } from './images';
 
 export type CategoryType = 'TECHNIQUE' | 'FAMILY';
 
@@ -16,6 +17,7 @@ export interface Category {
   name: string;
   slug: string;
   intro: string | null;
+  imageUrl: ImageUrls | null;
   position: number;
   isActive: boolean;
   productCount: number;

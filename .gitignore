@@ -10,6 +10,9 @@ coverage
 
 *.tsbuildinfo
 
+# Images envoyées
+storage/
+
 # Client Prisma généré
 apps/api/src/generated/
 

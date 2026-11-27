@@ -4,21 +4,20 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { ClientInfo } from '../auth/http.js';
+import { Actor, writeAudit } from '../common/audit.js';
+import { locked } from '../common/locked.js';
+import { plural } from '../common/plural.js';
 import type {
   Category,
   CategoryType,
   Prisma,
 } from '../generated/prisma/client.js';
+import { ImagesService, ImageUrls } from '../media/images.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateCategoryDto, UpdateCategoryDto } from './categories.dto.js';
 import { slugify } from './slugify.js';
 
 type Tx = Prisma.TransactionClient;
-
-export interface Actor extends ClientInfo {
-  actorId: string;
-}
 
 export interface AdminCategory {
   id: string;
@@ -27,7 +26,7 @@ export interface AdminCategory {
   name: string;
   slug: string;
   intro: string | null;
-  imageUrl: string | null;
+  imageUrl: ImageUrls | null;
   position: number;
   isActive: boolean;
   productCount: number;
@@ -39,7 +38,7 @@ export interface PublicCategory {
   name: string;
   slug: string;
   intro: string | null;
-  imageUrl: string | null;
+  imageUrl: ImageUrls | null;
   children: PublicCategory[];
 }
 
@@ -61,7 +60,18 @@ function snapshot(category: Category) {
 
 @Injectable()
 export class CategoriesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly images: ImagesService,
+  ) {}
+
+  private saved({ imageKey, ...category }: Category) {
+    return { ...category, imageUrl: this.imageUrl(imageKey) };
+  }
+
+  private imageUrl(key: string | null) {
+    return key ? this.images.urls(key) : null;
+  }
 
   async adminTree(): Promise<AdminCategory[]> {
     const rows = await this.prisma.category.findMany({
@@ -75,7 +85,7 @@ export class CategoriesService {
       name: row.name,
       slug: row.slug,
       intro: row.intro,
-      imageUrl: row.imageUrl,
+      imageUrl: this.imageUrl(row.imageKey),
       position: row.position,
       isActive: row.isActive,
       productCount: row._count.products,
@@ -99,7 +109,7 @@ export class CategoriesService {
       name: row.name,
       slug: row.slug,
       intro: row.intro,
-      imageUrl: row.imageUrl,
+      imageUrl: this.imageUrl(row.imageKey),
       // Les enfants d'une catégorie désactivée ne sont jamais atteints.
       children: rows.filter((child) => child.parentId === row.id).map(view),
     });
@@ -125,7 +135,7 @@ export class CategoriesService {
       await this.audit(tx, actor, 'CATEGORY_CREATED', category.id, {
         after: snapshot(category),
       });
-      return category;
+      return this.saved(category);
     });
   }
 
@@ -184,33 +194,43 @@ export class CategoriesService {
         before: snapshot(before),
         after: snapshot(category),
       });
-      return category;
+      return this.saved(category);
     });
   }
 
-  remove(id: string, actor: Actor) {
-    return this.locked(async (tx) => {
+  async remove(id: string, actor: Actor) {
+    const imageKey = await this.locked(async (tx) => {
       const category = await this.find(tx, id);
       const products = await tx.productCategory.count({
         where: { categoryId: id },
       });
       const children = await tx.category.count({ where: { parentId: id } });
-      if (products || children) {
-        const content = [
-          products && `${products} produit(s)`,
-          children && `${children} sous-catégorie(s)`,
-        ]
-          .filter(Boolean)
-          .join(' et ');
+      const attributes = await tx.attributeDefinition.count({
+        where: { categoryId: id },
+      });
+      const content = [
+        products && plural(products, 'produit'),
+        children && plural(children, 'sous-catégorie'),
+        attributes &&
+          plural(
+            attributes,
+            'définition d’attribut',
+            'définitions d’attributs',
+          ),
+      ].filter(Boolean);
+      if (content.length) {
         throw new ConflictException(
-          `Impossible de supprimer « ${category.name} » : elle contient ${content}. Vous pouvez la désactiver pour la masquer de la boutique.`,
+          `Impossible de supprimer « ${category.name} » : elle contient ${content.join(' et ')}. Vous pouvez la désactiver pour la masquer de la boutique.`,
         );
       }
       await tx.category.delete({ where: { id } });
       await this.audit(tx, actor, 'CATEGORY_DELETED', id, {
         before: snapshot(category),
       });
+      return category.imageKey;
     });
+    // La photo disparaît avec la catégorie, une fois la base à jour.
+    await this.images.discard([imageKey]);
   }
 
   reorder(ids: string[], actor: Actor) {
@@ -242,14 +262,8 @@ export class CategoriesService {
     });
   }
 
-  // Un verrou le temps de la transaction : les écritures sur les catégories se
-  // font l'une après l'autre. Les règles (doublons, niveaux, suppression) ne
-  // peuvent pas être contournées par deux requêtes simultanées.
   private locked<T>(work: (tx: Tx) => Promise<T>): Promise<T> {
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('categories'))`;
-      return work(tx);
-    });
+    return locked(this.prisma, 'categories', work);
   }
 
   private async find(tx: Tx, id: string): Promise<Category> {
@@ -346,14 +360,6 @@ export class CategoriesService {
     entityId: string,
     change: { before?: object; after?: object },
   ) {
-    return tx.auditLog.create({
-      data: {
-        ...actor,
-        action,
-        entity: 'Category',
-        entityId,
-        ...change,
-      },
-    });
+    return writeAudit(tx, actor, action, 'Category', entityId, change);
   }
 }

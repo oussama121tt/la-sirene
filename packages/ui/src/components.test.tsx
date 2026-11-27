@@ -11,6 +11,8 @@ describe('Button', () => {
     ['promo', 'bg-brand-orange-dark'],
     ['secondary', 'border-brand-navy'],
     ['ghost', 'text-brand-navy'],
+    ['destructive', 'text-brand-orange-dark'],
+    ['destructiveSolid', 'bg-brand-orange-dark'],
   ] as const)('variante %s', (variant, expected) => {
     render(<Button variant={variant}>Action</Button>);
     expect(screen.getByRole('button')).toHaveClass(expected, 'min-h-11');

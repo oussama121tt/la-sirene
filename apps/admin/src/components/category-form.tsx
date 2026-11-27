@@ -14,6 +14,7 @@ import {
 import { errorMessage } from '../lib/error-message';
 import { slugify } from '../lib/slugify';
 import { Alert } from './alert';
+import { CategoryPhoto } from './category-photo';
 
 const CONTROL =
   'min-h-11 w-full rounded-ui border border-ink/60 bg-white px-3 text-base aria-invalid:border-brand-orange-dark disabled:opacity-60';
@@ -64,11 +65,13 @@ export function CategoryForm({
   tree,
   defaultType,
   onSaved,
+  onPhotoChange,
 }: {
   category: Category | null;
   tree: Category[];
   defaultType: CategoryType;
   onSaved: () => void;
+  onPhotoChange: () => void;
 }) {
   const [name, setName] = useState(category?.name ?? '');
   // null : le slug suit le nom (création) ou reste celui d'origine.
@@ -117,112 +120,125 @@ export function CategoryForm({
   }
 
   return (
-    // noValidate : les messages viennent de l'API, sous chaque champ.
-    <form method="post" noValidate onSubmit={submit} className="space-y-2">
-      {error && <Alert>{error}</Alert>}
-      <Field name="name" label="Nom" errors={errors}>
-        {(props) => (
-          <Input
-            {...props}
-            value={name}
-            maxLength={60}
-            onChange={(event) => setName(event.target.value)}
-          />
-        )}
-      </Field>
-      <Field
-        name="slug"
-        label="Slug"
-        errors={errors}
-        hint={
-          category
-            ? 'Adresse de la page. Inchangée si vous renommez.'
-            : 'Adresse de la page. Remplie d’après le nom.'
-        }
-      >
-        {(props) => (
-          <Input
-            {...props}
-            value={slug}
-            maxLength={80}
-            autoCapitalize="none"
-            spellCheck={false}
-            onChange={(event) => setTypedSlug(event.target.value)}
-          />
-        )}
-      </Field>
-      <Field
-        name="type"
-        label="Type"
-        errors={errors}
-        hint={hasChildren ? 'Fixé : des sous-catégories en dépendent.' : ''}
-      >
-        {(props) => (
-          <select
-            {...props}
-            className={CONTROL}
-            value={type}
-            disabled={hasChildren}
-            onChange={(event) => {
-              setType(event.target.value as CategoryType);
-              setParentId('');
-            }}
-          >
-            <option value="TECHNIQUE">Technique</option>
-            <option value="FAMILY">Famille</option>
-          </select>
-        )}
-      </Field>
-      <Field
-        name="parentId"
-        label="Parent (facultatif)"
-        errors={errors}
-        hint={hasChildren ? 'Elle a déjà des sous-catégories.' : ''}
-      >
-        {(props) => (
-          <select
-            {...props}
-            className={CONTROL}
-            value={parentId}
-            disabled={hasChildren}
-            onChange={(event) => setParentId(event.target.value)}
-          >
-            <option value="">Aucun</option>
-            {parents.map((parent) => (
-              <option key={parent.id} value={parent.id}>
-                {parent.name}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
-      <Field
-        name="intro"
-        label="Introduction"
-        errors={errors}
-        hint={`${intro.length} / 1000`}
-      >
-        {(props) => (
-          <textarea
-            {...props}
-            className={`${CONTROL} min-h-28 py-2`}
-            value={intro}
-            maxLength={1000}
-            onChange={(event) => setIntro(event.target.value)}
-          />
-        )}
-      </Field>
-      <div className="flex items-center gap-2 pb-2">
-        <Switch
-          checked={isActive}
-          onCheckedChange={setActive}
-          aria-label="Catégorie active"
+    <div className="space-y-4">
+      {category ? (
+        <CategoryPhoto
+          categoryId={category.id}
+          initial={category.imageUrl}
+          onChange={onPhotoChange}
         />
-        <span>{isActive ? 'Active' : 'Inactive (masquée en boutique)'}</span>
-      </div>
-      <Button type="submit" size="lg" fullWidth loading={pending}>
-        Enregistrer
-      </Button>
-    </form>
+      ) : (
+        <p className="text-sm text-stock-order">
+          Vous pourrez ajouter une photo après l’enregistrement.
+        </p>
+      )}
+      {/* noValidate : les messages viennent de l'API, sous chaque champ. */}
+      <form method="post" noValidate onSubmit={submit} className="space-y-2">
+        {error && <Alert>{error}</Alert>}
+        <Field name="name" label="Nom" errors={errors}>
+          {(props) => (
+            <Input
+              {...props}
+              value={name}
+              maxLength={60}
+              onChange={(event) => setName(event.target.value)}
+            />
+          )}
+        </Field>
+        <Field
+          name="slug"
+          label="Slug"
+          errors={errors}
+          hint={
+            category
+              ? 'Adresse de la page. Inchangée si vous renommez.'
+              : 'Adresse de la page. Remplie d’après le nom.'
+          }
+        >
+          {(props) => (
+            <Input
+              {...props}
+              value={slug}
+              maxLength={80}
+              autoCapitalize="none"
+              spellCheck={false}
+              onChange={(event) => setTypedSlug(event.target.value)}
+            />
+          )}
+        </Field>
+        <Field
+          name="type"
+          label="Type"
+          errors={errors}
+          hint={hasChildren ? 'Fixé : des sous-catégories en dépendent.' : ''}
+        >
+          {(props) => (
+            <select
+              {...props}
+              className={CONTROL}
+              value={type}
+              disabled={hasChildren}
+              onChange={(event) => {
+                setType(event.target.value as CategoryType);
+                setParentId('');
+              }}
+            >
+              <option value="TECHNIQUE">Technique</option>
+              <option value="FAMILY">Famille</option>
+            </select>
+          )}
+        </Field>
+        <Field
+          name="parentId"
+          label="Parent (facultatif)"
+          errors={errors}
+          hint={hasChildren ? 'Elle a déjà des sous-catégories.' : ''}
+        >
+          {(props) => (
+            <select
+              {...props}
+              className={CONTROL}
+              value={parentId}
+              disabled={hasChildren}
+              onChange={(event) => setParentId(event.target.value)}
+            >
+              <option value="">Aucun</option>
+              {parents.map((parent) => (
+                <option key={parent.id} value={parent.id}>
+                  {parent.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <Field
+          name="intro"
+          label="Introduction"
+          errors={errors}
+          hint={`${intro.length} / 1000`}
+        >
+          {(props) => (
+            <textarea
+              {...props}
+              className={`${CONTROL} min-h-28 py-2`}
+              value={intro}
+              maxLength={1000}
+              onChange={(event) => setIntro(event.target.value)}
+            />
+          )}
+        </Field>
+        <div className="flex items-center gap-2 pb-2">
+          <Switch
+            checked={isActive}
+            onCheckedChange={setActive}
+            aria-label="Catégorie active"
+          />
+          <span>{isActive ? 'Active' : 'Inactive (masquée en boutique)'}</span>
+        </div>
+        <Button type="submit" size="lg" fullWidth loading={pending}>
+          Enregistrer
+        </Button>
+      </form>
+    </div>
   );
 }

@@ -10,7 +10,9 @@ import { CategoriesModule } from './categories/categories.module.js';
 import { AllExceptionsFilter } from './common/all-exceptions.filter.js';
 import { Env, validateEnv } from './config/env.validation.js';
 import { HealthModule } from './health/health.module.js';
+import { MediaModule } from './media/media.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { ProductsModule } from './products/products.module.js';
 
 @Module({
   imports: [
@@ -35,6 +37,8 @@ import { PrismaModule } from './prisma/prisma.module.js';
     HealthModule,
     AuthModule,
     CategoriesModule,
+    MediaModule,
+    ProductsModule,
   ],
   providers: [
     // L'ordre compte : débit, CSRF, authentification, puis rôles.

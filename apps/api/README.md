@@ -51,6 +51,7 @@ L'API refuse de démarrer si une variable obligatoire manque ou est invalide.
 | `MEILI_API_KEY`           | oui         | Clé d'API Meilisearch (jamais la clé maître)      |
 | `CORS_ORIGINS`            | oui         | Origines de la boutique (routes publiques)        |
 | `ADMIN_ORIGINS`           | oui         | Origines de l'administration (`/api/admin/**`)    |
+| `UPLOAD_DIR`              | oui         | Dossier des images, hors du code source           |
 | `NODE_ENV`                | non         | `development` en local ; sinon cookies `Secure`   |
 | `SESSION_MAX_AGE_MINUTES` | non         | Durée maximale d'une session (`480`, au plus 480) |
 | `SESSION_IDLE_MINUTES`    | non         | Expiration après inactivité (`30`, au plus 30)    |
@@ -108,6 +109,26 @@ Deux types : techniques et familles, sur deux niveaux au maximum.
 - Chaque écriture est tracée dans `AuditLog`.
 - `db:seed` rétablit les noms et l'ordre de la liste officielle, sans toucher à
   l'état actif ni à l'introduction.
+
+## Photos
+
+| Route (ADMIN, CATALOG)                           | Rôle                  |
+| ------------------------------------------------ | --------------------- |
+| `PUT /api/admin/categories/:id/image`            | ajouter ou remplacer  |
+| `DELETE /api/admin/categories/:id/image`         | supprimer             |
+| `GET /api/admin/products/:id/images`             | liste                 |
+| `POST /api/admin/products/:id/images`            | ajouter (10 au total) |
+| `PATCH /api/admin/products/:id/images/reorder`   | ordre                 |
+| `PATCH /api/admin/products/:id/images/:imageId`  | texte alternatif      |
+| `DELETE /api/admin/products/:id/images/:imageId` | supprimer             |
+
+- JPEG, PNG ou WebP, 10 Mo et 50 millions de pixels au maximum. Le type est lu
+  dans le contenu du fichier.
+- Chaque image est réencodée en WebP (400, 800 et 1600 px), sans métadonnées.
+- Les réponses donnent `{ "400": url, "800": url, "1600": url }`.
+- Les fichiers sont dans `UPLOAD_DIR` (`storage/uploads/` à la racine), sous
+  `categories/` et `products/`, nommés `<uuid>-<largeur>.webp`, et servis sous
+  `/media/` avec un cache d'un an. **Ce dossier est à sauvegarder avec la base.**
 
 ## Tester depuis un téléphone
 

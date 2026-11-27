@@ -1,11 +1,12 @@
 // Prépare la base de TEST pour les tests de bout en bout des fronts.
 import { PrismaPg } from '@prisma/adapter-pg';
 import { seed } from '../prisma/seed-data.js';
+import { LocalStorageService } from '../src/media/local-storage.service.js';
 import { createAdmin } from '../src/cli/create-admin.js';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 import { resetCatalog } from './catalog-reset.js';
 import setupDatabase from './global-setup.js';
-import { loadTestEnv } from './test-env.js';
+import { loadTestEnv, removeTestUploads } from './test-env.js';
 
 const {
   E2E_ADMIN_EMAIL: email,
@@ -19,13 +20,14 @@ if (!email || !name || !password) {
 // Refuse toute base dont le nom ne finit pas par « _test ».
 Object.assign(process.env, loadTestEnv());
 await setupDatabase();
+removeTestUploads();
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
 });
 // Catalogue neuf à chaque lancement : les vraies catégories et 3 produits.
 await resetCatalog(prisma);
-await seed(prisma);
+await seed(prisma, new LocalStorageService(process.env.UPLOAD_DIR!));
 await prisma.adminUser.deleteMany({ where: { email } });
 await createAdmin(prisma, { email, name, password, force: true });
 await prisma.$disconnect();

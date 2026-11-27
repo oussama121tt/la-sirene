@@ -9,6 +9,7 @@ const valid = {
   MEILI_API_KEY: 'cle_de_test_0123456789',
   CORS_ORIGINS: 'http://localhost:3000',
   ADMIN_ORIGINS: 'http://localhost:3002',
+  UPLOAD_DIR: '../../storage/uploads',
 };
 
 describe('validateEnv', () => {
@@ -41,6 +42,8 @@ describe('validateEnv', () => {
     ['CORS_ORIGINS', '*'],
     ['CORS_ORIGINS', 'http://localhost:3000/'],
     ['ADMIN_ORIGINS', '*'],
+    ['UPLOAD_DIR', 'src/uploads'],
+    ['UPLOAD_DIR', '.'],
     ['THROTTLE_LIMIT', '0'],
     ['SESSION_MAX_AGE_MINUTES', '481'],
     ['SESSION_IDLE_MINUTES', '31'],

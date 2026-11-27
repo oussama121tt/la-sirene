@@ -8,6 +8,7 @@ export async function resetCatalog(prisma: PrismaClient) {
   await prisma.stockMovement.deleteMany();
   await prisma.product.deleteMany();
   await prisma.brand.deleteMany();
+  await prisma.attributeDefinition.deleteMany();
   // Les enfants d'abord.
   await prisma.category.deleteMany({ where: { parentId: { not: null } } });
   await prisma.category.deleteMany();

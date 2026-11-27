@@ -1,6 +1,7 @@
 // Seul point d'accès à l'API : cookies, jeton CSRF et erreurs.
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 const TIMEOUT_MS = 10_000;
+const UPLOAD_TIMEOUT_MS = 120_000;
 const CSRF_PATH = '/api/admin/auth/csrf';
 
 export type ApiErrorKind =
@@ -110,7 +111,13 @@ export async function api<T = void>(
     csrfToken = null;
     response = await attempt();
   }
+  return result<T>(response, redirectOn401);
+}
 
+async function result<T>(
+  response: Response,
+  redirectOn401: boolean,
+): Promise<T> {
   if (!response.ok) {
     if (response.status === 401 && redirectOn401) {
       window.location.replace('/login');
@@ -118,4 +125,52 @@ export async function api<T = void>(
     throw await toError(response);
   }
   return (response.status === 204 ? undefined : await response.json()) as T;
+}
+
+function sendForm(
+  path: string,
+  method: Method,
+  body: FormData,
+  token: string,
+  onProgress?: (percent: number) => void,
+): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open(method, `${API_URL}${path}`);
+    request.withCredentials = true;
+    // Un envoi d'images sur réseau mobile peut être long.
+    request.timeout = UPLOAD_TIMEOUT_MS;
+    request.setRequestHeader('X-CSRF-Token', token);
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) {
+        onProgress?.(Math.round((event.loaded / event.total) * 100));
+      }
+    };
+    request.onload = () =>
+      resolve(
+        new Response(request.status === 204 ? null : request.responseText, {
+          status: request.status,
+        }),
+      );
+    request.onerror = request.ontimeout = () => reject(new ApiError('network'));
+    request.send(body);
+  });
+}
+
+/** Envoi de fichiers : mêmes cookies, jeton CSRF et erreurs que api(). */
+export async function upload<T = void>(
+  path: string,
+  method: 'POST' | 'PUT',
+  body: FormData,
+  onProgress?: (percent: number) => void,
+): Promise<T> {
+  const attempt = async () =>
+    sendForm(path, method, body, await getCsrfToken(), onProgress);
+
+  let response = await attempt();
+  if (response.status === 403) {
+    csrfToken = null;
+    response = await attempt();
+  }
+  return result<T>(response, true);
 }

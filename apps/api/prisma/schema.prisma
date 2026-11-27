@@ -58,8 +58,8 @@ model Category {
   name      String
   slug      String       @unique
   intro     String?
-  // Cercles de l'accueil. L'envoi d'images viendra avec les photos.
-  imageUrl  String?
+  // Clé de stockage de la photo (cercles de l'accueil), pas une URL.
+  imageKey  String?
   position  Int          @default(0)
   isActive  Boolean      @default(true)
   createdAt DateTime     @default(now()) @db.Timestamptz(3)
@@ -99,7 +99,8 @@ model AttributeDefinition {
   createdAt  DateTime      @default(now()) @db.Timestamptz(3)
   updatedAt  DateTime      @updatedAt @db.Timestamptz(3)
 
-  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  // Restrict : on ne perd pas les attributs en supprimant une catégorie.
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
 
   // Sert aussi d'index sur categoryId.
   @@unique([categoryId, key])
@@ -163,17 +164,23 @@ model ProductVariant {
 }
 
 model ProductImage {
-  id        String   @id @default(cuid())
-  productId String
-  url       String
-  alt       String
-  position  Int      @default(0)
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  id         String   @id @default(cuid())
+  productId  String
+  // Clé de stockage (pas une URL) : les trois formats en découlent.
+  storageKey String   @unique
+  alt        String
+  // 0 : photo principale.
+  position   Int      @default(0)
+  // Dimensions du plus grand format, pour réserver la place à l'écran.
+  width      Int
+  height     Int
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(3)
 
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
-  @@index([productId])
+  // Sert aussi d'index sur la clé étrangère productId.
+  @@index([productId, position])
 }
 
 // Journal : on ajoute, on ne modifie pas (donc pas de updatedAt).

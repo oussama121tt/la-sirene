@@ -55,6 +55,7 @@ export function DeleteCategory({
       )}
       {!refused && (
         <Button
+          variant="destructiveSolid"
           fullWidth
           loading={pending}
           onClick={() => run(() => categoriesApi.remove(category.id))}

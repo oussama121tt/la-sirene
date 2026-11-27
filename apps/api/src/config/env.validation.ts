@@ -11,6 +11,7 @@ import {
   ValidateBy,
 } from 'class-validator';
 import { isIP } from 'node:net';
+import { resolve, sep } from 'node:path';
 
 export function parseOrigins(value: string): string[] {
   return value.split(',').map((origin) => origin.trim());
@@ -84,6 +85,24 @@ export class Env {
     'doit être une liste d’origines séparées par des virgules, ex. http://localhost:3002 (sans « / » final ni « * »)',
   )
   ADMIN_ORIGINS: string;
+
+  // Dossier des images envoyées, hors du code source.
+  @Check(
+    'uploadDir',
+    (v) => {
+      const path = resolve(v);
+      return (
+        v.trim() !== '' &&
+        !['src', 'dist', 'prisma', 'test'].some((name) => {
+          const code = resolve(name);
+          return path === code || path.startsWith(code + sep);
+        }) &&
+        path !== resolve('.')
+      );
+    },
+    'doit désigner un dossier à part, hors du code source',
+  )
+  UPLOAD_DIR: string;
 
   // Absent : « production », pour que les cookies soient Secure par défaut.
   @IsIn(['development', 'test', 'production'], {

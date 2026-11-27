@@ -14,6 +14,9 @@ export const buttonVariants = cva(
         secondary:
           'border border-brand-navy bg-white text-brand-navy hover:opacity-80',
         ghost: 'text-brand-navy hover:opacity-70',
+        // Actions destructives : contraste 5,2:1 sur blanc.
+        destructive: 'text-brand-orange-dark hover:opacity-70',
+        destructiveSolid: 'bg-brand-orange-dark text-white hover:opacity-90',
       },
       size: {
         md: '',

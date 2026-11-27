@@ -17,7 +17,8 @@ export function proxy(request: NextRequest) {
       : [
           "style-src-attr 'unsafe-hashes' 'sha256-zlqnbDt84zf1iSefLU/ImC54isoprH/MRiVZGskwexk='",
         ]),
-    "img-src 'self' data:",
+    // Images de l'API ; « blob: » pour l'aperçu avant envoi.
+    `img-src 'self' data: blob: ${api}`,
     "font-src 'self'",
     `connect-src 'self' ${api}${dev ? ' ws:' : ''}`,
     "manifest-src 'self'",

@@ -92,6 +92,7 @@ jobs:
           MEILI_API_KEY=$MEILI_KEY
           CORS_ORIGINS=http://localhost:3000
           ADMIN_ORIGINS=http://localhost:3002
+          UPLOAD_DIR=../../storage/uploads-test
           EOF
 
       - name: Générer le client Prisma et migrer la base de test

@@ -190,13 +190,35 @@ describe('Catégories (e2e)', () => {
     const withChildren = await send('delete', `${ADMIN}/${parent.id}`).expect(
       409,
     );
-    expect(withChildren.body.message).toContain('1 sous-catégorie(s)');
+    expect(withChildren.body.message).toContain('1 sous-catégorie');
     expect(withChildren.body.message).toContain('désactiver');
     const withProducts = await send('delete', `${ADMIN}/${child.id}`).expect(
       409,
     );
-    expect(withProducts.body.message).toContain('1 produit(s)');
+    expect(withProducts.body.message).toContain('elle contient 1 produit.');
     expect(await prisma.category.count()).toBe(2);
+  });
+
+  it('refuse (409) de supprimer une catégorie avec des attributs', async () => {
+    const category = await add('Avec attributs');
+    await prisma.attributeDefinition.createMany({
+      data: ['longueur', 'puissance'].map((key) => ({
+        categoryId: category.id,
+        key,
+        label: key,
+        type: 'NUMBER' as const,
+      })),
+    });
+
+    const res = await send('delete', `${ADMIN}/${category.id}`).expect(409);
+    expect(res.body.message).toContain(
+      'elle contient 2 définitions d’attributs.',
+    );
+    expect(await prisma.attributeDefinition.count()).toBe(2);
+    // La base le refuserait aussi (Restrict).
+    await expect(
+      prisma.category.delete({ where: { id: category.id } }),
+    ).rejects.toThrow();
   });
 
   it('réordonne un niveau complet, en une fois', async () => {

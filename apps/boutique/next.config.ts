@@ -14,7 +14,8 @@ const csp = [
   "default-src 'none'",
   `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
+  // Les photos sont servies par l'API.
+  `img-src 'self' data: ${new URL(apiUrl).origin}`,
   "font-src 'self'",
   `connect-src 'self' ${new URL(apiUrl).origin}${dev ? ' ws:' : ''}`,
   "manifest-src 'self'",

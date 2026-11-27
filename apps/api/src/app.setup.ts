@@ -11,6 +11,7 @@ import {
 import { isAdminRequest } from './common/admin-route.js';
 import { validationError } from './common/validation-error.js';
 import { Env, parseOrigins } from './config/env.validation.js';
+import { registerMedia } from './media/register-media.js';
 
 export const BODY_LIMIT_BYTES = 1024 * 1024;
 
@@ -40,6 +41,9 @@ export async function configureApp(app: NestFastifyApplication) {
   });
 
   await app.register(fastifyCookie);
+
+  // Après helmet : les images héritent des en-têtes de sécurité.
+  await registerMedia(app, config.get('UPLOAD_DIR', { infer: true }));
 
   // Deux listes d'origines : l'administration et la boutique ne se mélangent pas.
   const shop = parseOrigins(config.get('CORS_ORIGINS', { infer: true }));

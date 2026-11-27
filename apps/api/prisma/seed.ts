@@ -2,6 +2,7 @@
 import { PrismaPg } from '@prisma/adapter-pg';
 import { existsSync } from 'node:fs';
 import { PrismaClient } from '../src/generated/prisma/client.js';
+import { LocalStorageService } from '../src/media/local-storage.service.js';
 import { seed } from './seed-data.js';
 
 if (existsSync('.env')) {
@@ -16,7 +17,10 @@ const prisma = new PrismaClient({
 });
 
 try {
-  await seed(prisma);
+  if (!process.env.UPLOAD_DIR) {
+    throw new Error('UPLOAD_DIR manquant dans .env.');
+  }
+  await seed(prisma, new LocalStorageService(process.env.UPLOAD_DIR));
   const categories = await prisma.category.findMany({
     orderBy: [{ type: 'asc' }, { position: 'asc' }],
   });
@@ -30,7 +34,8 @@ try {
     `Seed terminé : ${categories.length} catégories, ` +
       `${await prisma.brand.count()} marques, ` +
       `${await prisma.product.count()} produits, ` +
-      `${await prisma.productVariant.count()} variantes.`,
+      `${await prisma.productVariant.count()} variantes, ` +
+      `${await prisma.productImage.count()} photos.`,
   );
 } finally {
   await prisma.$disconnect();

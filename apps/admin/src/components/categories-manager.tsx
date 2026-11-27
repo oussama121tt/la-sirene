@@ -15,6 +15,7 @@ import {
   type CategoryType,
 } from '../lib/categories';
 import { errorMessage } from '../lib/error-message';
+import { mediaUrl } from '../lib/images';
 import { Alert } from './alert';
 import { CategoryForm } from './category-form';
 import { DeleteCategory } from './delete-category';
@@ -160,6 +161,22 @@ export function CategoriesManager() {
               )}
             >
               <div className="flex items-center gap-2">
+                {category.imageUrl ? (
+                  <img
+                    src={mediaUrl(category.imageUrl['400'])}
+                    alt=""
+                    width={40}
+                    height={40}
+                    loading="lazy"
+                    data-testid="thumbnail"
+                    className="size-10 shrink-0 rounded-full object-cover"
+                  />
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="size-10 shrink-0 rounded-full border border-line bg-surface"
+                  />
+                )}
                 <p className="mr-auto min-w-0">
                   <span className="block font-semibold">{category.name}</span>
                   <span className="block text-sm text-stock-order">
@@ -210,7 +227,7 @@ export function CategoriesManager() {
                   Modifier
                 </Button>
                 <Button
-                  variant="ghost"
+                  variant="destructive"
                   className="px-2"
                   aria-label={`Supprimer ${category.name}`}
                   onClick={() => setRemoved(category)}
@@ -234,6 +251,7 @@ export function CategoriesManager() {
             tree={tree ?? []}
             defaultType={type}
             onSaved={saved}
+            onPhotoChange={() => void load()}
           />
         )}
       </Sheet>

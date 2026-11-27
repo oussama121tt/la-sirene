@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import pg from 'pg';
-import { loadTestEnv } from './test-env.js';
+import { loadTestEnv, removeTestUploads } from './test-env.js';
 
 export default async function setup() {
   const env = loadTestEnv();
@@ -38,4 +38,7 @@ export default async function setup() {
     env: { ...process.env, ...env },
     stdio: 'inherit',
   });
+
+  // Exécutée après tous les tests.
+  return removeTestUploads;
 }

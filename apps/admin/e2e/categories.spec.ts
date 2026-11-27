@@ -103,7 +103,7 @@ test('supprimer une catégorie qui a des produits affiche le refus', async () =>
 
   const dialog = page.getByRole('dialog', { name: 'Supprimer la catégorie' });
   await expect(dialog.getByRole('alert')).toContainText(
-    'Impossible de supprimer « Surfcasting » : elle contient 2 produit(s)',
+    'Impossible de supprimer « Surfcasting » : elle contient 2 produits.',
   );
   await expect(
     dialog.getByRole('button', { name: 'Désactiver à la place' }),
@@ -117,4 +117,69 @@ test('supprimer une catégorie qui a des produits affiche le refus', async () =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     390,
   );
+});
+
+// Photo fabriquée dans le navigateur, plus grande que la limite de 2000 px.
+async function makePhoto(color: string) {
+  const data = await page.evaluate((fill) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 2600;
+    canvas.height = 1950;
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = fill;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg').split(',')[1];
+  }, color);
+  return {
+    name: 'IMG_0001.jpg',
+    mimeType: 'image/jpeg',
+    buffer: Buffer.from(data, 'base64'),
+  };
+}
+
+// Vrai affichage : ni la CSP ni les en-têtes de l'API ne bloquent l'image.
+const loaded = (locator: ReturnType<Page['getByRole']>) =>
+  expect
+    .poll(() =>
+      locator.evaluate((img) => (img as HTMLImageElement).naturalWidth),
+    )
+    .toBeGreaterThan(0);
+
+test('ajouter, remplacer puis supprimer la photo d’une catégorie', async () => {
+  await page.getByRole('tab', { name: 'Techniques' }).click();
+  await page.getByRole('button', { name: 'Modifier Jigging' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Modifier' });
+  const input = dialog.locator('input[type="file"]');
+  const current = dialog.getByRole('img', {
+    name: 'Photo actuelle de la catégorie',
+  });
+
+  await input.setInputFiles(await makePhoto('#144e76'));
+  await loaded(current);
+  const first = await current.getAttribute('src');
+  expect(first).toMatch(/\/media\/categories\/.+-400\.webp$/);
+
+  await expect(
+    dialog.getByRole('button', { name: 'Remplacer la photo' }),
+  ).toBeVisible();
+  await input.setInputFiles(await makePhoto('#0d7b95'));
+  await expect(current).not.toHaveAttribute('src', first!);
+  await loaded(current);
+
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  const thumbnail = row('Jigging').getByTestId('thumbnail');
+  await loaded(thumbnail);
+  await expect(thumbnail).toHaveCSS('width', '40px');
+
+  await page.getByRole('button', { name: 'Modifier Jigging' }).click();
+  await dialog.getByRole('button', { name: 'Supprimer la photo' }).click();
+  await dialog
+    .getByRole('button', { name: 'Confirmer la suppression' })
+    .click();
+  await expect(current).toBeHidden();
+  await expect(
+    dialog.getByRole('button', { name: 'Ajouter une photo' }),
+  ).toBeVisible();
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await expect(thumbnail).toBeHidden();
 });
