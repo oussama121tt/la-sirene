@@ -35,7 +35,9 @@ for (const width of CHECKED_WIDTHS) {
         for (const route of ADMIN_ROUTES.filter((r) => r.auth)) {
           if (route.from) {
             await page.goto(route.from.page);
-            await page.getByRole('tab', { name: route.from.tab }).click();
+            if (route.from.tab) {
+              await page.getByRole('tab', { name: route.from.tab }).click();
+            }
             await page.getByRole('link', { name: route.from.link }).click();
             await expect(
               page.getByRole('heading', { name: route.heading }),
@@ -62,6 +64,54 @@ for (const width of CHECKED_WIDTHS) {
         await page.getByRole('button', { name: 'Modifier Matériau' }).click();
         await expect(page.getByLabel('Nom de l’option 3')).toBeVisible();
         await check(page, width, 'formulaire de caractéristique');
+      });
+
+      test('liste et fiche produit, sections ouvertes', async ({ page }) => {
+        await open(page, '/produits', 'Produits');
+        await check(page, width, 'liste des produits');
+        await page.getByRole('button', { name: 'Nouveau produit' }).click();
+        await check(page, width, 'nouveau produit');
+        await page.keyboard.press('Escape');
+        if (width < 1024) {
+          await page.getByRole('button', { name: 'Filtres' }).click();
+          await expect(page.getByRole('dialog')).toBeVisible();
+          await check(page, width, 'panneau des filtres');
+          await page.keyboard.press('Escape');
+        }
+
+        await page
+          .getByRole('link', {
+            name: 'Modifier Canne surfcasting Démo Horizon',
+          })
+          .click();
+        await expect(
+          page.getByRole('heading', {
+            name: 'Canne surfcasting Démo Horizon',
+          }),
+        ).toBeVisible();
+        if (width < 1024) {
+          for (const title of [
+            'Catégories',
+            'Photos',
+            'Caractéristiques',
+            'Prix et stock',
+          ]) {
+            await page
+              .getByRole('button', { name: title, exact: true })
+              .click();
+          }
+        }
+        // Le gestionnaire de photos est bien affiché.
+        await expect(page.getByText('2 / 10 photos')).toBeVisible();
+        await expect(
+          page.getByRole('radio', { name: 'Cannes', exact: true }),
+        ).toBeVisible();
+        await check(page, width, 'fiche produit');
+        await page
+          .getByRole('button', { name: /^Modifier la variante 4,20 m/ })
+          .click();
+        await expect(page.getByRole('dialog')).toBeVisible();
+        await check(page, width, 'panneau de variante');
       });
 
       test('listes, menu et panneaux', async ({ page }) => {

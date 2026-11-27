@@ -9,7 +9,7 @@ export function overflow(expected: number) {
   // différentes. Les noms saisis par les utilisateurs ne sont pas concernés.
   const brokenWords: string[] = [];
   const controls = (dialog ?? document).querySelectorAll(
-    'button, nav a, a.rounded-ui, label',
+    'button, nav a, a.rounded-ui, label, th, [data-badge]',
   );
   for (const control of controls) {
     if (!control.getClientRects().length) {
@@ -17,6 +17,10 @@ export function overflow(expected: number) {
     }
     const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      // « data-name » : un nom saisi, qui a le droit de se couper.
+      if (node.parentElement?.closest('[data-name]')) {
+        continue;
+      }
       for (const match of node.textContent!.matchAll(/\p{L}{2,20}/gu)) {
         const range = document.createRange();
         range.setStart(node, match.index);

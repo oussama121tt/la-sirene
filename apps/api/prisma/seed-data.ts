@@ -54,9 +54,12 @@ async function seedAttributes(prisma: PrismaClient) {
     }
     for (const [position, attribute] of attributes.entries()) {
       const key = toKey(attribute.label);
+      // La clé est unique dans la famille : sous-catégories comprises.
       const existing = await prisma.attributeDefinition.findFirst({
         where: {
-          categoryId: category.id,
+          category: {
+            OR: [{ id: category.id }, { parentId: category.id }],
+          },
           OR: [{ key }, { label: attribute.label }],
         },
       });

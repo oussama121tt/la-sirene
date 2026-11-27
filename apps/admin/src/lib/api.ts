@@ -19,6 +19,10 @@ export class ApiError extends Error {
     readonly status?: number,
     /** Messages par champ de formulaire. */
     readonly errors?: Record<string, string>,
+    /** « STALE » : quelqu'un d'autre a modifié entre-temps. */
+    readonly code?: string,
+    /** Manques qui empêchent une publication. */
+    readonly details?: { code: string; message: string }[],
   ) {
     super(message);
     this.name = 'ApiError';
@@ -53,9 +57,16 @@ async function send(path: string, init: RequestInit): Promise<Response> {
 async function toError(response: Response): Promise<ApiError> {
   const { status } = response;
   const body: unknown = await response.json().catch(() => null);
-  const { message: raw, errors } = (body ?? {}) as {
+  const {
+    message: raw,
+    errors,
+    code,
+    details,
+  } = (body ?? {}) as {
     message?: unknown;
     errors?: Record<string, string>;
+    code?: string;
+    details?: { code: string; message: string }[];
   };
   const message = typeof raw === 'string' ? raw : undefined;
   const kind: ApiErrorKind =
@@ -68,7 +79,7 @@ async function toError(response: Response): Promise<ApiError> {
           : status < 500
             ? 'invalid'
             : 'server';
-  return new ApiError(kind, message, status, errors);
+  return new ApiError(kind, message, status, errors, code, details);
 }
 
 function getCsrfToken(): Promise<string> {

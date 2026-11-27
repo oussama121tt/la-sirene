@@ -6,7 +6,12 @@ import { ImagesService } from '../media/images.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { formatMoney } from './money.js';
 import type { ListProductsDto } from './products.dto.js';
-import { normalizeSearch, variantLabel } from './rules.js';
+import {
+  availabilityStatus,
+  normalizeSearch,
+  stockStatus,
+  variantLabel,
+} from './rules.js';
 
 type Values = Record<string, unknown>;
 
@@ -102,7 +107,14 @@ export class ProductReadsService {
           where: { category: { type: 'FAMILY' } },
           select: { category: { select: { id: true, name: true } } },
         },
-        variants: { select: { price: true, stock: true } },
+        variants: {
+          select: {
+            price: true,
+            stock: true,
+            lowStockThreshold: true,
+            isActive: true,
+          },
+        },
         images: { where: { position: 0 }, orderBy: { createdAt: 'asc' } },
       },
     });
@@ -131,6 +143,7 @@ export class ProductReadsService {
           minPrice: formatMoney(prices[0] ?? null),
           maxPrice: formatMoney(prices.at(-1) ?? null),
           totalStock: row.variants.reduce((sum, v) => sum + v.stock, 0),
+          stockStatus: stockStatus(row.variants),
           variantCount: row.variants.length,
           createdAt: row.createdAt,
           updatedAt: row.updatedAt,
@@ -199,6 +212,10 @@ export class ProductReadsService {
         stock: variant.stock,
         lowStockThreshold: variant.lowStockThreshold,
         availability: variant.availability,
+        availabilityStatus: availabilityStatus(
+          variant.stock,
+          variant.availability,
+        ),
         attributes: variant.attributes as Values,
         position: variant.position,
         isActive: variant.isActive,

@@ -39,8 +39,9 @@ enum ProductStatus {
   ARCHIVED
 }
 
+// Ce qu'on annonce quand le stock est à 0 ; avec du stock, « en stock ».
 enum Availability {
-  IN_STOCK
+  OUT_OF_STOCK
   INCOMING
   ON_ORDER
 }
@@ -131,6 +132,8 @@ model AttributeDefinition {
 
 model Product {
   id               String        @id @default(cuid())
+  // Numéro court, tiré d'une séquence : il figure dans les SKU proposés.
+  number           Int           @unique @default(autoincrement())
   brandId          String?
   name             String
   slug             String        @unique
@@ -187,7 +190,7 @@ model ProductVariant {
   lowStockThreshold  Int          @default(3)
   // Date d'envoi de l'alerte de stock bas, pour ne l'envoyer qu'une fois.
   lowStockNotifiedAt DateTime?    @db.Timestamptz(3)
-  availability       Availability @default(IN_STOCK)
+  availability       Availability @default(OUT_OF_STOCK)
   position           Int          @default(0)
   isActive           Boolean      @default(true)
   createdAt          DateTime     @default(now()) @db.Timestamptz(3)

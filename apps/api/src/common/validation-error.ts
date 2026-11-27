@@ -11,7 +11,9 @@ function firstMessage(error: ValidationError): string {
     : 'Valeur invalide.';
 }
 
-/** « variants.0.price » : le détail d'une liste d'objets. */
+const NESTED = ['variants', 'defaultVariant'];
+
+/** « variants.0.price » : le détail d'un objet ou d'une liste d'objets. */
 function leaves(error: ValidationError, path: string): [string, string][] {
   if (error.children?.length) {
     return error.children.flatMap((child) =>
@@ -28,8 +30,8 @@ export function validationError(errors: ValidationError[]) {
     errors: Object.fromEntries(
       errors.flatMap((error): [string, string][] => [
         [error.property, firstMessage(error)],
-        ...(error.property === 'variants' && error.children?.length
-          ? leaves(error, 'variants')
+        ...(NESTED.includes(error.property) && error.children?.length
+          ? leaves(error, error.property)
           : []),
       ]),
     ),

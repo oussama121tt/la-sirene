@@ -19,6 +19,7 @@ interface Entry {
 // Ajouter ici les prochaines entrées.
 const ENTRIES: Entry[] = [
   { href: '/tableau-de-bord', label: 'Tableau de bord' },
+  { href: '/produits', label: 'Produits' },
   { href: '/categories', label: 'Catégories', roles: ['ADMIN', 'CATALOG'] },
   { href: '/marques', label: 'Marques', roles: ['ADMIN', 'CATALOG'] },
 ];
@@ -105,7 +106,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <aside className="hidden w-56 shrink-0 py-6 lg:block">
           <Navigation />
         </aside>
-        <main className="mx-auto w-full max-w-2xl min-w-0 px-4 py-6">
+        {/* Les écrans « larges » (tableau, deux colonnes) le signalent. */}
+        <main className="mx-auto w-full max-w-2xl min-w-0 px-4 py-6 lg:has-[[data-wide]]:max-w-6xl lg:has-[[data-wide]]:px-0">
           {children}
         </main>
       </div>

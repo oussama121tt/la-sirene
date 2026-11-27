@@ -6,7 +6,7 @@ export interface PageRoute {
   heading: string;
   /** Demande une session d'administrateur. */
   auth?: boolean;
-  from?: { page: string; tab: string; link: string };
+  from?: { page: string; tab?: string; link: string };
 }
 
 export const ADMIN_ROUTES: PageRoute[] = [
@@ -27,6 +27,16 @@ export const ADMIN_ROUTES: PageRoute[] = [
       link: 'Caractéristiques de Cannes',
     },
   },
+  { path: '/produits', heading: 'Produits', auth: true },
+  {
+    path: '/produits/[id]',
+    heading: 'Canne surfcasting Démo Horizon',
+    auth: true,
+    from: {
+      page: '/produits',
+      link: 'Modifier Canne surfcasting Démo Horizon',
+    },
+  },
   { path: '/page-inexistante', heading: 'Page introuvable', auth: true },
 ];
 
@@ -38,4 +48,5 @@ export const BOUTIQUE_ROUTES: PageRoute[] = [
   { path: '/page-inexistante', heading: 'Page introuvable' },
 ];
 
-export const CHECKED_WIDTHS = [320, 768, 1280];
+// 1024 px : le tableau et les deux colonnes apparaissent.
+export const CHECKED_WIDTHS = [320, 768, 1024, 1280, 1440];

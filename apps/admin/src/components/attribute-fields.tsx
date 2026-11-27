@@ -16,14 +16,18 @@ export function AttributeFields({
   values,
   onChange,
   errors = {},
+  idPrefix,
 }: {
   definitions: AttributeDefinition[];
   values: AttributeValues;
   onChange: (values: AttributeValues) => void;
   errors?: Errors;
+  /** « attr-product » : le champ devient « attr-product-<clé> ». */
+  idPrefix?: string;
 }) {
   // Plusieurs jeux de champs (variantes) peuvent coexister sur une page.
-  const prefix = useId();
+  const generated = useId();
+  const prefix = idPrefix ?? generated;
   const set = (key: string, value: string | boolean | string[]) =>
     onChange({ ...values, [key]: value });
 
@@ -42,6 +46,7 @@ export function AttributeFields({
             <div key={key} className="space-y-1">
               <div className="flex items-center gap-2">
                 <Switch
+                  id={id}
                   checked={checked}
                   onCheckedChange={(value) => set(key, value)}
                   aria-label={definition.label}
@@ -65,8 +70,10 @@ export function AttributeFields({
           return (
             <fieldset
               key={key}
+              id={id}
+              tabIndex={-1}
               aria-describedby={error ? `${id}-info` : undefined}
-              className="space-y-1"
+              className="min-w-0 space-y-1"
             >
               <legend className="font-semibold">{label}</legend>
               {options.map((option) => (

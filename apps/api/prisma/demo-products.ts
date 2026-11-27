@@ -8,11 +8,10 @@ import {
 } from '../src/generated/prisma/client.js';
 import { processImage } from '../src/media/image-processor.js';
 import type { ImagesService } from '../src/media/images.service.js';
-import { searchText, variantLabel } from '../src/products/rules.js';
+import { searchText, skuBase, variantLabel } from '../src/products/rules.js';
 import { demoImage } from './demo-images.js';
 
 interface DemoVariant {
-  sku: string;
   attributes?: Record<string, string | number>;
   price?: string;
   compareAtPrice?: string;
@@ -59,7 +58,6 @@ export const DEMO_PRODUCTS: DemoProduct[] = [
     ],
     variants: [
       {
-        sku: 'DEMO-CS-420',
         attributes: { longueur: 4.2, poids_de_lancer_maximum: 200 },
         price: '189.900',
         compareAtPrice: '219.000',
@@ -67,14 +65,12 @@ export const DEMO_PRODUCTS: DemoProduct[] = [
         stock: 8,
       },
       {
-        sku: 'DEMO-CS-450',
         attributes: { longueur: 4.5, poids_de_lancer_maximum: 200 },
         price: '209.500',
         costPrice: '134.500',
         stock: 2,
       },
       {
-        sku: 'DEMO-CS-480',
         attributes: { longueur: 4.8, poids_de_lancer_maximum: 250 },
         price: '229.000',
         costPrice: '150.000',
@@ -94,14 +90,12 @@ export const DEMO_PRODUCTS: DemoProduct[] = [
     colors: [['#4b5563', '#0d7b95']],
     variants: [
       {
-        sku: 'DEMO-MM-4000',
         attributes: { taille: 4000, rapport_de_recuperation: '5.2:1' },
         price: '99.750',
         costPrice: '61.000',
         stock: 12,
       },
       {
-        sku: 'DEMO-MM-6000',
         attributes: { taille: 6000, rapport_de_recuperation: '4.9:1' },
         price: '119.250',
         costPrice: '74.000',
@@ -121,7 +115,6 @@ export const DEMO_PRODUCTS: DemoProduct[] = [
     colors: [['#14532d', '#65a30d']],
     variants: [
       {
-        sku: 'DEMO-TR-016',
         attributes: {
           diametre: 0.16,
           resistance: 9.5,
@@ -131,7 +124,6 @@ export const DEMO_PRODUCTS: DemoProduct[] = [
         stock: 20,
       },
       {
-        sku: 'DEMO-TR-020',
         attributes: {
           diametre: 0.2,
           resistance: 13,
@@ -141,7 +133,6 @@ export const DEMO_PRODUCTS: DemoProduct[] = [
         stock: 3,
       },
       {
-        sku: 'DEMO-TR-025',
         attributes: {
           diametre: 0.25,
           resistance: 18.5,
@@ -164,7 +155,6 @@ export const DEMO_PRODUCTS: DemoProduct[] = [
     colors: [['#0369a1', '#f59e0b']],
     variants: ['Sardine', 'Maquereau', 'Orange fluo', 'Blanc nacré'].map(
       (couleur, index) => ({
-        sku: `DEMO-LE-0${index + 1}`,
         attributes: { couleur, longueur: 110, poids: 18.5 },
         price: '22.500',
         stock: [9, 6, 2, 11][index],
@@ -181,7 +171,6 @@ export const DEMO_PRODUCTS: DemoProduct[] = [
     status: published,
     colors: [['#111827', '#1f6f8b']],
     variants: ['S', 'M', 'L', 'XL'].map((size, index) => ({
-      sku: `DEMO-CB-${size}`,
       attributes: { taille: size.toLowerCase(), epaisseur: 5 },
       price: '315.000',
       stock: [4, 7, 5, 3][index],
@@ -196,7 +185,7 @@ export const DEMO_PRODUCTS: DemoProduct[] = [
     shortDescription: 'Pique-canne en aluminium, sans déclinaison.',
     status: published,
     colors: [['#6b7280', '#d1d5db']],
-    variants: [{ sku: 'DEMO-PC-01', price: '34.900', stock: 15 }],
+    variants: [{ price: '34.900', stock: 15 }],
   },
   {
     slug: 'canne-spinning-demo-brouillon',
@@ -207,7 +196,7 @@ export const DEMO_PRODUCTS: DemoProduct[] = [
     attributes: { materiau: 'composite' },
     status: ProductStatus.DRAFT,
     colors: [],
-    variants: [{ sku: 'DEMO-CSP-240', attributes: { longueur: 2.4 } }],
+    variants: [{ attributes: { longueur: 2.4 } }],
   },
 ];
 
@@ -222,7 +211,7 @@ export async function seedDemoProducts(
     }
     const categories = await prisma.category.findMany({
       where: { slug: { in: [product.family, ...product.techniques] } },
-      select: { id: true, slug: true, type: true },
+      select: { id: true, slug: true, type: true, name: true },
     });
     const family = categories.find(
       (entry) => entry.slug === product.family && entry.type === 'FAMILY',
@@ -234,6 +223,14 @@ export async function seedDemoProducts(
       product.brand &&
       (await prisma.brand.findUnique({ where: { slug: product.brand } }));
     const definitions = await familyDefinitions(prisma, family.id);
+    const [{ number }] = await prisma.$queryRaw<{ number: number }[]>`
+      SELECT nextval('"Product_number_seq"')::int AS number`;
+    // « DEMO-CAN-0001-1 » : le format court, précédé du repère.
+    const base = `DEMO-${skuBase(family.name, number)}`;
+    const variants = product.variants.map((variant, index) => ({
+      ...variant,
+      sku: `${base}-${index + 1}`,
+    }));
 
     // Les fichiers d'abord, effacés si l'enregistrement échoue.
     const photos: Prisma.ProductImageCreateWithoutProductInput[] = [];
@@ -250,20 +247,21 @@ export async function seedDemoProducts(
       }
       await prisma.product.create({
         data: {
+          number,
           slug: product.slug,
           name: product.name,
           shortDescription: product.shortDescription,
           description: product.description,
           attributes: product.attributes ?? {},
           status: product.status,
-          searchText: searchText(product.name, product.variants),
+          searchText: searchText(product.name, variants),
           brandId: brand?.id,
           categories: {
             create: categories.map(({ id }) => ({ categoryId: id })),
           },
           images: { create: photos },
           variants: {
-            create: product.variants.map((variant, position) => {
+            create: variants.map((variant, position) => {
               const attributes = variant.attributes ?? {};
               return {
                 sku: variant.sku,

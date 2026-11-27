@@ -115,8 +115,17 @@ function PhotoCard({
   );
 }
 
-export function ProductImagesManager({ productId }: { productId: string }) {
-  const [images, setImages] = useState<ProductImage[] | null>(null);
+export function ProductImagesManager({
+  productId,
+  initial,
+  onChange,
+}: {
+  productId: string;
+  /** Déjà reçues avec la fiche : pas de seconde requête. */
+  initial?: ProductImage[];
+  onChange?: (images: ProductImage[]) => void;
+}) {
+  const [images, setImages] = useState<ProductImage[] | null>(initial ?? null);
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
 
@@ -129,15 +138,20 @@ export function ProductImagesManager({ productId }: { productId: string }) {
 
   const load = useCallback(async () => {
     try {
-      setImages(await productImagesApi.list(productId));
+      const list = await productImagesApi.list(productId);
+      setImages(list);
+      onChange?.(list);
     } catch (cause) {
       report(cause);
     }
-  }, [productId]);
+  }, [productId, onChange]);
 
+  const preloaded = initial !== undefined;
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (!preloaded) {
+      void load();
+    }
+  }, [load, preloaded]);
 
   /** Une action à la fois, puis relecture depuis le serveur. */
   async function run(action: () => Promise<unknown>) {
@@ -182,7 +196,7 @@ export function ProductImagesManager({ productId }: { productId: string }) {
         }}
       />
       {error && <Alert>{error}</Alert>}
-      <ul className="grid grid-cols-2 items-start gap-3 md:grid-cols-3 lg:grid-cols-4">
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] items-start gap-3">
         {images.map((image, index) => (
           <PhotoCard
             // La clé suit le texte enregistré : le champ se resynchronise.

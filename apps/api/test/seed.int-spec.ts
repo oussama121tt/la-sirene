@@ -47,7 +47,7 @@ describe('Seed (intégration)', () => {
       variants: 18,
       movements: 16,
       images: 7,
-      attributes: 34,
+      attributes: 40,
     });
   });
 
@@ -106,7 +106,7 @@ describe('Seed (intégration)', () => {
       await prisma.brand.findUniqueOrThrow({ where: { id: brand.id } }),
     ).toMatchObject({ name: 'Shimano Tunisie', isActive: false });
     expect(await prisma.brand.count()).toBe(14);
-    expect(await prisma.attributeDefinition.count()).toBe(34);
+    expect(await prisma.attributeDefinition.count()).toBe(40);
     expect(
       (
         await prisma.attributeDefinition.findUniqueOrThrow({
@@ -117,6 +117,25 @@ describe('Seed (intégration)', () => {
     await resetCatalog(prisma);
     await seed(prisma, storage);
   });
+
+  it.each(['accessoires', 'bagagerie-et-rangement', 'camping-et-loisirs'])(
+    'donne « Couleur » et « Modèle » à %s',
+    async (slug) => {
+      const attributes = await prisma.attributeDefinition.findMany({
+        where: { category: { slug } },
+        orderBy: { position: 'asc' },
+      });
+      expect(attributes).toMatchObject(
+        ['Couleur', 'Modèle'].map((label) => ({
+          label,
+          type: 'TEXT',
+          level: 'VARIANT',
+          filterable: true,
+          required: false,
+        })),
+      );
+    },
+  );
 
   it('respecte l’ordre demandé', async () => {
     for (const [type, names] of Object.entries(CATEGORY_NAMES)) {

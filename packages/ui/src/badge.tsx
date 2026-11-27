@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react';
 import { cn } from './cn';
 
 const badgeVariants = cva(
-  'inline-flex items-center rounded-ui px-2 py-1 text-sm font-semibold text-white',
+  'inline-flex items-center rounded-ui px-2 py-1 text-sm font-semibold whitespace-nowrap text-white',
   {
     variants: {
       tone: {
@@ -21,14 +21,22 @@ export type BadgeProps = ComponentProps<'span'> &
   VariantProps<typeof badgeVariants>;
 
 export function Badge({ tone, className, ...props }: BadgeProps) {
-  return <span className={cn(badgeVariants({ tone }), className)} {...props} />;
+  return (
+    <span
+      data-badge
+      className={cn(badgeVariants({ tone }), className)}
+      {...props}
+    />
+  );
 }
 
 /** Mêmes valeurs que l'enum Availability de l'API. */
-export type Availability = 'IN_STOCK' | 'INCOMING' | 'ON_ORDER';
+export type Availability =
+  'IN_STOCK' | 'OUT_OF_STOCK' | 'INCOMING' | 'ON_ORDER';
 
 const AVAILABILITY = {
   IN_STOCK: { tone: 'available', label: 'En stock' },
+  OUT_OF_STOCK: { tone: 'onOrder', label: 'Rupture' },
   INCOMING: { tone: 'incoming', label: 'En arrivage' },
   ON_ORDER: { tone: 'onOrder', label: 'Sur commande' },
 } as const;

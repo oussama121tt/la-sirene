@@ -211,6 +211,10 @@ describe('Produits (e2e)', () => {
     );
     return (await status(product, 'ACTIVE').expect(200)).body as Detail;
   };
+  /** « CAN-0042 » à partir du premier SKU d'un produit. */
+  const base = (product: Detail) =>
+    product.variants[0].sku.replace(/-\d+$/, '');
+
   const onDisk = (url: string) =>
     existsSync(resolve(process.env.UPLOAD_DIR!, url.replace('/media/', '')));
 
@@ -227,20 +231,23 @@ describe('Produits (e2e)', () => {
         techniques: [{ id: surfcasting }],
         variants: [
           {
-            sku: 'CANNE-DE-PECHE-1',
+            sku: expect.stringMatching(/^CAN-\d{4,}-1$/),
             label: '4,20 m',
             price: '125.500',
             attributes: { longueur: 4.2 },
             stock: 0,
             lowStockThreshold: 3,
-            availability: 'IN_STOCK',
+            availability: 'OUT_OF_STOCK',
+            availabilityStatus: 'OUT_OF_STOCK',
             isActive: true,
           },
         ],
       });
       const second = await create();
       expect(second.slug).toBe('canne-de-peche-2');
-      expect(second.variants[0].sku).toBe('CANNE-DE-PECHE-2');
+      // Le numéro du produit vient d'une séquence.
+      const number = (p: Detail) => Number(p.variants[0].sku.split('-')[1]);
+      expect(number(second)).toBe(number(product) + 1);
     });
 
     it('crée plusieurs variantes, dans l’ordre, sans marque', async () => {
@@ -254,15 +261,21 @@ describe('Produits (e2e)', () => {
 
       expect(product).toMatchObject({ brand: null });
       expect(product.variants.map((v) => [v.sku, v.label, v.price])).toEqual([
-        ['CANNE-DE-PECHE-1', '4,20 m · 200 g', '10.000'],
-        ['CANNE-DE-PECHE-2', '4,50 m · 200 g', '12.500'],
+        [`${base(product)}-1`, '4,20 m · 200 g', '10.000'],
+        [`${base(product)}-2`, '4,50 m · 200 g', '12.500'],
         ['MON-SKU', '4,80 m', null],
       ]);
     });
 
-    it('ne propose jamais un SKU réservé à la démonstration', async () => {
-      const product = await create({ name: 'Démo canne' });
-      expect(product.variants[0].sku).toBe('CANNE-1');
+    it('préfixe le SKU de la famille de premier niveau', async () => {
+      const reel = await create({
+        categoryIds: [moulinets],
+        variants: [{}],
+      });
+      expect(reel.variants[0].sku).toMatch(/^MOU-\d{4,}-1$/);
+      // Une sous-famille garde le préfixe de sa famille.
+      const sub = await create({ categoryIds: [surfCannes], variants: [{}] });
+      expect(sub.variants[0].sku).toMatch(/^CAN-\d{4,}-1$/);
     });
 
     it('accepte les EAN-13 et EAN-8, refuse une clé fausse', async () => {
@@ -508,8 +521,15 @@ describe('Produits (e2e)', () => {
         'Ajoutez au moins une photo.',
         'Ajoutez au moins une variante active avec un prix.',
         '« Matériau » : Champ obligatoire.',
-        'Variante CANNE-DE-PECHE-1 : prix de vente manquant.',
-        'Variante CANNE-DE-PECHE-1 : « Longueur » : Champ obligatoire.',
+        `Variante ${draft.variants[0].sku} : prix de vente manquant.`,
+        `Variante ${draft.variants[0].sku} : « Longueur » : Champ obligatoire.`,
+      ]);
+      expect(res.body.details.map((d: { code: string }) => d.code)).toEqual([
+        'photo',
+        'variant',
+        'product:materiau',
+        `price:${draft.variants[0].id}`,
+        `variant:${draft.variants[0].id}:longueur`,
       ]);
 
       let product = (
@@ -712,7 +732,10 @@ describe('Produits (e2e)', () => {
       remove(product),
     ];
     for (const request of stale) {
-      expect((await request.expect(409)).body.message).toBe(STALE);
+      expect((await request.expect(409)).body).toMatchObject({
+        message: STALE,
+        code: 'STALE',
+      });
     }
     await send(admin, 'patch', `${BASE}/${product.id}`)
       .send({ name: 'Sans date' })
@@ -853,6 +876,127 @@ describe('Produits (e2e)', () => {
     expect(await prisma.stockMovement.count()).toBe(2);
   });
 
+  it('calcule la disponibilité : avec du stock, toujours en stock', async () => {
+    const product = await create({
+      variants: [
+        {
+          attributes: { longueur: 1 },
+          initialStock: 3,
+          availability: 'ON_ORDER',
+        },
+        { attributes: { longueur: 2 }, availability: 'INCOMING' },
+        { attributes: { longueur: 3 }, availability: 'ON_ORDER' },
+        { attributes: { longueur: 4 } },
+      ],
+    });
+    expect(
+      product.variants.map((v) => [
+        (v as unknown as { availability: string }).availability,
+        (v as unknown as { availabilityStatus: string }).availabilityStatus,
+      ]),
+    ).toEqual([
+      ['ON_ORDER', 'IN_STOCK'],
+      ['INCOMING', 'INCOMING'],
+      ['ON_ORDER', 'ON_ORDER'],
+      ['OUT_OF_STOCK', 'OUT_OF_STOCK'],
+    ]);
+    // « En stock » ne se choisit pas : il se calcule.
+    await patchVariant(product, product.variants[0].id, {
+      availability: 'IN_STOCK',
+    }).expect(400);
+  });
+
+  describe('variante unique modifiée avec le produit', () => {
+    it('enregistre les deux d’un seul envoi', async () => {
+      const product = await create();
+      const res = await patch(product, {
+        name: 'Nouveau nom',
+        defaultVariant: {
+          price: '150.000',
+          costPrice: '90.000',
+          sku: 'a-1',
+          attributes: { longueur: '5' },
+        },
+      }).expect(200);
+      expect(res.body.name).toBe('Nouveau nom');
+      expect(res.body.variants[0]).toMatchObject({
+        price: '150.000',
+        costPrice: '90.000',
+        sku: 'A-1',
+        label: '5,00 m',
+      });
+      await admin.get(`${BASE}?search=a-1`).expect(200);
+    });
+
+    it('n’enregistre rien si la variante est refusée', async () => {
+      const product = await create();
+      const res = await patch(product, {
+        name: 'Nouveau nom',
+        defaultVariant: { price: '10', compareAtPrice: '5' },
+      }).expect(400);
+      expect(res.body.errors).toHaveProperty(['defaultVariant.compareAtPrice']);
+      const bad = await patch(product, {
+        defaultVariant: { price: '1,5' },
+      }).expect(400);
+      expect(bad.body.errors).toHaveProperty(['defaultVariant.price']);
+      expect(await get(product.id)).toEqual(product);
+    });
+
+    it('refuse le stock, plusieurs variantes et le prix d’achat de CATALOG', async () => {
+      const product = await create();
+      await patch(product, { defaultVariant: { stock: 3 } }).expect(400);
+      await patch(
+        product,
+        { defaultVariant: { costPrice: '5' } },
+        others.CATALOG,
+      ).expect(403);
+      const two = await create({
+        variants: [
+          { attributes: { longueur: 1 } },
+          { attributes: { longueur: 2 } },
+        ],
+      });
+      await patch(two, { defaultVariant: { price: '1' } }).expect(409);
+    });
+  });
+
+  it('annonce ce qu’un changement de famille effacerait', async () => {
+    const product = await create({
+      categoryIds: [surfCannes],
+      attributes: { materiau: 'carbone', pied: 'Vissé' },
+    });
+    const preview = (familyId: string) =>
+      send(admin, 'post', `${BASE}/${product.id}/family-preview`).send({
+        familyId,
+      });
+
+    expect((await preview(moulinets).expect(200)).body).toEqual({
+      lost: ['Matériau : Carbone', 'Pied : Vissé', 'Longueur : 4,20 m'],
+      blocked: null,
+    });
+    expect((await preview(cannes).expect(200)).body.lost).toEqual([
+      'Pied : Vissé',
+    ]);
+    await preview(surfcasting).expect(400);
+    // Rien n'a été écrit.
+    expect(await get(product.id)).toEqual(product);
+
+    const two = await create({
+      variants: [
+        { attributes: { longueur: 1 } },
+        { attributes: { longueur: 2 } },
+      ],
+    });
+    const blocked = await send(
+      admin,
+      'post',
+      `${BASE}/${two.id}/family-preview`,
+    )
+      .send({ familyId: moulinets })
+      .expect(200);
+    expect(blocked.body.blocked).toContain('identiques');
+  });
+
   describe('liste', () => {
     const list = async (query = '') =>
       (await admin.get(`${BASE}${query}`).expect(200)).body as {
@@ -914,6 +1058,10 @@ describe('Produits (e2e)', () => {
         variantCount: 2,
       });
       expect(items[0].image).toHaveProperty('urls');
+      expect(items[0].stockStatus).toBe('LOW');
+      expect(
+        (await list('?sort=name')).items.map((i) => i.stockStatus),
+      ).toEqual(['OK', 'LOW', 'OUT']);
     });
 
     it('pagine, et limite la page à 100', async () => {

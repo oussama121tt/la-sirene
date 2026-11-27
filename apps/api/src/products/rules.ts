@@ -1,5 +1,6 @@
 // Règles métier des produits : fonctions pures, partagées avec le seed.
 import { slugify } from '../categories/slugify.js';
+import type { Availability } from '../generated/prisma/client.js';
 import type {
   AttributeValue,
   Definition,
@@ -48,14 +49,44 @@ export function isValidEan(value: string): boolean {
   return (10 - (sum % 10)) % 10 === check;
 }
 
-/** Début d'un SKU proposé, jamais dans l'espace réservé « DEMO- ». */
-export function skuBase(name: string): string {
-  const base = slugify(name)
-    .toUpperCase()
-    .replace(/^(DEMO(-|$))+/, '')
-    .slice(0, 24)
-    .replace(/-+$/, '');
-  return base || 'ART';
+/**
+ * Début d'un SKU proposé : trois lettres de la famille et le numéro du
+ * produit, ex. « CAN-0042 ». Jamais dans l'espace réservé « DEMO- ».
+ */
+export function skuBase(family: string, productNumber: number): string {
+  const letters = slugify(family).replace(/[^a-z]/g, '');
+  const prefix = letters.slice(0, 3).toUpperCase().padEnd(3, 'X');
+  return `${prefix}-${String(productNumber).padStart(4, '0')}`;
+}
+
+export type AvailabilityStatus = 'IN_STOCK' | Availability;
+
+/** Avec du stock, toujours « en stock » ; sinon ce qu'a choisi l'admin. */
+export function availabilityStatus(
+  stock: number,
+  availability: Availability,
+): AvailabilityStatus {
+  return stock > 0 ? 'IN_STOCK' : availability;
+}
+
+export type StockStatus = 'OK' | 'LOW' | 'OUT';
+
+/**
+ * Badge de la liste, aligné sur ses filtres : une variante active à 0 donne
+ * « rupture », une variante active au seuil ou en dessous « stock bas ».
+ */
+export function stockStatus(
+  variants: {
+    stock: number;
+    lowStockThreshold: number;
+    isActive: boolean;
+  }[],
+): StockStatus {
+  const active = variants.filter((variant) => variant.isActive);
+  if (!active.length || active.some((variant) => variant.stock === 0)) {
+    return 'OUT';
+  }
+  return active.some((v) => v.stock <= v.lowStockThreshold) ? 'LOW' : 'OK';
 }
 
 /** Le premier « BASE-n » libre. `taken` est complété. */
@@ -68,7 +99,8 @@ export function nextSku(base: string, taken: Set<string>): string {
   return `${base}-${n}`;
 }
 
-function display(value: AttributeValue, definition: Definition): string {
+/** Une valeur telle qu'on la lit : « 4,20 m », « Carbone ». */
+export function display(value: AttributeValue, definition: Definition): string {
   const option = (id: unknown) =>
     definition.options.find((entry) => entry.id === id)?.label ?? '';
   switch (definition.type) {

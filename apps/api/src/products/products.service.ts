@@ -30,11 +30,14 @@ import { seesCost } from './product-reads.service.js';
 import type {
   AddVariantDto,
   CreateProductDto,
+  DefaultVariantDto,
+  FamilyPreviewDto,
   NewVariantDto,
   UpdateProductDto,
   UpdateVariantDto,
 } from './products.dto.js';
 import {
+  display,
   nextSku,
   searchText,
   skuBase,
@@ -203,6 +206,7 @@ export class ProductsService {
     checkCost(role, dto.variants);
     return this.locked(async (tx) => {
       const familyId = await this.family(tx, dto.categoryIds);
+      const number = await this.nextNumber(tx);
       await this.checkBrand(tx, dto.brandId);
       const definitions = await familyDefinitions(tx, familyId);
       const attributes = checkValues(
@@ -213,7 +217,7 @@ export class ProductsService {
       );
       const variants = await this.newVariants(
         tx,
-        dto.name,
+        skuBase(await this.familyName(tx, familyId), number),
         definitions,
         dto.variants,
         actor,
@@ -222,6 +226,7 @@ export class ProductsService {
 
       const product = await tx.product.create({
         data: {
+          number,
           name: dto.name,
           slug: await this.resolveSlug(tx, dto.name, dto.slug),
           shortDescription: dto.shortDescription ?? null,
@@ -251,8 +256,16 @@ export class ProductsService {
     });
   }
 
-  update(id: string, dto: UpdateProductDto, { actor }: Author) {
+  update(id: string, dto: UpdateProductDto, { actor, role }: Author) {
+    if (dto.defaultVariant) {
+      checkCost(role, [dto.defaultVariant]);
+    }
     return this.write(id, dto.updatedAt, async (tx, before) => {
+      if (dto.defaultVariant && before.variants.length !== 1) {
+        throw new ConflictException(
+          'Ce produit a plusieurs variantes : modifiez-les une par une.',
+        );
+      }
       const categoryIds = dto.categoryIds ?? before.categoryIds;
       const familyId = await this.family(tx, categoryIds);
       if (dto.brandId !== undefined) {
@@ -316,17 +329,99 @@ export class ProductsService {
           searchText: searchText(name, before.variants),
         },
       });
-      await this.audit(
-        tx,
-        actor,
-        'PRODUCT_UPDATED',
-        id,
-        changes(
-          productSnapshot(before.product, before.categoryIds),
-          productSnapshot(product, categoryIds),
-        ),
+      const change = changes(
+        productSnapshot(before.product, before.categoryIds),
+        productSnapshot(product, categoryIds),
       );
+      if (Object.keys(change.after).length) {
+        await this.audit(tx, actor, 'PRODUCT_UPDATED', id, change);
+      }
+      if (dto.defaultVariant) {
+        const [current] = await tx.productVariant.findMany({
+          where: { productId: id },
+        });
+        await this.applyVariant(
+          tx,
+          id,
+          [current],
+          current,
+          dto.defaultVariant,
+          definitions,
+          actor,
+          'defaultVariant.',
+        );
+      }
     });
+  }
+
+  /** Ce qu'un changement de famille effacerait, avant de le confirmer. */
+  async familyPreview(id: string, dto: FamilyPreviewDto) {
+    const before = await this.load(this.prisma, id);
+    const family = await this.prisma.category.findUnique({
+      where: { id: dto.familyId },
+      select: { type: true },
+    });
+    if (family?.type !== 'FAMILY') {
+      throw new BadRequestException(
+        fieldError('familyId', 'Choisissez une famille.'),
+      );
+    }
+    const previous = await familyDefinitions(this.prisma, before.familyId);
+    const next = await familyDefinitions(this.prisma, dto.familyId);
+
+    const lost: string[] = [];
+    const kept = (
+      level: 'PRODUCT' | 'VARIANT',
+      stored: unknown,
+      prefix: string,
+    ) => {
+      const input = stored as Values;
+      const { values } = validateAttributeValues(next, level, input, {
+        complete: false,
+      });
+      for (const definition of previous) {
+        const value = input[definition.key];
+        const filled =
+          value !== undefined &&
+          value !== null &&
+          value !== '' &&
+          !(Array.isArray(value) && !value.length);
+        if (
+          definition.level === level &&
+          filled &&
+          !Object.hasOwn(values, definition.key)
+        ) {
+          const checked = validateAttributeValues(
+            previous,
+            level,
+            { [definition.key]: value },
+            { complete: false },
+          ).values[definition.key];
+          const text =
+            checked === undefined
+              ? JSON.stringify(value)
+              : display(checked, definition);
+          lost.push(`${prefix}${definition.label} : ${text}`);
+        }
+      }
+      return values;
+    };
+    kept('PRODUCT', before.product.attributes, '');
+    const variants = before.variants.map((variant) => ({
+      attributes: kept(
+        'VARIANT',
+        variant.attributes,
+        before.variants.length > 1 ? `${variant.sku} — ` : '',
+      ),
+    }));
+    const signatures = variants.map((v) => variantSignature(v.attributes));
+    return {
+      lost,
+      blocked:
+        new Set(signatures).size === signatures.length
+          ? null
+          : 'Les variantes deviendraient identiques. Supprimez-en avant de changer de famille.',
+    };
   }
 
   addVariant(id: string, dto: AddVariantDto, { actor, role }: Author) {
@@ -335,7 +430,10 @@ export class ProductsService {
       const definitions = await familyDefinitions(tx, before.familyId);
       const [data] = await this.newVariants(
         tx,
-        before.product.name,
+        skuBase(
+          await this.familyName(tx, before.familyId),
+          before.product.number,
+        ),
         definitions,
         [dto],
         actor,
@@ -365,59 +463,82 @@ export class ProductsService {
   ) {
     checkCost(role, [dto]);
     return this.write(id, dto.updatedAt, async (tx, before) => {
-      const current = this.own(before.variants, variantId);
-      const definitions = await familyDefinitions(tx, before.familyId);
-      const attributes =
-        dto.attributes === undefined
-          ? undefined
-          : checkValues(definitions, 'VARIANT', dto.attributes, 'attributes.');
-      if (attributes) {
-        checkDistinct(
-          before.variants.map((variant) =>
-            variant.id === variantId ? { attributes } : variant,
-          ),
-        );
-      }
-      checkPrices(
-        dto.price === undefined ? current.price : dto.price,
-        dto.compareAtPrice === undefined
-          ? current.compareAtPrice
-          : dto.compareAtPrice,
+      await this.applyVariant(
+        tx,
+        id,
+        before.variants,
+        this.own(before.variants, variantId),
+        dto,
+        await familyDefinitions(tx, before.familyId),
+        actor,
         '',
       );
-      if (dto.sku !== undefined && dto.sku !== current.sku) {
-        await this.checkTaken(tx, 'sku', dto.sku, 'sku');
-      }
-      if (dto.ean && dto.ean !== current.ean) {
-        await this.checkTaken(tx, 'ean', dto.ean, 'ean');
-      }
-      const variant = await tx.productVariant.update({
-        where: { id: variantId },
-        data: {
-          sku: dto.sku,
-          ean: dto.ean,
-          price: dto.price,
-          compareAtPrice: dto.compareAtPrice,
-          costPrice: dto.costPrice,
-          lowStockThreshold: dto.lowStockThreshold,
-          availability: dto.availability,
-          isActive: dto.isActive,
-          attributes: attributes && json(attributes),
-          label: attributes && variantLabel(definitions, attributes),
-        },
-      });
-      await this.refreshSearch(tx, id);
-      await this.audit(
-        tx,
-        actor,
-        'VARIANT_UPDATED',
-        id,
-        changes(variantSnapshot(current), variantSnapshot(variant), [
-          'variantId',
-          'sku',
-        ]),
-      );
     });
+  }
+
+  private async applyVariant(
+    tx: Tx,
+    productId: string,
+    variants: ProductVariant[],
+    current: ProductVariant,
+    dto: DefaultVariantDto,
+    definitions: Definition[],
+    actor: Actor,
+    /** Préfixe des erreurs de champ. */
+    prefix: string,
+  ) {
+    const attributes =
+      dto.attributes === undefined
+        ? undefined
+        : checkValues(
+            definitions,
+            'VARIANT',
+            dto.attributes,
+            `${prefix}attributes.`,
+          );
+    if (attributes) {
+      checkDistinct(
+        variants.map((variant) =>
+          variant.id === current.id ? { attributes } : variant,
+        ),
+      );
+    }
+    checkPrices(
+      dto.price === undefined ? current.price : dto.price,
+      dto.compareAtPrice === undefined
+        ? current.compareAtPrice
+        : dto.compareAtPrice,
+      prefix,
+    );
+    if (dto.sku !== undefined && dto.sku !== current.sku) {
+      await this.checkTaken(tx, 'sku', dto.sku, `${prefix}sku`);
+    }
+    if (dto.ean && dto.ean !== current.ean) {
+      await this.checkTaken(tx, 'ean', dto.ean, `${prefix}ean`);
+    }
+    const variant = await tx.productVariant.update({
+      where: { id: current.id },
+      data: {
+        sku: dto.sku,
+        ean: dto.ean,
+        price: dto.price,
+        compareAtPrice: dto.compareAtPrice,
+        costPrice: dto.costPrice,
+        lowStockThreshold: dto.lowStockThreshold,
+        availability: dto.availability,
+        isActive: dto.isActive,
+        attributes: attributes && json(attributes),
+        label: attributes && variantLabel(definitions, attributes),
+      },
+    });
+    await this.refreshSearch(tx, productId);
+    const change = changes(variantSnapshot(current), variantSnapshot(variant), [
+      'variantId',
+      'sku',
+    ]);
+    if (Object.keys(change.after).length > 2) {
+      await this.audit(tx, actor, 'VARIANT_UPDATED', productId, change);
+    }
   }
 
   removeVariant(
@@ -559,7 +680,9 @@ export class ProductsService {
       return await this.locked(async (tx) => {
         const { product, categoryIds, variants } = await this.load(tx, id);
         const name = `${product.name.slice(0, 120 - COPY.length).trim()}${COPY}`;
-        const base = skuBase(name);
+        const number = await this.nextNumber(tx);
+        const familyId = (await this.load(tx, id)).familyId;
+        const base = skuBase(await this.familyName(tx, familyId), number);
         const taken = await this.takenSkus(tx, base);
         const copied = variants.map((variant) => ({
           sku: nextSku(base, taken),
@@ -575,6 +698,7 @@ export class ProductsService {
         }));
         const created = await tx.product.create({
           data: {
+            number,
             name,
             slug: await this.resolveSlug(tx, name),
             shortDescription: product.shortDescription,
@@ -672,7 +796,11 @@ export class ProductsService {
       updatedAt !== undefined &&
       new Date(updatedAt).getTime() !== row.updatedAt.getTime()
     ) {
-      throw new ConflictException(STALE);
+      throw new ConflictException({
+        statusCode: 409,
+        message: STALE,
+        code: 'STALE',
+      });
     }
     const { categories, variants, ...product } = row;
     return {
@@ -725,16 +853,31 @@ export class ProductsService {
     }
   }
 
+  private async nextNumber(tx: Tx): Promise<number> {
+    const [{ number }] = await tx.$queryRaw<{ number: number }[]>`
+      SELECT nextval('"Product_number_seq"')::int AS number`;
+    return number;
+  }
+
+  /** Nom de la famille de premier niveau, pour le préfixe des SKU. */
+  private async familyName(tx: Tx, familyId: string): Promise<string> {
+    const family = await tx.category.findUnique({
+      where: { id: familyId },
+      select: { name: true, parent: { select: { name: true } } },
+    });
+    return family?.parent?.name ?? family?.name ?? '';
+  }
+
   private async newVariants(
     tx: Tx,
-    name: string,
+    /** « CAN-0042 » : la variante ajoute son numéro. */
+    base: string,
     definitions: Definition[],
     inputs: NewVariantDto[],
     actor: Actor,
     /** Préfixe des erreurs ; par défaut « variants.<n>. ». */
     path?: string,
   ) {
-    const base = skuBase(name);
     const taken = await this.takenSkus(tx, base);
     const skus = new Set<string>();
     const eans = new Set<string>();

@@ -56,6 +56,12 @@ const select = (
 
 const filterable = true;
 
+/** Familles sans autre déclinaison : de quoi distinguer deux variantes. */
+const variants = [
+  text('Couleur', 'VARIANT', { filterable: true }),
+  text('Modèle', 'VARIANT', { filterable: true }),
+];
+
 /** Par slug de famille, dans l'ordre d'affichage. */
 export const FAMILY_ATTRIBUTES: Record<string, SeedAttribute[]> = {
   cannes: [
@@ -116,6 +122,9 @@ export const FAMILY_ATTRIBUTES: Record<string, SeedAttribute[]> = {
   'palmes-masques-et-tubas': [
     text('Pointure ou taille', 'VARIANT', { filterable }),
   ],
+  accessoires: variants,
+  'bagagerie-et-rangement': variants,
+  'camping-et-loisirs': variants,
   'vetements-et-chaussures': [
     select('Taille', sizes, 'VARIANT'),
     number('Pointure', 'VARIANT', { filterable }),

@@ -55,5 +55,7 @@ export function refusePublication(missing: Missing[], message: string): never {
     statusCode: 422,
     message,
     missing: missing.map((entry) => entry.message),
+    // « code » permet à l'écran d'ouvrir la section concernée.
+    details: missing,
   });
 }

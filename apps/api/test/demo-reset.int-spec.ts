@@ -131,7 +131,10 @@ describe('db:demo-reset', () => {
     ).toContain('Ajoutez au moins une photo.');
 
     const variants = products.flatMap((product) => product.variants);
-    expect(variants.every((v) => v.sku.startsWith('DEMO-'))).toBe(true);
+    // « DEMO-CAN-0001-1 » : format court derrière le repère.
+    expect(
+      variants.every((v) => /^DEMO-[A-Z]{3}-\d{4,}-\d+$/.test(v.sku)),
+    ).toBe(true);
     expect(variants.filter((v) => [2, 3].includes(v.stock)).length).toBe(4);
     expect(
       active.flatMap((p) => p.variants).filter((v) => v.stock === 0),

@@ -23,15 +23,18 @@ describe('CategoryPicker', () => {
   const onChange = vi.fn();
 
   function Controlled({
+    mode = 'techniques',
     categories = tree,
     initial = [] as string[],
   }: {
+    mode?: 'family' | 'techniques';
     categories?: PickerCategory[];
     initial?: string[];
   }) {
     const [value, setValue] = useState(initial);
     return (
       <CategoryPicker
+        mode={mode}
         categories={categories}
         value={value}
         onChange={(ids) => {
@@ -44,41 +47,60 @@ describe('CategoryPicker', () => {
 
   const box = (name: string) =>
     screen.getByRole<HTMLInputElement>('checkbox', { name });
+  const radio = (name: string) =>
+    screen.getByRole<HTMLInputElement>('radio', { name });
 
   beforeEach(() => onChange.mockClear());
 
-  it('coche et décoche, et renvoie les identifiants', () => {
-    render(<Controlled />);
-
-    fireEvent.click(box('Surfcasting'));
-    expect(onChange).toHaveBeenLastCalledWith(['surf']);
-    fireEvent.click(box('Traîne'));
-    fireEvent.click(box('Cannes'));
-    expect(onChange).toHaveBeenLastCalledWith(['surf', 'traine', 'cannes']);
-
-    fireEvent.click(box('Surfcasting'));
-    expect(onChange).toHaveBeenLastCalledWith(['traine', 'cannes']);
-    expect(box('Surfcasting').checked).toBe(false);
-  });
-
-  it('groupe en Techniques et Familles, et coche la sélection reçue', () => {
-    render(<Controlled initial={['cannes']} />);
+  it('mode techniques : cases à cocher, plusieurs choix', () => {
+    render(<Controlled initial={['surf']} />);
 
     expect(screen.getByRole('group', { name: 'Techniques' })).toBeDefined();
-    expect(screen.getByRole('group', { name: 'Familles' })).toBeDefined();
-    expect(box('Cannes').checked).toBe(true);
+    // Les familles n'y figurent pas.
+    expect(screen.queryByText('Cannes')).toBeNull();
+    expect(box('Surfcasting').checked).toBe(true);
+    fireEvent.click(box('Traîne'));
+    expect(onChange).toHaveBeenLastCalledWith(['surf', 'traine']);
+    fireEvent.click(box('Surfcasting'));
+    expect(onChange).toHaveBeenLastCalledWith(['traine']);
     // Peu de catégories : pas de recherche.
     expect(screen.queryByRole('searchbox')).toBeNull();
+  });
+
+  it('mode famille : boutons radio, un seul choix, sous-familles comprises', () => {
+    const families = [
+      make('cannes', 'FAMILY', 'Cannes', [
+        make('csurf', 'FAMILY', 'Cannes surf'),
+      ]),
+      make('moulinets', 'FAMILY', 'Moulinets'),
+      ...tree,
+    ];
+    render(
+      <Controlled
+        mode="family"
+        categories={families}
+        initial={['moulinets']}
+      />,
+    );
+
+    expect(screen.getByRole('group', { name: 'Famille' })).toBeDefined();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByText('Surfcasting')).toBeNull();
+    expect(radio('Moulinets').checked).toBe(true);
+
+    fireEvent.click(radio('Cannes surf'));
+    expect(onChange).toHaveBeenLastCalledWith(['csurf']);
+    expect(radio('Moulinets').checked).toBe(false);
   });
 
   it('cherche sans accents dans une longue liste, sans perdre la sélection', () => {
     const long = [
       ...tree,
       ...Array.from({ length: 10 }, (_, i) =>
-        make(`f${i}`, 'FAMILY', `Famille ${i}`),
+        make(`t${i}`, 'TECHNIQUE', `Technique ${i}`),
       ),
     ];
-    render(<Controlled categories={long} initial={['cannes']} />);
+    render(<Controlled categories={long} initial={['surf']} />);
 
     fireEvent.change(screen.getByRole('searchbox'), {
       target: { value: 'traine' },
@@ -87,7 +109,7 @@ describe('CategoryPicker', () => {
       screen.getAllByRole('checkbox').map((c) => c.parentElement?.textContent),
     ).toEqual(['Pêche en bateau', 'Traîne']);
     fireEvent.click(box('Traîne'));
-    expect(onChange).toHaveBeenLastCalledWith(['cannes', 'traine']);
+    expect(onChange).toHaveBeenLastCalledWith(['surf', 'traine']);
 
     fireEvent.change(screen.getByRole('searchbox'), {
       target: { value: 'zzz' },

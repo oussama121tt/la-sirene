@@ -10,5 +10,8 @@ if (!URL.parse(env.DATABASE_URL ?? '')?.pathname.endsWith('_test')) {
   throw new Error('Refusé : la base de .env.test doit finir par « _test ».');
 }
 // .env.test l'emporte sur tout ce que le terminal pourrait définir.
-Object.assign(process.env, env, { NODE_ENV: 'test' });
+Object.assign(process.env, env, {
+  NODE_ENV: 'test',
+  THROTTLE_LIMIT: '10000',
+});
 await import('../dist/main.js');

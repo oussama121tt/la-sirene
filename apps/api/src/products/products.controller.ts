@@ -19,6 +19,7 @@ import { ProductReadsService } from './product-reads.service.js';
 import {
   AddVariantDto,
   CreateProductDto,
+  FamilyPreviewDto,
   ListProductsDto,
   ReorderVariantsDto,
   StatusDto,
@@ -70,6 +71,13 @@ export class ProductsController {
   ) {
     await this.products.update(id, body, author(request));
     return this.reads.detail(id, request.auth!.user.role);
+  }
+
+  @Post(':id/family-preview')
+  @Writers()
+  @HttpCode(HttpStatus.OK)
+  familyPreview(@Param('id') id: string, @Body() body: FamilyPreviewDto) {
+    return this.products.familyPreview(id, body);
   }
 
   @Delete(':id')

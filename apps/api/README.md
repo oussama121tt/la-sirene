@@ -199,6 +199,13 @@ code-barres), `status`, `familyId`, `techniqueId`, `brandId`,
 - Les montants sont des chaînes à 3 décimales (`"125.500"`).
 - `initialStock` n'existe qu'à la création d'une variante. Le stock ne se
   modifie pas par ces routes.
+- Disponibilité : `availabilityStatus` vaut `IN_STOCK` dès qu'il y a du stock ;
+  sinon `availability` (`OUT_OF_STOCK`, `INCOMING`, `ON_ORDER`).
+- SKU proposé : trois lettres de la famille, numéro du produit, numéro de la
+  variante (`CAN-0042-1`).
+- `PATCH /:id` accepte `defaultVariant` pour un produit à une seule variante.
+- `POST /:id/family-preview` `{ familyId }` : ce qu'un changement de famille
+  effacerait (ADMIN, CATALOG).
 - Un refus de publication (422) donne la liste `missing`.
 - Transitions : brouillon → publié → archivé → brouillon.
 

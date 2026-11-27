@@ -157,6 +157,9 @@ export class NewVariantDto extends VariantFields {
   initialStock?: number;
 }
 
+/** La variante d'un produit sans déclinaison, modifiée avec lui. */
+export class DefaultVariantDto extends VariantFields {}
+
 class ProductFields {
   @ValidateIf(given)
   @Matches(SLUG_PATTERN, { message: SLUG })
@@ -237,6 +240,19 @@ export class UpdateProductDto extends ProductFields {
   @ValidateIf(given)
   @Categories()
   categoryIds?: string[];
+
+  /** Refusé si le produit a plusieurs variantes. */
+  @ValidateIf(given)
+  @IsObject({ message: 'Variante invalide.' })
+  @ValidateNested({ message: 'Variante invalide.' })
+  @Type(() => DefaultVariantDto)
+  defaultVariant?: DefaultVariantDto;
+}
+
+export class FamilyPreviewDto {
+  @IsString({ message: ID })
+  @MaxLength(40, { message: ID })
+  familyId: string;
 }
 
 export class StatusDto extends VersionDto {
