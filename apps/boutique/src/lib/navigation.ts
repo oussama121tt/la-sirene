@@ -6,11 +6,6 @@ export const NAV_ITEMS = [
     icon: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   },
   {
-    href: '/conseiller',
-    label: 'Conseiller',
-    icon: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5',
-  },
-  {
     href: '/panier',
     label: 'Panier',
     icon: 'M3 4h2l2.5 11h10L20 8H6M9 20h.01M17 20h.01',

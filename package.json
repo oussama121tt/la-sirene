@@ -7,9 +7,11 @@
     "build": "TURBO_TELEMETRY_DISABLED=1 turbo run build",
     "lint": "TURBO_TELEMETRY_DISABLED=1 turbo run lint",
     "test": "TURBO_TELEMETRY_DISABLED=1 turbo run test",
-    "test:e2e": "TURBO_TELEMETRY_DISABLED=1 turbo run test:e2e --filter=admin"
+    "test:e2e": "TURBO_TELEMETRY_DISABLED=1 turbo run test:e2e --concurrency=1",
+    "logo": "node scripts/generate-logo.mjs"
   },
   "devDependencies": {
+    "sharp": "^0.35.5",
     "turbo": "^2.11.13"
   },
   "engines": {

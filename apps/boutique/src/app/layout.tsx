@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter, Oswald } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { AnnouncementBar } from '../components/announcement-bar';
 import { BottomNav } from '../components/bottom-nav';
+import { ChatBubble } from '../components/chat-bubble';
 import { Header } from '../components/header';
 import './globals.css';
 
@@ -18,6 +20,13 @@ const oswald = Oswald({
 export const metadata: Metadata = {
   title: { default: 'La Sirène', template: '%s · La Sirène' },
   description: 'Matériel de pêche en Tunisie.',
+  icons: {
+    icon: [
+      { url: '/icons/favicon-32.png', sizes: '32x32', type: 'image/png' },
+      { url: '/icons/favicon-48.png', sizes: '48x48', type: 'image/png' },
+    ],
+    apple: '/icons/apple-touch-icon.png',
+  },
 };
 
 export const viewport: Viewport = {
@@ -29,11 +38,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="fr" className={`${inter.variable} ${oswald.variable}`}>
       <body className="min-h-dvh antialiased">
+        <AnnouncementBar />
         <Header />
         {/* Marge basse : la barre fixe ne masque pas le contenu. */}
-        <main className="mx-auto w-full max-w-5xl px-4 py-6 pb-28 lg:pb-8">
+        <main className="mx-auto w-full max-w-5xl px-4 py-6 pb-40 lg:pb-24">
           {children}
         </main>
+        <ChatBubble />
         <BottomNav />
       </body>
     </html>

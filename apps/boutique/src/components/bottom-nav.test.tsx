@@ -21,13 +21,12 @@ describe('BottomNav', () => {
     expect(active.map((link) => link.textContent)).toEqual([label]);
   });
 
-  it('propose les cinq onglets', () => {
+  it('propose quatre onglets, sans « Conseiller »', () => {
     pathname.mockReturnValue('/');
     render(<BottomNav />);
     expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual([
       'Accueil',
       'Catégories',
-      'Conseiller',
       'Panier',
       'Compte',
     ]);

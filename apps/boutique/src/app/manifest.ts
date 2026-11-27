@@ -1,0 +1,17 @@
+import type { MetadataRoute } from 'next';
+
+export default function manifest(): MetadataRoute.Manifest {
+  return {
+    name: 'La Sirène',
+    short_name: 'La Sirène',
+    lang: 'fr',
+    start_url: '/',
+    display: 'standalone',
+    background_color: '#f9f9f9',
+    theme_color: '#144e76',
+    icons: [
+      { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+  };
+}

@@ -11,6 +11,12 @@ export function proxy(request: NextRequest) {
     // « unsafe-eval » et les styles en ligne ne servent qu'au développement.
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`,
     `style-src 'self' ${dev ? "'unsafe-inline'" : `'nonce-${nonce}'`}`,
+    // Seul attribut style admis : celui que next/image pose sur ses images.
+    ...(dev
+      ? []
+      : [
+          "style-src-attr 'unsafe-hashes' 'sha256-zlqnbDt84zf1iSefLU/ImC54isoprH/MRiVZGskwexk='",
+        ]),
     "img-src 'self' data:",
     "font-src 'self'",
     `connect-src 'self' ${api}${dev ? ' ws:' : ''}`,

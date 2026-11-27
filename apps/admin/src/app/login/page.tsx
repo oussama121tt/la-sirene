@@ -7,14 +7,14 @@ export const metadata: Metadata = { title: 'Connexion' };
 
 export default function LoginPage() {
   return (
-    <div className="space-y-6">
-      <div className="text-center">
-        <Logo />
-      </div>
-      <Card className="space-y-4">
+    <main className="min-h-dvh bg-gradient-brand px-4 py-8">
+      <Card className="mx-auto w-full max-w-md space-y-4">
+        <div className="flex justify-center">
+          <Logo size={128} />
+        </div>
         <h1 className="text-2xl font-semibold">Connexion</h1>
         <LoginForm />
       </Card>
-    </div>
+    </main>
   );
 }

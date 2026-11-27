@@ -35,6 +35,11 @@ origines, et les cookies de session en dépendent.
 
 La configuration de l'API est décrite dans [apps/api/README.md](apps/api/README.md).
 
+## Logo
+
+Le fichier source est `assets/logo-la-sirene.png`. Après l'avoir remplacé,
+`pnpm logo` régénère les images, favicons et icônes des deux sites.
+
 ## Vérifications
 
 ```sh

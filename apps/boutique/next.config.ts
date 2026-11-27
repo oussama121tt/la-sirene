@@ -39,6 +39,8 @@ const nextConfig: NextConfig = {
   // Pas de fichiers d'instructions générés par « next dev ».
   agentRules: false,
   poweredByHeader: false,
+  // En haut : en bas, l'indicateur de développement masquerait la navigation.
+  devIndicators: { position: 'top-right' },
   transpilePackages: ['@la-sirene/ui'],
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];

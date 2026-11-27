@@ -4,11 +4,18 @@ import { Logo } from '../../components/logo';
 
 export default function ProtectedLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="space-y-6">
-      <header>
-        <Logo />
+    <>
+      <header className="bg-gradient-brand-text text-white">
+        <div className="mx-auto flex max-w-md items-center gap-3 px-4 py-3">
+          <Logo size={40} />
+          <span className="font-display text-xl font-semibold">
+            Administration
+          </span>
+        </div>
       </header>
-      <AuthGate>{children}</AuthGate>
-    </div>
+      <main className="mx-auto w-full max-w-md px-4 py-6">
+        <AuthGate>{children}</AuthGate>
+      </main>
+    </>
   );
 }

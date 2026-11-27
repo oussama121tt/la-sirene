@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRef } from 'react';
 import { NAV_ITEMS } from '../lib/navigation';
 import { SHOP_PHONE } from '../lib/shop';
+import { Logo } from './logo';
 
 export function Header() {
   // <dialog> natif : piège le focus et se ferme avec Échap.
@@ -12,7 +13,7 @@ export function Header() {
   const close = () => menu.current?.close();
 
   return (
-    <header className="border-b border-line bg-white">
+    <header className="bg-white">
       <div className="mx-auto grid max-w-5xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-2 py-2">
         <Button
           variant="ghost"
@@ -31,9 +32,9 @@ export function Header() {
         </Button>
         <Link
           href="/"
-          className="flex min-h-11 items-center font-display text-2xl font-semibold tracking-wide text-brand-navy"
+          className="flex min-h-11 min-w-11 items-center justify-center rounded-full"
         >
-          La Sirène
+          <Logo />
         </Link>
         <a
           href={`tel:${SHOP_PHONE}`}
@@ -45,6 +46,8 @@ export function Header() {
           Appeler
         </a>
       </div>
+
+      <div aria-hidden="true" className="h-[3px] bg-gradient-brand" />
 
       <dialog
         ref={menu}
