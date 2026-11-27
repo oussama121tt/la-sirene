@@ -90,6 +90,25 @@ un chiffre. Cinq échecs bloquent le compte 15 minutes.
 - En production, le front d'administration et l'API doivent être sur le même
   site (ex. `admin.exemple.tn` et `api.exemple.tn`), à cause de `SameSite=Strict`.
 
+## Catégories
+
+Deux types : techniques et familles, sur deux niveaux au maximum.
+
+| Route                                 | Accès          |
+| ------------------------------------- | -------------- |
+| `GET /api/categories`                 | public         |
+| `GET /api/admin/categories`           | ADMIN, CATALOG |
+| `POST /api/admin/categories`          | ADMIN, CATALOG |
+| `PATCH /api/admin/categories/reorder` | ADMIN, CATALOG |
+| `PATCH /api/admin/categories/:id`     | ADMIN, CATALOG |
+| `DELETE /api/admin/categories/:id`    | ADMIN, CATALOG |
+
+- Une catégorie avec des produits ou des sous-catégories ne se supprime pas
+  (409) : la désactiver. Ses sous-catégories sont alors masquées aussi.
+- Chaque écriture est tracée dans `AuditLog`.
+- `db:seed` rétablit les noms et l'ordre de la liste officielle, sans toucher à
+  l'état actif ni à l'introduction.
+
 ## Tester depuis un téléphone
 
 Voir [le README à la racine](../../README.md). Pour l'API seule : `HOST=0.0.0.0`

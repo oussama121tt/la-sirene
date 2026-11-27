@@ -11,7 +11,9 @@
     "./cn": "./src/cn.ts",
     "./input": "./src/input.tsx",
     "./password-input": "./src/password-input.tsx",
-    "./skeleton": "./src/skeleton.tsx"
+    "./sheet": "./src/sheet.tsx",
+    "./skeleton": "./src/skeleton.tsx",
+    "./switch": "./src/switch.tsx"
   },
   "scripts": {
     "lint": "oxlint src/",

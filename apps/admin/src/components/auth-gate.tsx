@@ -53,7 +53,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }
   if (error) {
     return (
-      <div className="space-y-4">
+      <main className="mx-auto max-w-md space-y-4 px-4 py-8">
         <Alert>{error}</Alert>
         <Button
           fullWidth
@@ -64,11 +64,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
         >
           Réessayer
         </Button>
-      </div>
+      </main>
     );
   }
   return (
-    <div role="status" className="space-y-3">
+    <div role="status" className="mx-auto max-w-md space-y-3 px-4 py-8">
       <span className="sr-only">Chargement…</span>
       <Skeleton className="h-8 w-2/3" />
       <Skeleton className="w-1/2" />

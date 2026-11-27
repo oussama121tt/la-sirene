@@ -1,0 +1,113 @@
+'use client';
+
+// Navigation de l'admin : menu latéral sur ordinateur, tiroir sur mobile.
+import { Button } from '@la-sirene/ui/button';
+import { cn } from '@la-sirene/ui/cn';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useRef, type ReactNode } from 'react';
+import { useAdmin, type Admin } from './auth-gate';
+import { Logo } from './logo';
+
+interface Entry {
+  href: string;
+  label: string;
+  /** Absent : visible par tous. L'API contrôle les droits de toute façon. */
+  roles?: Admin['role'][];
+}
+
+// Ajouter ici les prochaines entrées.
+const ENTRIES: Entry[] = [
+  { href: '/tableau-de-bord', label: 'Tableau de bord' },
+  { href: '/categories', label: 'Catégories', roles: ['ADMIN', 'CATALOG'] },
+];
+
+function Navigation({ onNavigate }: { onNavigate?: () => void }) {
+  const { role } = useAdmin();
+  const pathname = usePathname();
+  return (
+    <nav aria-label="Menu principal">
+      <ul className="space-y-1">
+        {ENTRIES.filter((entry) => entry.roles?.includes(role) ?? true).map(
+          ({ href, label }) => {
+            const active = pathname === href || pathname.startsWith(`${href}/`);
+            return (
+              <li key={href}>
+                <Link
+                  href={href}
+                  onClick={onNavigate}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'relative flex min-h-11 items-center rounded-ui pl-4 text-brand-navy',
+                    active ? 'bg-white font-bold' : 'font-semibold',
+                  )}
+                >
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-y-2 left-0 w-1 rounded-full bg-gradient-brand"
+                    />
+                  )}
+                  {label}
+                </Link>
+              </li>
+            );
+          },
+        )}
+      </ul>
+    </nav>
+  );
+}
+
+export function AdminShell({ children }: { children: ReactNode }) {
+  const drawer = useRef<HTMLDialogElement>(null);
+  const close = () => drawer.current?.close();
+
+  return (
+    <>
+      <header className="bg-gradient-brand-text text-white">
+        <div className="flex items-center gap-2 px-2 py-2 lg:px-4">
+          <button
+            type="button"
+            aria-label="Menu"
+            aria-haspopup="dialog"
+            onClick={() => drawer.current?.showModal()}
+            className="flex size-11 items-center justify-center rounded-ui focus-visible:outline-white lg:hidden"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              className="size-6 stroke-current stroke-2"
+            >
+              <path d="M4 7h16M4 12h16M4 17h16" />
+            </svg>
+          </button>
+          <Logo size={40} />
+          <span className="font-display text-xl font-semibold">
+            Administration
+          </span>
+        </div>
+      </header>
+
+      <dialog
+        ref={drawer}
+        aria-label="Menu"
+        className="m-0 h-dvh max-h-dvh w-72 max-w-[85vw] bg-surface p-4 text-ink backdrop:bg-ink/50 open:animate-slide-in-left"
+      >
+        <Button variant="secondary" onClick={close} className="mb-4">
+          Fermer
+        </Button>
+        <Navigation onNavigate={close} />
+      </dialog>
+
+      <div className="lg:flex lg:gap-6 lg:px-4">
+        <aside className="hidden w-56 shrink-0 py-6 lg:block">
+          <Navigation />
+        </aside>
+        <main className="mx-auto w-full max-w-2xl px-4 py-6 lg:mx-0">
+          {children}
+        </main>
+      </div>
+    </>
+  );
+}

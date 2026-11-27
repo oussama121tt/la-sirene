@@ -1,0 +1,359 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import type { ClientInfo } from '../auth/http.js';
+import type {
+  Category,
+  CategoryType,
+  Prisma,
+} from '../generated/prisma/client.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import type { CreateCategoryDto, UpdateCategoryDto } from './categories.dto.js';
+import { slugify } from './slugify.js';
+
+type Tx = Prisma.TransactionClient;
+
+export interface Actor extends ClientInfo {
+  actorId: string;
+}
+
+export interface AdminCategory {
+  id: string;
+  type: CategoryType;
+  parentId: string | null;
+  name: string;
+  slug: string;
+  intro: string | null;
+  imageUrl: string | null;
+  position: number;
+  isActive: boolean;
+  productCount: number;
+  children: AdminCategory[];
+}
+
+export interface PublicCategory {
+  type: CategoryType;
+  name: string;
+  slug: string;
+  intro: string | null;
+  imageUrl: string | null;
+  children: PublicCategory[];
+}
+
+const ORDER = [
+  { type: 'asc' },
+  { position: 'asc' },
+  { name: 'asc' },
+] satisfies Prisma.CategoryOrderByWithRelationInput[];
+
+/** Erreur rattachée à un champ du formulaire. */
+function fieldError(field: string, message: string) {
+  return { message, errors: { [field]: message } };
+}
+
+function snapshot(category: Category) {
+  const { type, parentId, name, slug, intro, position, isActive } = category;
+  return { type, parentId, name, slug, intro, position, isActive };
+}
+
+@Injectable()
+export class CategoriesService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async adminTree(): Promise<AdminCategory[]> {
+    const rows = await this.prisma.category.findMany({
+      orderBy: ORDER,
+      include: { _count: { select: { products: true } } },
+    });
+    const nodes: AdminCategory[] = rows.map((row) => ({
+      id: row.id,
+      type: row.type,
+      parentId: row.parentId,
+      name: row.name,
+      slug: row.slug,
+      intro: row.intro,
+      imageUrl: row.imageUrl,
+      position: row.position,
+      isActive: row.isActive,
+      productCount: row._count.products,
+      children: [],
+    }));
+    const roots = nodes.filter((node) => node.parentId === null);
+    for (const root of roots) {
+      root.children = nodes.filter((node) => node.parentId === root.id);
+    }
+    return roots;
+  }
+
+  /** Boutique : catégories actives, sans identifiants ni compteurs. */
+  async publicTree(): Promise<PublicCategory[]> {
+    const rows = await this.prisma.category.findMany({
+      where: { isActive: true },
+      orderBy: ORDER,
+    });
+    const view = (row: Category): PublicCategory => ({
+      type: row.type,
+      name: row.name,
+      slug: row.slug,
+      intro: row.intro,
+      imageUrl: row.imageUrl,
+      // Les enfants d'une catégorie désactivée ne sont jamais atteints.
+      children: rows.filter((child) => child.parentId === row.id).map(view),
+    });
+    return rows.filter((row) => row.parentId === null).map(view);
+  }
+
+  create(dto: CreateCategoryDto, actor: Actor) {
+    return this.locked(async (tx) => {
+      const parentId = dto.parentId ?? null;
+      await this.checkParent(tx, parentId, dto.type);
+      await this.checkName(tx, dto.name, dto.type, parentId);
+      const category = await tx.category.create({
+        data: {
+          name: dto.name,
+          type: dto.type,
+          parentId,
+          slug: await this.resolveSlug(tx, dto.name, dto.slug),
+          intro: dto.intro || null,
+          isActive: dto.isActive ?? true,
+          position: await this.nextPosition(tx, dto.type, parentId),
+        },
+      });
+      await this.audit(tx, actor, 'CATEGORY_CREATED', category.id, {
+        after: snapshot(category),
+      });
+      return category;
+    });
+  }
+
+  update(id: string, dto: UpdateCategoryDto, actor: Actor) {
+    return this.locked(async (tx) => {
+      const before = await this.find(tx, id);
+      const type = dto.type ?? before.type;
+      const parentId =
+        dto.parentId === undefined ? before.parentId : dto.parentId;
+      const name = dto.name ?? before.name;
+      const moved = type !== before.type || parentId !== before.parentId;
+
+      if (moved) {
+        const children = await tx.category.count({ where: { parentId: id } });
+        if (children && type !== before.type) {
+          throw new BadRequestException(
+            fieldError(
+              'type',
+              'Cette catégorie a des sous-catégories : son type ne peut pas changer.',
+            ),
+          );
+        }
+        if (parentId === id || (children && parentId !== null)) {
+          throw new BadRequestException(
+            fieldError(
+              'parentId',
+              'Les catégories se limitent à deux niveaux (parent puis enfant).',
+            ),
+          );
+        }
+        await this.checkParent(tx, parentId, type);
+      }
+      if (moved || name !== before.name) {
+        await this.checkName(tx, name, type, parentId, id);
+      }
+
+      const category = await tx.category.update({
+        where: { id },
+        data: {
+          name,
+          type,
+          parentId,
+          // Renommer ne change pas l'adresse : le slug reste, sauf demande.
+          slug:
+            dto.slug === undefined || dto.slug === before.slug
+              ? undefined
+              : await this.resolveSlug(tx, name, dto.slug),
+          intro: dto.intro === undefined ? undefined : dto.intro || null,
+          isActive: dto.isActive,
+          position: moved
+            ? await this.nextPosition(tx, type, parentId)
+            : undefined,
+        },
+      });
+      await this.audit(tx, actor, 'CATEGORY_UPDATED', id, {
+        before: snapshot(before),
+        after: snapshot(category),
+      });
+      return category;
+    });
+  }
+
+  remove(id: string, actor: Actor) {
+    return this.locked(async (tx) => {
+      const category = await this.find(tx, id);
+      const products = await tx.productCategory.count({
+        where: { categoryId: id },
+      });
+      const children = await tx.category.count({ where: { parentId: id } });
+      if (products || children) {
+        const content = [
+          products && `${products} produit(s)`,
+          children && `${children} sous-catégorie(s)`,
+        ]
+          .filter(Boolean)
+          .join(' et ');
+        throw new ConflictException(
+          `Impossible de supprimer « ${category.name} » : elle contient ${content}. Vous pouvez la désactiver pour la masquer de la boutique.`,
+        );
+      }
+      await tx.category.delete({ where: { id } });
+      await this.audit(tx, actor, 'CATEGORY_DELETED', id, {
+        before: snapshot(category),
+      });
+    });
+  }
+
+  reorder(ids: string[], actor: Actor) {
+    return this.locked(async (tx) => {
+      const first = await this.find(tx, ids[0]);
+      const { type, parentId } = first;
+      const siblings = await tx.category.findMany({
+        where: { type, parentId },
+        orderBy: ORDER,
+        select: { id: true },
+      });
+      const current = siblings.map((sibling) => sibling.id);
+      if (
+        current.length !== ids.length ||
+        !current.every((id) => ids.includes(id))
+      ) {
+        throw new BadRequestException(
+          'La liste doit contenir exactement les catégories d’un même niveau. Rechargez la page.',
+        );
+      }
+      for (const [position, id] of ids.entries()) {
+        await tx.category.update({ where: { id }, data: { position } });
+      }
+      // L'entité est le niveau réordonné : le parent, ou le type à la racine.
+      await this.audit(tx, actor, 'CATEGORY_REORDERED', parentId ?? type, {
+        before: { ids: current },
+        after: { ids },
+      });
+    });
+  }
+
+  // Un verrou le temps de la transaction : les écritures sur les catégories se
+  // font l'une après l'autre. Les règles (doublons, niveaux, suppression) ne
+  // peuvent pas être contournées par deux requêtes simultanées.
+  private locked<T>(work: (tx: Tx) => Promise<T>): Promise<T> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('categories'))`;
+      return work(tx);
+    });
+  }
+
+  private async find(tx: Tx, id: string): Promise<Category> {
+    const category = await tx.category.findUnique({ where: { id } });
+    if (!category) {
+      throw new NotFoundException('Catégorie introuvable.');
+    }
+    return category;
+  }
+
+  private async checkParent(
+    tx: Tx,
+    parentId: string | null,
+    type: CategoryType,
+  ) {
+    if (parentId === null) {
+      return;
+    }
+    const parent = await tx.category.findUnique({ where: { id: parentId } });
+    const problem = !parent
+      ? 'Catégorie parente introuvable.'
+      : parent.parentId !== null
+        ? 'Les catégories se limitent à deux niveaux (parent puis enfant).'
+        : parent.type !== type
+          ? 'La catégorie parente doit être du même type.'
+          : null;
+    if (problem) {
+      throw new BadRequestException(fieldError('parentId', problem));
+    }
+  }
+
+  private async checkName(
+    tx: Tx,
+    name: string,
+    type: CategoryType,
+    parentId: string | null,
+    ignoreId?: string,
+  ) {
+    const siblings = await tx.category.findMany({
+      where: { type, parentId, id: ignoreId ? { not: ignoreId } : undefined },
+      select: { name: true },
+    });
+    // Sans tenir compte de la casse ni des accents.
+    const key = (value: string) => slugify(value) || value.toLowerCase();
+    if (siblings.some((sibling) => key(sibling.name) === key(name))) {
+      throw new ConflictException(
+        fieldError('name', 'Une catégorie porte déjà ce nom à ce niveau.'),
+      );
+    }
+  }
+
+  private async resolveSlug(tx: Tx, name: string, requested?: string) {
+    const taken = async (slug: string) =>
+      (await tx.category.count({ where: { slug } })) > 0;
+
+    if (requested !== undefined) {
+      if (await taken(requested)) {
+        throw new ConflictException(
+          fieldError('slug', 'Ce slug est déjà utilisé.'),
+        );
+      }
+      return requested;
+    }
+    const base = slugify(name);
+    if (!base) {
+      throw new BadRequestException(
+        fieldError('slug', 'Saisissez un slug : le nom n’en donne aucun.'),
+      );
+    }
+    // Même nom ailleurs dans l'arbre : « accessoires-2 », « accessoires-3 »…
+    let slug = base;
+    for (let n = 2; await taken(slug); n++) {
+      slug = `${base}-${n}`;
+    }
+    return slug;
+  }
+
+  private async nextPosition(
+    tx: Tx,
+    type: CategoryType,
+    parentId: string | null,
+  ) {
+    const { _max } = await tx.category.aggregate({
+      where: { type, parentId },
+      _max: { position: true },
+    });
+    return (_max.position ?? -1) + 1;
+  }
+
+  private audit(
+    tx: Tx,
+    actor: Actor,
+    action: string,
+    entityId: string,
+    change: { before?: object; after?: object },
+  ) {
+    return tx.auditLog.create({
+      data: {
+        ...actor,
+        action,
+        entity: 'Category',
+        entityId,
+        ...change,
+      },
+    });
+  }
+}

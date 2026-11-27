@@ -9,6 +9,7 @@ import {
   NestFastifyApplication,
 } from '@nestjs/platform-fastify';
 import { isAdminRequest } from './common/admin-route.js';
+import { validationError } from './common/validation-error.js';
 import { Env, parseOrigins } from './config/env.validation.js';
 
 export const BODY_LIMIT_BYTES = 1024 * 1024;
@@ -63,6 +64,7 @@ export async function configureApp(app: NestFastifyApplication) {
       whitelist: true,
       forbidNonWhitelisted: true,
       transform: true,
+      exceptionFactory: validationError,
     }),
   );
 }

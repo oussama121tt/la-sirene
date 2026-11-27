@@ -6,6 +6,7 @@ import { AdminAuthGuard } from './auth/admin-auth.guard.js';
 import { AuthModule } from './auth/auth.module.js';
 import { CsrfGuard } from './auth/csrf.guard.js';
 import { RolesGuard } from './auth/roles.guard.js';
+import { CategoriesModule } from './categories/categories.module.js';
 import { AllExceptionsFilter } from './common/all-exceptions.filter.js';
 import { Env, validateEnv } from './config/env.validation.js';
 import { HealthModule } from './health/health.module.js';
@@ -33,6 +34,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     PrismaModule,
     HealthModule,
     AuthModule,
+    CategoriesModule,
   ],
   providers: [
     // L'ordre compte : débit, CSRF, authentification, puis rôles.

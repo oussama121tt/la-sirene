@@ -1,0 +1,14 @@
+// Vide le catalogue. Réservé à la base de TEST (voir test-env.ts).
+import type { PrismaClient } from '../src/generated/prisma/client.js';
+
+export async function resetCatalog(prisma: PrismaClient) {
+  if (!process.env.DATABASE_URL?.endsWith('_test')) {
+    throw new Error('Refusé : ce n’est pas la base de test.');
+  }
+  await prisma.stockMovement.deleteMany();
+  await prisma.product.deleteMany();
+  await prisma.brand.deleteMany();
+  // Les enfants d'abord.
+  await prisma.category.deleteMany({ where: { parentId: { not: null } } });
+  await prisma.category.deleteMany();
+}

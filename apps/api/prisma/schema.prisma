@@ -58,6 +58,8 @@ model Category {
   name      String
   slug      String       @unique
   intro     String?
+  // Cercles de l'accueil. L'envoi d'images viendra avec les photos.
+  imageUrl  String?
   position  Int          @default(0)
   isActive  Boolean      @default(true)
   createdAt DateTime     @default(now()) @db.Timestamptz(3)
@@ -68,7 +70,9 @@ model Category {
   attributeDefinitions AttributeDefinition[]
   products             ProductCategory[]
 
-  @@index([parentId])
+  @@index([type, position])
+  // Sert aussi d'index sur la clé étrangère parentId.
+  @@index([parentId, position])
 }
 
 model Brand {

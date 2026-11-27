@@ -1,7 +1,9 @@
 // Prépare la base de TEST pour les tests de bout en bout des fronts.
 import { PrismaPg } from '@prisma/adapter-pg';
+import { seed } from '../prisma/seed-data.js';
 import { createAdmin } from '../src/cli/create-admin.js';
 import { PrismaClient } from '../src/generated/prisma/client.js';
+import { resetCatalog } from './catalog-reset.js';
 import setupDatabase from './global-setup.js';
 import { loadTestEnv } from './test-env.js';
 
@@ -21,6 +23,9 @@ await setupDatabase();
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
 });
+// Catalogue neuf à chaque lancement : les vraies catégories et 3 produits.
+await resetCatalog(prisma);
+await seed(prisma);
 await prisma.adminUser.deleteMany({ where: { email } });
 await createAdmin(prisma, { email, name, password, force: true });
 await prisma.$disconnect();
