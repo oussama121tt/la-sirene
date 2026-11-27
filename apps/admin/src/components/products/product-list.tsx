@@ -141,7 +141,9 @@ export function ProductList() {
   const desktop = useIsDesktop();
   const router = useRouter();
   const params = useSearchParams();
-  const filters = readFilters(params);
+  // Les champs suivent le geste tout de suite ; l'adresse, elle, ne revient
+  // de Next qu'un instant plus tard.
+  const [filters, setFilters] = useState(() => readFilters(params));
   const key = apiQuery(filters);
   const { page } = filters;
 
@@ -157,19 +159,35 @@ export function ProductList() {
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
   const [search, setSearch] = useState(filters.search);
+  /** Dernière recherche connue de l'adresse. */
+  const applied = useRef(filters.search);
   const sequence = useRef(0);
   const shown = useRef<{ result: Result; reload: number } | null>(null);
 
   /** Change l'adresse sans recharger la page ; la liste suit l'adresse. */
   const update = useCallback((patch: Partial<Filters>) => {
     const current = readFilters(new URLSearchParams(window.location.search));
-    const query = writeFilters({ ...current, page: 1, ...patch }).toString();
+    const next = { ...current, page: 1, ...patch };
+    const query = writeFilters(next).toString();
+    applied.current = next.search;
+    setFilters(next);
     window.history.replaceState(
       null,
       '',
       query ? `/produits?${query}` : '/produits',
     );
   }, []);
+
+  // Adresse changée ailleurs (menu, retour) : les champs la reprennent, sans
+  // écraser ce qui est en cours de frappe.
+  useEffect(() => {
+    const next = readFilters(params);
+    setFilters(next);
+    if (next.search !== applied.current) {
+      applied.current = next.search;
+      setSearch(next.search);
+    }
+  }, [params]);
 
   // La recherche part 300 ms après la dernière frappe.
   useEffect(() => {
