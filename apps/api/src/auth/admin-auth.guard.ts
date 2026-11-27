@@ -6,6 +6,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { isAdminRequest } from '../common/admin-route.js';
 import { IS_PUBLIC } from './decorators.js';
 import { SESSION_COOKIE } from './http.js';
 import type { AdminReply, AdminRequest } from './http.js';
@@ -20,10 +21,8 @@ export class AdminAuthGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AdminRequest>();
-    // Le motif de la route déclarée, pas l'URL envoyée par le client.
-    // Motif inconnu : la route reste fermée.
-    const route = request.routeOptions.url;
-    if (route !== undefined && !/^\/api\/admin(\/|$)/.test(route)) {
+    // D'après la route déclarée, pas l'URL envoyée par le client.
+    if (!isAdminRequest(request)) {
       return true;
     }
     context

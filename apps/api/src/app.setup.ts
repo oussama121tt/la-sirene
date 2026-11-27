@@ -8,6 +8,7 @@ import {
   FastifyAdapter,
   NestFastifyApplication,
 } from '@nestjs/platform-fastify';
+import { isAdminRequest } from './common/admin-route.js';
 import { Env, parseOrigins } from './config/env.validation.js';
 
 export const BODY_LIMIT_BYTES = 1024 * 1024;
@@ -39,11 +40,22 @@ export async function configureApp(app: NestFastifyApplication) {
 
   await app.register(fastifyCookie);
 
-  app.enableCors({
-    origin: parseOrigins(config.get('CORS_ORIGINS', { infer: true })),
-    credentials: true,
-    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
-  });
+  // Deux listes d'origines : l'administration et la boutique ne se mélangent pas.
+  const shop = parseOrigins(config.get('CORS_ORIGINS', { infer: true }));
+  const admin = parseOrigins(config.get('ADMIN_ORIGINS', { infer: true }));
+  const corsByRoute = (
+    request: { url: string; routeOptions: { url?: string } },
+    callback: (error: Error | null, options: object) => void,
+  ) =>
+    callback(null, {
+      origin: isAdminRequest(request) ? admin : shop,
+      credentials: true,
+      methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
+    });
+  // Nest transmet cette fonction à @fastify/cors, mais son type ne le dit pas.
+  app.enableCors(
+    corsByRoute as unknown as Parameters<typeof app.enableCors>[0],
+  );
 
   app.setGlobalPrefix('api');
   app.useGlobalPipes(

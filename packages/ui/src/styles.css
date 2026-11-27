@@ -1,0 +1,33 @@
+/* À importer après « tailwindcss » dans chaque application. */
+@import './tokens.css';
+@source './';
+
+@layer base {
+  body {
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+
+  /* Focus toujours visible au clavier. */
+  :focus-visible {
+    outline: 3px solid var(--color-brand-teal);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

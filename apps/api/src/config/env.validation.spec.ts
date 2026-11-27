@@ -7,7 +7,8 @@ const valid = {
   DATABASE_URL: 'postgresql://user:pass@127.0.0.1:5432/db',
   MEILI_HOST: 'http://127.0.0.1:7700',
   MEILI_API_KEY: 'cle_de_test_0123456789',
-  CORS_ORIGINS: 'http://localhost:3000,http://localhost:3002',
+  CORS_ORIGINS: 'http://localhost:3000',
+  ADMIN_ORIGINS: 'http://localhost:3002',
 };
 
 describe('validateEnv', () => {
@@ -39,6 +40,7 @@ describe('validateEnv', () => {
     ['MEILI_API_KEY', 'court'],
     ['CORS_ORIGINS', '*'],
     ['CORS_ORIGINS', 'http://localhost:3000/'],
+    ['ADMIN_ORIGINS', '*'],
     ['THROTTLE_LIMIT', '0'],
     ['SESSION_MAX_AGE_MINUTES', '481'],
     ['SESSION_IDLE_MINUTES', '31'],

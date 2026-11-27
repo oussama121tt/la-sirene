@@ -1,0 +1,116 @@
+// Seul point d'accès à l'API : cookies, jeton CSRF et erreurs.
+const API_URL = process.env.NEXT_PUBLIC_API_URL;
+const TIMEOUT_MS = 10_000;
+const CSRF_PATH = '/api/admin/auth/csrf';
+
+export type ApiErrorKind =
+  | 'unauthorized'
+  | 'forbidden'
+  | 'rate-limited'
+  | 'invalid'
+  | 'network'
+  | 'server';
+
+export class ApiError extends Error {
+  constructor(
+    readonly kind: ApiErrorKind,
+    message: string = kind,
+    readonly status?: number,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+interface Options {
+  method?: Method;
+  body?: unknown;
+  /** Sur un 401, renvoyer vers /login. Faux pour la connexion elle-même. */
+  redirectOn401?: boolean;
+}
+
+// Le jeton reste en mémoire : /csrf est limité à 5 requêtes par minute.
+let csrfToken: Promise<string> | null = null;
+
+async function send(path: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(`${API_URL}${path}`, {
+      ...init,
+      credentials: 'include',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch {
+    throw new ApiError('network');
+  }
+}
+
+async function toError(response: Response): Promise<ApiError> {
+  const { status } = response;
+  const body: unknown = await response.json().catch(() => null);
+  const raw = (body as { message?: unknown } | null)?.message;
+  const message = typeof raw === 'string' ? raw : undefined;
+  const kind: ApiErrorKind =
+    status === 401
+      ? 'unauthorized'
+      : status === 403
+        ? 'forbidden'
+        : status === 429
+          ? 'rate-limited'
+          : status < 500
+            ? 'invalid'
+            : 'server';
+  return new ApiError(kind, message, status);
+}
+
+function getCsrfToken(): Promise<string> {
+  csrfToken ??= (async () => {
+    const response = await send(CSRF_PATH, { method: 'GET' });
+    if (!response.ok) {
+      throw await toError(response);
+    }
+    const data = (await response.json()) as { csrfToken: string };
+    return data.csrfToken;
+  })().catch((error: unknown) => {
+    csrfToken = null;
+    throw error;
+  });
+  return csrfToken;
+}
+
+export async function api<T = void>(
+  path: string,
+  { method = 'GET', body, redirectOn401 = true }: Options = {},
+): Promise<T> {
+  const attempt = async () => {
+    const headers: Record<string, string> = {};
+    if (body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+    }
+    if (method !== 'GET') {
+      headers['X-CSRF-Token'] = await getCsrfToken();
+    }
+    return send(path, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  };
+
+  let response = await attempt();
+  // Jeton périmé (autre onglet, cookie expiré) : un seul nouvel essai.
+  if (response.status === 403 && method !== 'GET') {
+    csrfToken = null;
+    response = await attempt();
+  }
+
+  if (!response.ok) {
+    if (response.status === 401 && redirectOn401) {
+      window.location.replace('/login');
+    }
+    throw await toError(response);
+  }
+  return (response.status === 204 ? undefined : await response.json()) as T;
+}

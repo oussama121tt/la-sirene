@@ -1,0 +1,113 @@
+'use client';
+
+import { Button } from '@la-sirene/ui/button';
+import { cn } from '@la-sirene/ui/cn';
+import { useState, type FormEvent } from 'react';
+import { api, ApiError } from '../lib/api';
+import { errorMessage } from '../lib/error-message';
+import { passwordRules } from '../lib/password-rules';
+import { useHydrated } from '../lib/use-hydrated';
+import { Alert } from './alert';
+import { PasswordInput } from './password-input';
+
+export function PasswordForm() {
+  const hydrated = useHydrated();
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+
+  const rules = passwordRules(newPassword);
+  const valid = rules.every((rule) => rule.met);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setDone(false);
+    if (!valid) {
+      setError('Le nouveau mot de passe ne respecte pas toutes les règles.');
+      return;
+    }
+    setPending(true);
+    setError(null);
+    try {
+      await api('/api/admin/auth/password', {
+        method: 'POST',
+        body: { currentPassword, newPassword },
+      });
+      setCurrentPassword('');
+      setNewPassword('');
+      setDone(true);
+    } catch (cause) {
+      // Les messages 400 de l'API sont rédigés pour l'utilisateur.
+      setError(
+        cause instanceof ApiError && cause.kind === 'invalid'
+          ? cause.message
+          : errorMessage(cause),
+      );
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <form method="post" onSubmit={submit} className="space-y-4">
+      {error && <Alert>{error}</Alert>}
+      {done && (
+        <Alert tone="success">
+          Mot de passe modifié. Les autres appareils ont été déconnectés.
+        </Alert>
+      )}
+      <PasswordInput
+        id="current-password"
+        label="Mot de passe actuel"
+        autoComplete="current-password"
+        maxLength={128}
+        required
+        value={currentPassword}
+        onChange={(event) => setCurrentPassword(event.target.value)}
+      />
+      <div className="space-y-2">
+        <PasswordInput
+          id="new-password"
+          label="Nouveau mot de passe"
+          autoComplete="new-password"
+          required
+          aria-describedby="password-rules"
+          aria-invalid={newPassword !== '' && !valid}
+          value={newPassword}
+          onChange={(event) => setNewPassword(event.target.value)}
+        />
+        <ul id="password-rules" aria-live="polite" className="space-y-1">
+          {rules.map((rule) => (
+            <li
+              key={rule.label}
+              data-met={rule.met}
+              className={cn(
+                'flex gap-2',
+                rule.met ? 'text-stock-available' : 'text-stock-order',
+              )}
+            >
+              <span aria-hidden="true">{rule.met ? '✓' : '○'}</span>
+              <span>
+                {rule.label}
+                <span className="sr-only">
+                  {rule.met ? ' : respectée' : ' : non respectée'}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <Button
+        type="submit"
+        size="lg"
+        fullWidth
+        loading={pending}
+        disabled={!hydrated}
+      >
+        Changer le mot de passe
+      </Button>
+    </form>
+  );
+}

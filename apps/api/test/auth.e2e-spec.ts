@@ -289,6 +289,42 @@ describe('Authentification admin (e2e)', () => {
     await attempt(PASSWORD).expect(400);
   });
 
+  describe('origines séparées', () => {
+    const SHOP = 'http://localhost:3000';
+
+    it('refuse la connexion depuis l’origine de la boutique (403)', async () => {
+      const client = await createClient(app);
+      const res = await client
+        .login('a@example.com')
+        .set('Origin', SHOP)
+        .expect(403);
+      expect(res.headers['access-control-allow-origin']).toBeUndefined();
+    });
+
+    it.each([LOGIN, '/api/%61dmin/auth/login'])(
+      'préflight %s : accepté pour l’admin, pas pour la boutique',
+      async (url) => {
+        const preflight = (origin: string) =>
+          request(app.getHttpServer())
+            .options(url)
+            .set('Origin', origin)
+            .set('Access-Control-Request-Method', 'POST');
+
+        const shop = await preflight(SHOP);
+        expect(shop.headers['access-control-allow-origin']).toBeUndefined();
+        const admin = await preflight(ORIGIN);
+        expect(admin.headers['access-control-allow-origin']).toBe(ORIGIN);
+      },
+    );
+
+    it('n’ouvre pas les routes publiques à l’origine de l’admin', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/api/health')
+        .set('Origin', ORIGIN);
+      expect(res.headers['access-control-allow-origin']).toBeUndefined();
+    });
+  });
+
   describe('CSRF', () => {
     const body = { email: 'a@example.com', password: PASSWORD };
 

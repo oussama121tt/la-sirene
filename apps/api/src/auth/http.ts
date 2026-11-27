@@ -19,6 +19,7 @@ export interface AuthContext {
 
 export interface AdminRequest {
   method: string;
+  url: string;
   ip: string;
   headers: Record<string, string | string[] | undefined>;
   cookies?: Record<string, string | undefined>;

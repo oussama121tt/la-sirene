@@ -7,6 +7,7 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { isAdminRequest } from '../common/admin-route.js';
 import { Env, parseOrigins } from '../config/env.validation.js';
 import { safeEqual } from './crypto.js';
 import { CSRF_COOKIE, CSRF_HEADER } from './http.js';
@@ -16,11 +17,15 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 @Injectable()
 export class CsrfGuard implements CanActivate {
-  private readonly origins: Set<string>;
+  private readonly shopOrigins: Set<string>;
+  private readonly adminOrigins: Set<string>;
 
   constructor(config: ConfigService<Env, true>) {
-    this.origins = new Set(
+    this.shopOrigins = new Set(
       parseOrigins(config.get('CORS_ORIGINS', { infer: true })),
+    );
+    this.adminOrigins = new Set(
+      parseOrigins(config.get('ADMIN_ORIGINS', { infer: true })),
     );
   }
 
@@ -33,9 +38,12 @@ export class CsrfGuard implements CanActivate {
     const { origin } = request.headers;
     const header = request.headers[CSRF_HEADER];
     const cookie = request.cookies?.[CSRF_COOKIE];
+    const allowed = isAdminRequest(request)
+      ? this.adminOrigins
+      : this.shopOrigins;
     if (
       typeof origin !== 'string' ||
-      !this.origins.has(origin) ||
+      !allowed.has(origin) ||
       typeof header !== 'string' ||
       !cookie ||
       !safeEqual(header, cookie)

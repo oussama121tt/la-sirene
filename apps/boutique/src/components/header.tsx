@@ -1,0 +1,75 @@
+'use client';
+
+import { Button, buttonVariants } from '@la-sirene/ui/button';
+import Link from 'next/link';
+import { useRef } from 'react';
+import { NAV_ITEMS } from '../lib/navigation';
+import { SHOP_PHONE } from '../lib/shop';
+
+export function Header() {
+  // <dialog> natif : piège le focus et se ferme avec Échap.
+  const menu = useRef<HTMLDialogElement>(null);
+  const close = () => menu.current?.close();
+
+  return (
+    <header className="border-b border-line bg-white">
+      <div className="mx-auto grid max-w-5xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-2 py-2">
+        <Button
+          variant="ghost"
+          className="justify-self-start"
+          aria-haspopup="dialog"
+          onClick={() => menu.current?.showModal()}
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            className="size-6 stroke-current stroke-2"
+          >
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+          <span className="sr-only">Menu</span>
+        </Button>
+        <Link
+          href="/"
+          className="flex min-h-11 items-center font-display text-2xl font-semibold tracking-wide text-brand-navy"
+        >
+          La Sirène
+        </Link>
+        <a
+          href={`tel:${SHOP_PHONE}`}
+          className={buttonVariants({
+            variant: 'ghost',
+            className: 'justify-self-end',
+          })}
+        >
+          Appeler
+        </a>
+      </div>
+
+      <dialog
+        ref={menu}
+        aria-label="Menu"
+        className="m-0 h-dvh max-h-dvh w-72 max-w-[85vw] bg-white p-4 text-ink backdrop:bg-ink/50"
+      >
+        <Button variant="secondary" onClick={close}>
+          Fermer
+        </Button>
+        <nav aria-label="Menu">
+          <ul className="mt-4 space-y-1">
+            {NAV_ITEMS.map(({ href, label }) => (
+              <li key={href}>
+                <Link
+                  href={href}
+                  onClick={close}
+                  className="flex min-h-11 items-center text-lg font-semibold text-brand-navy"
+                >
+                  {label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </dialog>
+    </header>
+  );
+}

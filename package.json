@@ -6,7 +6,8 @@
     "dev": "TURBO_TELEMETRY_DISABLED=1 turbo run dev",
     "build": "TURBO_TELEMETRY_DISABLED=1 turbo run build",
     "lint": "TURBO_TELEMETRY_DISABLED=1 turbo run lint",
-    "test": "TURBO_TELEMETRY_DISABLED=1 turbo run test"
+    "test": "TURBO_TELEMETRY_DISABLED=1 turbo run test",
+    "test:e2e": "TURBO_TELEMETRY_DISABLED=1 turbo run test:e2e --filter=admin"
   },
   "devDependencies": {
     "turbo": "^2.11.13"

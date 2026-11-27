@@ -23,7 +23,8 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
-    "admin:create": "prisma generate && tsx src/cli/admin-create.ts"
+    "admin:create": "prisma generate && tsx src/cli/admin-create.ts",
+    "e2e:server": "pnpm build && tsx test/e2e-prepare.ts && node test/e2e-start.mjs"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",

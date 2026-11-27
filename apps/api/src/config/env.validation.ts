@@ -77,6 +77,14 @@ export class Env {
   )
   CORS_ORIGINS: string;
 
+  // Origines de l'administration, seules admises sur /api/admin/**.
+  @Check(
+    'origins',
+    (v) => parseOrigins(v).every(isOrigin),
+    'doit être une liste d’origines séparées par des virgules, ex. http://localhost:3002 (sans « / » final ni « * »)',
+  )
+  ADMIN_ORIGINS: string;
+
   // Absent : « production », pour que les cookies soient Secure par défaut.
   @IsIn(['development', 'test', 'production'], {
     message: 'doit valoir development, test ou production',

@@ -1,0 +1,26 @@
+// Prépare la base de TEST pour les tests de bout en bout des fronts.
+import { PrismaPg } from '@prisma/adapter-pg';
+import { createAdmin } from '../src/cli/create-admin.js';
+import { PrismaClient } from '../src/generated/prisma/client.js';
+import setupDatabase from './global-setup.js';
+import { loadTestEnv } from './test-env.js';
+
+const {
+  E2E_ADMIN_EMAIL: email,
+  E2E_ADMIN_NAME: name,
+  E2E_ADMIN_PASSWORD: password,
+} = process.env;
+if (!email || !name || !password) {
+  throw new Error('E2E_ADMIN_EMAIL, _NAME et _PASSWORD sont requis.');
+}
+
+// Refuse toute base dont le nom ne finit pas par « _test ».
+Object.assign(process.env, loadTestEnv());
+await setupDatabase();
+
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+});
+await prisma.adminUser.deleteMany({ where: { email } });
+await createAdmin(prisma, { email, name, password, force: true });
+await prisma.$disconnect();

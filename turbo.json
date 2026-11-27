@@ -6,10 +6,24 @@
       "persistent": true
     },
     "build": {
-      "dependsOn": ["^build"],
-      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        "dist/**",
+        ".next/**",
+        "!.next/cache/**"
+      ]
     },
     "lint": {},
-    "test": { "cache": false }
+    "test": {
+      "cache": false
+    },
+    "test:e2e": {
+      "cache": false,
+      "dependsOn": [
+        "^build"
+      ]
+    }
   }
 }

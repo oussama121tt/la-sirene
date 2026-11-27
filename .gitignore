@@ -12,3 +12,8 @@ coverage
 
 # Client Prisma généré
 apps/api/src/generated/
+
+# Next.js et Playwright
+next-env.d.ts
+test-results
+playwright-report

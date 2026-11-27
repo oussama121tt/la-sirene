@@ -49,7 +49,8 @@ L'API refuse de démarrer si une variable obligatoire manque ou est invalide.
 | `DATABASE_URL`            | oui         | Connexion PostgreSQL                              |
 | `MEILI_HOST`              | oui         | URL de Meilisearch                                |
 | `MEILI_API_KEY`           | oui         | Clé d'API Meilisearch (jamais la clé maître)      |
-| `CORS_ORIGINS`            | oui         | Origines autorisées, séparées par des virgules    |
+| `CORS_ORIGINS`            | oui         | Origines de la boutique (routes publiques)        |
+| `ADMIN_ORIGINS`           | oui         | Origines de l'administration (`/api/admin/**`)    |
 | `NODE_ENV`                | non         | `development` en local ; sinon cookies `Secure`   |
 | `SESSION_MAX_AGE_MINUTES` | non         | Durée maximale d'une session (`480`, au plus 480) |
 | `SESSION_IDLE_MINUTES`    | non         | Expiration après inactivité (`30`, au plus 30)    |
@@ -83,20 +84,15 @@ un chiffre. Cinq échecs bloquent le compte 15 minutes.
 - Toute route `/api/admin/**` est fermée sauf si elle porte `@Public()`.
   `@Roles(...)` restreint par rôle.
 - Toute requête `POST`, `PUT`, `PATCH` ou `DELETE` exige une `Origin` listée dans
-  `CORS_ORIGINS` et l'en-tête `X-CSRF-Token`, égal au cookie `csrf_token`.
+  la liste voulue (`ADMIN_ORIGINS` sous `/api/admin`, `CORS_ORIGINS`
+  ailleurs) et l'en-tête `X-CSRF-Token`, égal au cookie `csrf_token`.
   Le front obtient ce jeton par `GET /csrf` et le garde (route limitée).
 - En production, le front d'administration et l'API doivent être sur le même
   site (ex. `admin.exemple.tn` et `api.exemple.tn`), à cause de `SameSite=Strict`.
 
 ## Tester depuis un téléphone
 
-Le téléphone et l'ordinateur doivent être sur le même réseau Wi-Fi de confiance.
-
-1. Dans `apps/api/.env`, mettre `HOST=0.0.0.0`, puis relancer l'API.
-2. Trouver l'adresse IP de l'ordinateur (`ipconfig`), par exemple `192.168.1.20`.
-3. Sur le téléphone, ouvrir `http://192.168.1.20:3001/api/health`.
-4. Pour qu'un front ouvert sur le téléphone appelle l'API, ajouter son origine
-   à `CORS_ORIGINS`, par exemple `http://192.168.1.20:3000`.
-
-Windows peut demander d'autoriser Node dans le pare-feu : réseaux privés
-uniquement. Remettre `HOST=127.0.0.1` après le test.
+Voir [le README à la racine](../../README.md). Pour l'API seule : `HOST=0.0.0.0`
+dans `.env`, puis ouvrir `http://<adresse-du-PC>:3001/api/health`. Réseau Wi-Fi
+de confiance uniquement (pare-feu Windows : réseaux privés), et remettre
+`HOST=127.0.0.1` après le test.

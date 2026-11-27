@@ -1,0 +1,46 @@
+/* Charte La Sirène. Seule source des couleurs, des arrondis et du mouvement. */
+@theme inline {
+  --color-brand-navy: #144e76;
+  --color-brand-teal: #0d7b95;
+  --color-brand-cyan: #01d0ce;
+  --color-brand-orange: #ef5d14;
+  --color-brand-orange-dark: #c2410c;
+
+  --color-surface: #f9f9f9;
+  --color-line: #c4c4c4;
+  --color-ink: #1f2933;
+
+  /* Disponibilité : en stock (vert), en arrivage (ambre), sur commande (gris). */
+  --color-stock-available: #15803d;
+  --color-stock-incoming: #b45309;
+  --color-stock-order: #4b5563;
+
+  /* Coins arrondis de 8 px. */
+  --radius-ui: 8px;
+
+  /* next/font définit --font-inter et --font-oswald sur <html>. */
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-oswald), system-ui, sans-serif;
+
+  /* Une seule courbe d'animation. */
+  --ease-*: initial;
+  --ease-brand: cubic-bezier(0.2, 0, 0, 1);
+  --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  --default-transition-duration: 150ms;
+
+  --animate-*: initial;
+  --animate-spin: spin 0.8s cubic-bezier(0.2, 0, 0, 1) infinite;
+  --animate-pulse: pulse 1.6s cubic-bezier(0.2, 0, 0, 1) infinite;
+
+  /* Les animations ne touchent que transform et opacity. */
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes pulse {
+    50% {
+      opacity: 0.5;
+    }
+  }
+}

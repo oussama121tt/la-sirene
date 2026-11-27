@@ -1,0 +1,31 @@
+import type { NextConfig } from 'next';
+
+if (!process.env.NEXT_PUBLIC_API_URL) {
+  throw new Error(
+    'NEXT_PUBLIC_API_URL manquante : copier .env.example en .env.local.',
+  );
+}
+
+// La CSP, qui dépend d'un nonce par requête, est posée par src/proxy.ts.
+const securityHeaders = [
+  { key: 'Referrer-Policy', value: 'no-referrer' },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'X-Frame-Options', value: 'DENY' },
+  {
+    key: 'Permissions-Policy',
+    value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+  },
+  { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+];
+
+const nextConfig: NextConfig = {
+  // Pas de fichiers d'instructions générés par « next dev ».
+  agentRules: false,
+  poweredByHeader: false,
+  transpilePackages: ['@la-sirene/ui'],
+  async headers() {
+    return [{ source: '/:path*', headers: securityHeaders }];
+  },
+};
+
+export default nextConfig;

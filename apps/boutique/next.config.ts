@@ -1,0 +1,48 @@
+import type { NextConfig } from 'next';
+
+const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+if (!apiUrl) {
+  throw new Error(
+    'NEXT_PUBLIC_API_URL manquante : copier .env.example en .env.local.',
+  );
+}
+
+// CSP sans nonce : les pages de la boutique restent statiques, donc rapides.
+// En contrepartie, les scripts en ligne de Next doivent être autorisés.
+const dev = process.env.NODE_ENV === 'development';
+const csp = [
+  "default-src 'none'",
+  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self'",
+  `connect-src 'self' ${new URL(apiUrl).origin}${dev ? ' ws:' : ''}`,
+  "manifest-src 'self'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
+const securityHeaders = [
+  { key: 'Content-Security-Policy', value: csp },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'X-Frame-Options', value: 'DENY' },
+  {
+    key: 'Permissions-Policy',
+    value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+  },
+];
+
+const nextConfig: NextConfig = {
+  // Pas de fichiers d'instructions générés par « next dev ».
+  agentRules: false,
+  poweredByHeader: false,
+  transpilePackages: ['@la-sirene/ui'],
+  async headers() {
+    return [{ source: '/:path*', headers: securityHeaders }];
+  },
+};
+
+export default nextConfig;
