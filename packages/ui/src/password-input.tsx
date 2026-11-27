@@ -43,9 +43,8 @@ export function PasswordInput({
         />
         <button
           type="button"
-          aria-label={
-            visible ? 'Masquer le mot de passe' : 'Afficher le mot de passe'
-          }
+          // Libellé fixe : c'est aria-pressed qui indique l'état.
+          aria-label="Afficher le mot de passe"
           aria-pressed={visible}
           aria-controls={id}
           // Distingue les champs quand une page en a plusieurs.

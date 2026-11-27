@@ -133,4 +133,4 @@ jobs:
           retention-days: 7
 
       - name: Audit des dépendances (failles hautes ou critiques)
-        run: pnpm audit --prod --audit-level high
+        run: pnpm audit --audit-level high

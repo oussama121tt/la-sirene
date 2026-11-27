@@ -29,7 +29,8 @@ describe('PasswordInput', () => {
 
     fireEvent.click(button);
     expect(field).toHaveAttribute('type', 'text');
-    expect(button).toHaveAccessibleName('Masquer le mot de passe');
+    // Le libellé ne change pas : seul aria-pressed change.
+    expect(button).toHaveAccessibleName('Afficher le mot de passe');
     expect(button).toHaveAttribute('aria-pressed', 'true');
     expect(button.querySelector('[data-icon="eye-off"]')).toHaveClass(
       'opacity-100',

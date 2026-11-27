@@ -57,7 +57,7 @@ Il demande `apps/api/.env.test`.
 `.github/workflows/ci.yml` s'exécute à chaque envoi et pull request vers `main` :
 installation, migration d'une base de test, lint, types, tests, build, Playwright
 (Chromium) et audit des dépendances. Une faille haute ou critique dans une
-dépendance de production fait échouer la CI. Elle n'utilise aucun secret : les
+dépendance, de production ou de développement, fait échouer la CI. Elle n'utilise aucun secret : les
 valeurs du workflow sont fictives. En cas d'échec, le rapport Playwright est
 joint à l'exécution.
 

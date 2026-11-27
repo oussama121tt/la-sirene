@@ -65,7 +65,6 @@ test('l’icône d’œil affiche puis masque le mot de passe', async ({ page })
   await page.goto('/login');
   const field = page.getByLabel('Mot de passe', { exact: true });
   const show = page.getByRole('button', { name: 'Afficher le mot de passe' });
-  const hide = page.getByRole('button', { name: 'Masquer le mot de passe' });
   await field.fill(E2E_ADMIN.password);
   await expect(field).toHaveAttribute('type', 'password');
 
@@ -78,11 +77,13 @@ test('l’icône d’œil affiche puis masque le mot de passe', async ({ page })
   expect(button.y).toBeCloseTo(input.y, 0);
   await expect(field).toHaveCSS('padding-right', '48px');
 
+  await expect(show).toHaveAttribute('aria-pressed', 'false');
   await show.click();
   await expect(field).toHaveAttribute('type', 'text');
-  await expect(hide).toHaveAttribute('aria-pressed', 'true');
-  await hide.click();
+  await expect(show).toHaveAttribute('aria-pressed', 'true');
+  await show.click();
   await expect(field).toHaveAttribute('type', 'password');
+  await expect(show).toHaveAttribute('aria-pressed', 'false');
 
   // Au clavier : Tab depuis le champ, puis Entrée et Espace.
   await field.focus();
