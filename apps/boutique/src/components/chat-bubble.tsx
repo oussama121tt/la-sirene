@@ -40,7 +40,7 @@ export function ChatBubble() {
         aria-label="Ouvrir le chat"
         aria-haspopup="dialog"
         onClick={open}
-        className="fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 size-14 rounded-full bg-gradient-brand p-[3px] shadow-lg transition-transform active:scale-95 lg:right-6 lg:bottom-6"
+        className="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 size-14 rounded-full bg-gradient-brand p-[3px] shadow-lg transition-transform active:scale-95 lg:right-6 lg:bottom-6"
       >
         <span className="flex size-full items-center justify-center rounded-full bg-white text-brand-navy">
           <svg
@@ -70,10 +70,13 @@ export function ChatBubble() {
             close();
           }
         }}
-        className="fixed top-auto bottom-0 m-0 w-full max-w-none rounded-t-ui bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-ink backdrop:bg-ink/50 open:animate-slide-up lg:right-6 lg:bottom-6 lg:left-auto lg:w-96 lg:rounded-ui"
+        className="px-safe fixed top-auto bottom-0 mx-auto my-0 max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-t-ui bg-white pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-ink backdrop:bg-ink/50 open:animate-slide-up lg:right-6 lg:bottom-6 lg:left-auto lg:mx-0 lg:w-96 lg:rounded-ui"
       >
         <div className="space-y-3">
-          <h2 id="chat-title" className="text-xl font-semibold text-brand-navy">
+          <h2
+            id="chat-title"
+            className="text-heading font-semibold text-brand-navy"
+          >
             Notre conseiller arrive bientôt
           </h2>
           <p>Vous pourrez bientôt lui poser vos questions ici.</p>

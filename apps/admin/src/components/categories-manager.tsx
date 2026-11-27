@@ -95,7 +95,7 @@ export function CategoriesManager() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">Catégories</h1>
+      <h1 className="text-title font-semibold">Catégories</h1>
 
       <div role="tablist" aria-label="Type" className="grid grid-cols-2 gap-2">
         {TYPES.map((value) => (
@@ -218,22 +218,24 @@ export function CategoriesManager() {
                     {category.isActive ? 'Active' : 'Inactive'}
                   </span>
                 </span>
-                <Button
-                  variant="secondary"
-                  className="px-2"
-                  aria-label={`Modifier ${category.name}`}
-                  onClick={() => setEdited(category)}
-                >
-                  Modifier
-                </Button>
-                <Button
-                  variant="destructive"
-                  className="px-2"
-                  aria-label={`Supprimer ${category.name}`}
-                  onClick={() => setRemoved(category)}
-                >
-                  Supprimer
-                </Button>
+                <div className="ml-auto flex gap-2">
+                  <Button
+                    variant="secondary"
+                    className="px-2"
+                    aria-label={`Modifier ${category.name}`}
+                    onClick={() => setEdited(category)}
+                  >
+                    Modifier
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    className="px-2"
+                    aria-label={`Supprimer ${category.name}`}
+                    onClick={() => setRemoved(category)}
+                  >
+                    Supprimer
+                  </Button>
+                </div>
               </div>
             </li>
           ))}

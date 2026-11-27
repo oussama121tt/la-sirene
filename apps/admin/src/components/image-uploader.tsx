@@ -100,7 +100,7 @@ export function ImageUploader({
       </Button>
 
       {previews.length > 0 && (
-        <ul className="flex flex-wrap gap-2">
+        <ul className="flex flex-wrap justify-center gap-2">
           {previews.map((url, index) => (
             <li key={url}>
               <img

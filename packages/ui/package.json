@@ -8,6 +8,7 @@
     "./badge": "./src/badge.tsx",
     "./button": "./src/button.tsx",
     "./card": "./src/card.tsx",
+    "./category-circle": "./src/category-circle.tsx",
     "./cn": "./src/cn.ts",
     "./input": "./src/input.tsx",
     "./password-input": "./src/password-input.tsx",

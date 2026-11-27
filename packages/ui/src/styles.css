@@ -7,6 +7,8 @@
     background-color: var(--color-surface);
     color: var(--color-ink);
     font-family: var(--font-sans);
+    /* Un mot sans espace se coupe au lieu d'élargir la page. */
+    overflow-wrap: anywhere;
   }
 
   h1,
@@ -35,4 +37,10 @@
     transition: none !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Marges latérales d'au moins 1 rem, plus larges à côté d'une encoche. */
+@utility px-safe {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
 }

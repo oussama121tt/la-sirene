@@ -92,7 +92,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
       <dialog
         ref={drawer}
         aria-label="Menu"
-        className="m-0 h-dvh max-h-dvh w-72 max-w-[85vw] bg-surface p-4 text-ink backdrop:bg-ink/50 open:animate-slide-in-left"
+        className="m-0 h-dvh max-h-dvh w-72 max-w-[85vw] overflow-y-auto bg-surface p-4 text-ink backdrop:bg-ink/50 open:animate-slide-in-left"
       >
         <Button variant="secondary" onClick={close} className="mb-4">
           Fermer
@@ -104,7 +104,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <aside className="hidden w-56 shrink-0 py-6 lg:block">
           <Navigation />
         </aside>
-        <main className="mx-auto w-full max-w-2xl px-4 py-6 lg:mx-0">
+        <main className="mx-auto w-full max-w-2xl min-w-0 px-4 py-6">
           {children}
         </main>
       </div>

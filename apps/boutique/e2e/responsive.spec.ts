@@ -1,0 +1,66 @@
+// Aucun défilement horizontal, sur aucune page, à aucune largeur.
+import { expect, test, type Page } from '@playwright/test';
+import { NO_OVERFLOW, overflow } from '../../../packages/config/e2e-overflow';
+import {
+  BOUTIQUE_ROUTES,
+  CHECKED_WIDTHS,
+} from '../../../packages/config/e2e-routes';
+
+const check = async (page: Page, width: number, label: string) =>
+  expect(await page.evaluate(overflow, width), label).toEqual(NO_OVERFLOW);
+
+for (const width of CHECKED_WIDTHS) {
+  test.describe(`${width} px`, () => {
+    test.use({ viewport: { width, height: 800 } });
+
+    test('toutes les pages', async ({ page }) => {
+      for (const route of BOUTIQUE_ROUTES) {
+        await page.goto(route.path);
+        await expect(
+          page.getByRole('heading', { name: route.heading }),
+        ).toBeVisible();
+        await check(page, width, route.path);
+      }
+    });
+
+    test('menu et chat', async ({ page }) => {
+      await page.goto('/');
+      for (const [button, dialog] of [
+        ['Menu', 'Menu'],
+        ['Ouvrir le chat', 'Notre conseiller arrive bientôt'],
+      ]) {
+        await page.getByRole('button', { name: button }).click();
+        await expect(page.getByRole('dialog', { name: dialog })).toBeVisible();
+        await check(page, width, button);
+        await page.keyboard.press('Escape');
+      }
+    });
+  });
+}
+
+test('respecte les zones sûres (encoche, barre du bas)', async ({ page }) => {
+  // Insets d'un téléphone tenu en paysage, simulés par le navigateur.
+  const insets = { top: 20, left: 47, right: 47, bottom: 34 };
+  const session = await page.context().newCDPSession(page);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await session.send(
+    'Emulation.setSafeAreaInsetsOverride' as never,
+    {
+      insets,
+    } as never,
+  );
+  await page.goto('/');
+
+  const box = async (name: string, role: 'button' | 'link') =>
+    (await page.getByRole(role, { name }).first().boundingBox())!;
+  const menu = await box('Menu', 'button');
+  expect(menu.x).toBeGreaterThanOrEqual(insets.left);
+  const call = await box('Appeler', 'link');
+  expect(call.x + call.width).toBeLessThanOrEqual(844 - insets.right);
+  const chat = await box('Ouvrir le chat', 'button');
+  expect(chat.x + chat.width).toBeLessThanOrEqual(844 - insets.right);
+  const account = await box('Compte', 'link');
+  expect(account.y + account.height).toBeLessThanOrEqual(390 - insets.bottom);
+  expect(account.x + account.width).toBeLessThanOrEqual(844 - insets.right);
+  expect(chat.y + chat.height).toBeLessThanOrEqual(account.y);
+});

@@ -28,6 +28,15 @@ const prisma = new PrismaClient({
 // Catalogue neuf à chaque lancement : les vraies catégories et 3 produits.
 await resetCatalog(prisma);
 await seed(prisma, new LocalStorageService(process.env.UPLOAD_DIR!));
+// Pire cas de mise en page : un nom long sans espace.
+await prisma.category.create({
+  data: {
+    name: 'Anticonstitutionnellementpecheursousmarinextreme',
+    slug: 'nom-tres-long',
+    type: 'FAMILY',
+    position: 99,
+  },
+});
 await prisma.adminUser.deleteMany({ where: { email } });
 await createAdmin(prisma, { email, name, password, force: true });
 await prisma.$disconnect();

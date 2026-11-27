@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { E2E_ADMIN } from './admin';
+import { SESSION_FILE } from './admin';
 
-// Une seule connexion pour le fichier : /login est limité à 5 par minute.
+// Une seule page pour le fichier, avec la session partagée.
 test.describe.configure({ mode: 'serial' });
 
 let page: Page;
@@ -16,18 +16,13 @@ const names = () =>
     .evaluateAll((items) => items.map((i) => i.getAttribute('aria-label')));
 
 test.beforeAll(async ({ browser }) => {
-  page = await browser.newPage();
+  page = await browser.newPage({ storageState: SESSION_FILE });
   page.on('console', (message) => {
     if (message.text().includes('Content Security Policy')) {
       violations.push(message.text());
     }
   });
-  await page.goto('/login');
-  await page.getByLabel('Adresse e-mail').fill(E2E_ADMIN.email);
-  await page
-    .getByLabel('Mot de passe', { exact: true })
-    .fill(E2E_ADMIN.password);
-  await page.getByRole('button', { name: 'Se connecter' }).click();
+  await page.goto('/tableau-de-bord');
   // Menu tiroir sur mobile.
   await page.getByRole('button', { name: 'Menu' }).click();
   await page
@@ -162,6 +157,22 @@ test('ajouter, remplacer puis supprimer la photo d’une catégorie', async () =
   await expect(
     dialog.getByRole('button', { name: 'Remplacer la photo' }),
   ).toBeVisible();
+  // Aperçu centré, carré, au plus 240 px ; boutons de même largeur.
+  const preview = (await current.boundingBox())!;
+  const panel = (await dialog.boundingBox())!;
+  expect(preview.width).toBeLessThanOrEqual(240);
+  expect(preview.height).toBeCloseTo(preview.width, 0);
+  expect(preview.x + preview.width / 2).toBeCloseTo(
+    panel.x + panel.width / 2,
+    0,
+  );
+  for (const name of ['Remplacer la photo', 'Supprimer la photo']) {
+    const button = (await dialog.getByRole('button', { name }).boundingBox())!;
+    expect(button.width).toBeCloseTo(preview.width, 0);
+    expect(button.x).toBeCloseTo(preview.x, 0);
+  }
+  await expect(dialog.getByText('Aperçu dans la boutique')).toBeVisible();
+
   await input.setInputFiles(await makePhoto('#0d7b95'));
   await expect(current).not.toHaveAttribute('src', first!);
   await loaded(current);

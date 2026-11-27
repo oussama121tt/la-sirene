@@ -3,7 +3,6 @@
 // Photos d'un produit. Servira dans le formulaire produit.
 import { Badge } from '@la-sirene/ui/badge';
 import { Button } from '@la-sirene/ui/button';
-import { Input } from '@la-sirene/ui/input';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../lib/api';
 import { errorMessage } from '../lib/error-message';
@@ -14,6 +13,7 @@ import {
   type ProductImage,
 } from '../lib/images';
 import { Alert } from './alert';
+import { AutoTextarea } from './auto-textarea';
 import { ImageUploader } from './image-uploader';
 
 function PhotoCard({
@@ -38,7 +38,7 @@ function PhotoCard({
   return (
     <li
       aria-label={`Photo ${number}`}
-      className="space-y-2 rounded-ui border border-line bg-white p-2"
+      className="min-w-0 space-y-2 rounded-ui border border-line bg-white p-2"
     >
       <img
         src={mediaUrl(image.urls['400'])}
@@ -76,11 +76,11 @@ function PhotoCard({
         <label htmlFor={`alt-${image.id}`} className="block text-sm">
           Texte alternatif
         </label>
-        <Input
+        <AutoTextarea
           id={`alt-${image.id}`}
           value={alt}
           maxLength={160}
-          onChange={(event) => setAlt(event.target.value)}
+          onValueChange={setAlt}
         />
         {alt.trim() !== image.alt && alt.trim() !== '' && (
           <Button variant="secondary" fullWidth onClick={() => onSaveAlt(alt)}>
@@ -182,7 +182,7 @@ export function ProductImagesManager({ productId }: { productId: string }) {
         }}
       />
       {error && <Alert>{error}</Alert>}
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <ul className="grid grid-cols-2 items-start gap-3 md:grid-cols-3 lg:grid-cols-4">
         {images.map((image, index) => (
           <PhotoCard
             // La clé suit le texte enregistré : le champ se resynchronise.

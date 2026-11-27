@@ -1,0 +1,90 @@
+// Aucun défilement horizontal, sur aucune page, à aucune largeur.
+import { expect, test, type Page } from '@playwright/test';
+import { NO_OVERFLOW, overflow } from '../../../packages/config/e2e-overflow';
+import {
+  ADMIN_ROUTES,
+  CHECKED_WIDTHS,
+} from '../../../packages/config/e2e-routes';
+import { SESSION_FILE } from './admin';
+
+const check = async (page: Page, width: number, label: string) =>
+  expect(await page.evaluate(overflow, width), label).toEqual(NO_OVERFLOW);
+
+const open = async (page: Page, path: string, heading: string) => {
+  await page.goto(path);
+  await expect(
+    page.getByRole('heading', { name: heading }).first(),
+  ).toBeVisible();
+};
+
+for (const width of CHECKED_WIDTHS) {
+  test.describe(`${width} px`, () => {
+    test.use({ viewport: { width, height: 800 } });
+
+    test('pages publiques', async ({ page }) => {
+      for (const route of ADMIN_ROUTES.filter((r) => !r.auth)) {
+        await open(page, route.path, route.heading);
+        await check(page, width, route.path);
+      }
+    });
+
+    test.describe('connecté', () => {
+      test.use({ storageState: SESSION_FILE });
+
+      test('pages protégées', async ({ page }) => {
+        for (const route of ADMIN_ROUTES.filter((r) => r.auth)) {
+          await open(page, route.path, route.heading);
+          await check(page, width, route.path);
+        }
+      });
+
+      test('listes, menu et panneaux', async ({ page }) => {
+        await open(page, '/categories', 'Catégories');
+        // Une famille a un nom très long, sans espace : le pire des cas.
+        await page.getByRole('tab', { name: 'Familles' }).click();
+        await expect(
+          page.getByRole('listitem', { name: /^Anticonstitutionnel/ }),
+        ).toBeVisible();
+        await check(page, width, 'liste des familles');
+
+        if (width < 1024) {
+          await page.getByRole('button', { name: 'Menu' }).click();
+          await check(page, width, 'menu');
+          await page.keyboard.press('Escape');
+        }
+        for (const button of [
+          /^Modifier Anticonstitutionnel/,
+          /^Supprimer Anticonstitutionnel/,
+        ]) {
+          await page.getByRole('button', { name: button }).click();
+          await expect(page.getByRole('dialog')).toBeVisible();
+          await check(page, width, String(button));
+          await page.keyboard.press('Escape');
+        }
+      });
+    });
+  });
+}
+
+test.describe('téléphone en paysage', () => {
+  test.use({
+    viewport: { width: 667, height: 375 },
+    storageState: SESSION_FILE,
+  });
+
+  test('le formulaire défile et garde ses boutons accessibles', async ({
+    page,
+  }) => {
+    await open(page, '/categories', 'Catégories');
+    await page.getByRole('button', { name: 'Modifier Surfcasting' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Modifier' });
+    const save = dialog.getByRole('button', { name: 'Enregistrer' });
+    await save.scrollIntoViewIfNeeded();
+    await expect(save).toBeInViewport({ ratio: 1 });
+    // L'en-tête reste visible : on peut toujours fermer.
+    await expect(dialog.getByRole('button', { name: 'Fermer' })).toBeInViewport(
+      { ratio: 1 },
+    );
+    await check(page, 667, 'paysage');
+  });
+});

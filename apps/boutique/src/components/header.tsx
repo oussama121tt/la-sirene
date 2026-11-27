@@ -14,7 +14,7 @@ export function Header() {
 
   return (
     <header className="bg-white">
-      <div className="mx-auto grid max-w-5xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-2 py-2">
+      <div className="mx-auto grid max-w-5xl grid-cols-[1fr_auto_1fr] items-center gap-2 py-2 pr-[max(0.5rem,env(safe-area-inset-right))] pl-[max(0.5rem,env(safe-area-inset-left))]">
         <Button
           variant="ghost"
           className="justify-self-start"
@@ -52,7 +52,7 @@ export function Header() {
       <dialog
         ref={menu}
         aria-label="Menu"
-        className="m-0 h-dvh max-h-dvh w-72 max-w-[85vw] bg-white p-4 text-ink backdrop:bg-ink/50"
+        className="m-0 h-dvh max-h-dvh w-72 max-w-[85vw] overflow-y-auto bg-white pt-[max(1rem,env(safe-area-inset-top))] pr-4 pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] text-ink backdrop:bg-ink/50"
       >
         <Button variant="secondary" onClick={close}>
           Fermer

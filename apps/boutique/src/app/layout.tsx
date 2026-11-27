@@ -41,7 +41,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <AnnouncementBar />
         <Header />
         {/* Marge basse : la barre fixe ne masque pas le contenu. */}
-        <main className="mx-auto w-full max-w-5xl px-4 py-6 pb-40 lg:pb-24">
+        <main className="px-safe mx-auto w-full max-w-5xl py-6 pb-[calc(10rem+env(safe-area-inset-bottom))] lg:pb-24">
           {children}
         </main>
         <ChatBubble />

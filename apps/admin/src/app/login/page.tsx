@@ -12,7 +12,7 @@ export default function LoginPage() {
         <div className="flex justify-center">
           <Logo size={128} />
         </div>
-        <h1 className="text-2xl font-semibold">Connexion</h1>
+        <h1 className="text-title font-semibold">Connexion</h1>
         <LoginForm />
       </Card>
     </main>

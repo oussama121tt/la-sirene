@@ -39,7 +39,7 @@ export function Dashboard() {
 
   return (
     <Card className="space-y-4">
-      <h1 className="text-2xl font-semibold">Bonjour {admin.name}</h1>
+      <h1 className="text-title font-semibold">Bonjour {admin.name}</h1>
       <p>
         Rôle : <Badge>{ROLES[admin.role]}</Badge>
       </p>

@@ -18,6 +18,10 @@ export default defineConfig({
     hasTouch: true,
     locale: 'fr-FR',
   },
+  projects: [
+    { name: 'session', testMatch: /session\.setup\.ts/ },
+    { name: 'tests', dependencies: ['session'] },
+  ],
   webServer: [
     {
       command: 'pnpm --filter api e2e:server',
