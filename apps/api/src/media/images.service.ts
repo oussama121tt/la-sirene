@@ -31,6 +31,21 @@ export class ImagesService {
     return key;
   }
 
+  /** Nouveaux fichiers, au contenu identique ; renvoie la nouvelle clé. */
+  async copy(folder: ImageFolder, source: string): Promise<string> {
+    const key = `${folder}/${randomUUID()}`;
+    try {
+      for (const width of WIDTHS) {
+        const content = await this.storage.read(fileKey(source, width));
+        await this.storage.save(fileKey(key, width), content);
+      }
+    } catch (error) {
+      await this.discard([key]);
+      throw error;
+    }
+    return key;
+  }
+
   /**
    * Efface des fichiers devenus inutiles. Appelé après l'écriture en base :
    * un échec est journalisé, il ne fait pas échouer la requête.

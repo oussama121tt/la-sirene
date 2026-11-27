@@ -1,5 +1,5 @@
 // Contrôle des valeurs d'un produit ou d'une variante. Fonction pure, partagée
-// avec la future API produit.
+// avec l'API produit.
 import type { AttributeLevel } from '../generated/prisma/client.js';
 import type { AttributeValue, Definition } from './attribute-types.js';
 
@@ -68,7 +68,9 @@ function check(value: unknown, definition: Definition): AttributeValue {
       if (typeof value !== 'string') {
         throw new Refused('Saisissez un texte.');
       }
-      const text = value.trim();
+      // Sans caractère de contrôle : PostgreSQL refuse le caractère nul.
+      // oxlint-disable-next-line no-control-regex
+      const text = value.replace(/[\u0000-\u001F\u007F]+/g, ' ').trim();
       if (text.length > TEXT_MAX_LENGTH) {
         throw new Refused(`${TEXT_MAX_LENGTH} caractères au maximum.`);
       }
@@ -91,6 +93,8 @@ export function validateAttributeValues(
   definitions: Definition[],
   level: AttributeLevel,
   input: Record<string, unknown>,
+  /** Faux pour un brouillon : les champs obligatoires peuvent manquer. */
+  { complete = true }: { complete?: boolean } = {},
 ): ValidationResult {
   const values: ValidationResult['values'] = {};
   // Sans prototype : une clé « __proto__ » reste une clé ordinaire.
@@ -117,7 +121,7 @@ export function validateAttributeValues(
       ? input[definition.key]
       : undefined;
     if (empty(value)) {
-      if (definition.required) {
+      if (definition.required && complete) {
         errors[definition.key] = 'Champ obligatoire.';
       }
       continue;

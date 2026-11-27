@@ -1,4 +1,4 @@
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
 import { StorageService } from './storage.service.js';
 
@@ -17,6 +17,10 @@ export class LocalStorageService extends StorageService {
     await mkdir(dirname(path), { recursive: true });
     // « wx » : jamais d'écrasement, le cache des images est permanent.
     await writeFile(path, content, { flag: 'wx' });
+  }
+
+  read(key: string) {
+    return readFile(this.path(key));
   }
 
   async delete(key: string) {

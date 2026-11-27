@@ -11,12 +11,27 @@ function firstMessage(error: ValidationError): string {
     : 'Valeur invalide.';
 }
 
+/** « variants.0.price » : le détail d'une liste d'objets. */
+function leaves(error: ValidationError, path: string): [string, string][] {
+  if (error.children?.length) {
+    return error.children.flatMap((child) =>
+      leaves(child, `${path}.${child.property}`),
+    );
+  }
+  return [[path, firstMessage(error)]];
+}
+
 /** Un message par champ, pour l'afficher sous le champ concerné. */
 export function validationError(errors: ValidationError[]) {
   return new BadRequestException({
     message: 'Données invalides.',
     errors: Object.fromEntries(
-      errors.map((error) => [error.property, firstMessage(error)]),
+      errors.flatMap((error): [string, string][] => [
+        [error.property, firstMessage(error)],
+        ...(error.property === 'variants' && error.children?.length
+          ? leaves(error, 'variants')
+          : []),
+      ]),
     ),
   });
 }

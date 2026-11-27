@@ -21,6 +21,7 @@ export interface Definition {
   label: string;
   type: AttributeType;
   level: AttributeLevel;
+  unit: string | null;
   required: boolean;
   min: number | null;
   max: number | null;

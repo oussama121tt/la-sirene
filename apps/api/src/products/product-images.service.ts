@@ -9,6 +9,7 @@ import type { Prisma, ProductImage } from '../generated/prisma/client.js';
 import type { ProcessedImage } from '../media/image-processor.js';
 import { ImagesService, ImageUrls } from '../media/images.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { imagesLockName, refusePublication } from './product-state.js';
 
 export const MAX_PRODUCT_IMAGES = 10;
 const LIMIT_ERROR = `${MAX_PRODUCT_IMAGES} photos au maximum par produit`;
@@ -129,6 +130,19 @@ export class ProductImagesService {
   async remove(productId: string, imageId: string, actor: Actor) {
     const key = await this.locked(productId, async (tx) => {
       const image = await this.own(tx, productId, imageId);
+      const { status } = await tx.product.findUniqueOrThrow({
+        where: { id: productId },
+        select: { status: true },
+      });
+      if (
+        status === 'ACTIVE' &&
+        (await tx.productImage.count({ where: { productId } })) === 1
+      ) {
+        refusePublication(
+          [{ code: 'photo', message: 'Ajoutez au moins une photo.' }],
+          'Ce produit est publié : il doit garder au moins une photo.',
+        );
+      }
       await tx.productImage.delete({ where: { id: imageId } });
       // Les positions restent continues : la suivante devient principale.
       const left = await this.rows(tx, productId);
@@ -152,7 +166,7 @@ export class ProductImagesService {
   }
 
   private locked<T>(productId: string, work: (tx: Tx) => Promise<T>) {
-    return locked(this.prisma, `product-images:${productId}`, work);
+    return locked(this.prisma, imagesLockName(productId), work);
   }
 
   private async product(tx: Tx, id: string) {

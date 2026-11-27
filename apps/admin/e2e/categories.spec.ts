@@ -248,6 +248,21 @@ test('caractéristiques de Cannes : ajout, ordre et refus', async () => {
   await create
     .getByRole('button', { name: 'Monter l’option Parabolique' })
     .click();
+  // Zone touchable du bouton « × ».
+  const remove = await create
+    .getByRole('button', { name: 'Retirer l’option Pointe' })
+    .boundingBox();
+  expect(Math.round(remove!.width)).toBeGreaterThanOrEqual(44);
+  expect(Math.round(remove!.height)).toBeGreaterThanOrEqual(44);
+  // L'aide explique le choix sélectionné.
+  await expect(create).toContainText(
+    'Sur le produit : la même valeur pour toutes les variantes.',
+  );
+  await create.getByLabel('Se saisit').selectOption('VARIANT');
+  await expect(create).toContainText(
+    'Sur la variante : la valeur change d’un modèle à l’autre.',
+  );
+  await create.getByLabel('Se saisit').selectOption('PRODUCT');
   await create.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(row('Action')).toContainText('Un choix');
 

@@ -16,18 +16,13 @@ import {
   Prisma,
 } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import {
-  AttributeOption,
-  Definition,
-  toKey,
-  uniqueKey,
-} from './attribute-types.js';
+import { AttributeOption, toKey, uniqueKey } from './attribute-types.js';
+import { toDefinition } from './definitions.js';
 import type {
   CreateAttributeDto,
   OptionDto,
   UpdateAttributeDto,
 } from './attributes.dto.js';
-import { validateAttributeValues } from './validate-values.js';
 
 type Tx = Prisma.TransactionClient;
 type Parent = { id: string; name: string } | null;
@@ -39,29 +34,10 @@ function fieldError(field: string, message: string) {
 const same = (a: string, b: string) =>
   (slugify(a) || a.toLowerCase()) === (slugify(b) || b.toLowerCase());
 
-export function optionsOf(row: { options: Prisma.JsonValue }) {
-  return (row.options ?? []) as unknown as AttributeOption[];
-}
-
-export function toDefinition(row: AttributeDefinition): Definition {
-  return {
-    key: row.key,
-    label: row.label,
-    type: row.type,
-    level: row.level,
-    required: row.required,
-    min: row.min === null ? null : row.min.toNumber(),
-    max: row.max === null ? null : row.max.toNumber(),
-    decimals: row.decimals,
-    options: optionsOf(row),
-  };
-}
-
 function view(row: AttributeDefinition, inheritedFrom: string | null) {
   return {
     id: row.id,
     ...toDefinition(row),
-    unit: row.unit,
     filterable: row.filterable,
     position: row.position,
     inherited: inheritedFrom !== null,
@@ -70,6 +46,21 @@ function view(row: AttributeDefinition, inheritedFrom: string | null) {
 }
 
 export type AttributeView = ReturnType<typeof view>;
+
+/**
+ * La nouvelle borne si elle est plus stricte, sinon null.
+ * « direction » : 1 pour un minimum, -1 pour un maximum.
+ */
+function tightened(
+  before: number | null,
+  after: number | null,
+  direction: 1 | -1,
+) {
+  if (after === null) {
+    return null;
+  }
+  return before === null || (after - before) * direction > 0 ? after : null;
+}
 
 /** Réglages propres au type : le reste est effacé. */
 function shape(
@@ -259,6 +250,28 @@ export class AttributesService {
         }
       }
 
+      const settings = {
+        unit: dto.unit === undefined ? before.unit : dto.unit || null,
+        min: dto.min === undefined ? previous.min : dto.min,
+        max: dto.max === undefined ? previous.max : dto.max,
+        decimals: dto.decimals ?? before.decimals,
+        options,
+      };
+      const data = shape(type, settings);
+      if (type === 'NUMBER' && before.type === 'NUMBER') {
+        const broken = await this.outOfBounds(tx, tree, before.key, {
+          min: tightened(previous.min, settings.min, 1),
+          max: tightened(previous.max, settings.max, -1),
+          decimals:
+            settings.decimals < previous.decimals ? settings.decimals : null,
+        });
+        if (broken) {
+          throw new ConflictException(
+            `Impossible de modifier « ${before.label} » : ${plural(broken, 'produit')} ${broken > 1 ? 'ont' : 'a'} une valeur hors des nouvelles limites.`,
+          );
+        }
+      }
+
       const row = await tx.attributeDefinition.update({
         where: { id: attributeId },
         data: {
@@ -267,13 +280,7 @@ export class AttributesService {
           level,
           filterable: dto.filterable,
           required: dto.required,
-          ...shape(type, {
-            unit: dto.unit === undefined ? before.unit : dto.unit || null,
-            min: dto.min === undefined ? previous.min : dto.min,
-            max: dto.max === undefined ? previous.max : dto.max,
-            decimals: dto.decimals ?? before.decimals,
-            options,
-          }),
+          ...data,
         },
       });
       await this.audit(tx, actor, 'ATTRIBUTE_UPDATED', attributeId, {
@@ -337,50 +344,6 @@ export class AttributesService {
         { before: { ids: current }, after: { ids } },
       );
     });
-  }
-
-  /**
-   * Définitions applicables à un produit, d'après ses catégories : celles de
-   * ses familles et de leurs parents. Une même clé n'est prise qu'une fois (la
-   * première dans l'ordre des catégories), obligatoire si l'une l'exige.
-   */
-  async definitionsFor(categoryIds: string[]): Promise<Definition[]> {
-    const categories = await this.prisma.category.findMany({
-      where: { id: { in: categoryIds }, type: 'FAMILY' },
-      orderBy: [{ position: 'asc' }, { name: 'asc' }],
-    });
-    const ids = categories.flatMap((category) =>
-      category.parentId ? [category.parentId, category.id] : [category.id],
-    );
-    const rows = await this.prisma.attributeDefinition.findMany({
-      where: { categoryId: { in: ids } },
-      orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
-    });
-    const definitions = new Map<string, Definition>();
-    for (const id of new Set(ids)) {
-      for (const row of rows.filter((entry) => entry.categoryId === id)) {
-        const known = definitions.get(row.key);
-        if (known) {
-          known.required ||= row.required;
-        } else {
-          definitions.set(row.key, toDefinition(row));
-        }
-      }
-    }
-    return [...definitions.values()];
-  }
-
-  /** Pour la future API produit : contrôle un niveau de valeurs. */
-  async validate(
-    categoryIds: string[],
-    level: AttributeLevel,
-    input: Record<string, unknown>,
-  ) {
-    return validateAttributeValues(
-      await this.definitionsFor(categoryIds),
-      level,
-      input,
-    );
   }
 
   // Même verrou que les catégories : l'héritage ne change pas en cours de route.
@@ -464,6 +427,48 @@ export class AttributesService {
       option === undefined
         ? Prisma.sql`jsonb_exists(${column}, ${key})`
         : Prisma.sql`(${column} -> ${key}) @> to_jsonb(${option}::text)`;
+    const [{ count }] = await tx.$queryRaw<{ count: number }[]>`
+      SELECT count(DISTINCT p.id)::int AS count
+      FROM "Product" p
+      JOIN "ProductCategory" pc ON pc."productId" = p.id
+      LEFT JOIN "ProductVariant" v ON v."productId" = p.id
+      WHERE pc."categoryId" IN (${Prisma.join(categoryIds)})
+        AND (${matches(Prisma.sql`p.attributes`)}
+          OR ${matches(Prisma.sql`v.attributes`)})`;
+    return count;
+  }
+
+  /** Nombre de produits dont une valeur ne respecterait plus les limites. */
+  private async outOfBounds(
+    tx: Tx,
+    categoryIds: string[],
+    key: string,
+    limits: {
+      min: number | null;
+      max: number | null;
+      decimals: number | null;
+    },
+  ): Promise<number> {
+    const { min, max, decimals } = limits;
+    if (min === null && max === null && decimals === null) {
+      return 0;
+    }
+    const matches = (column: Prisma.Sql) => {
+      // Le CASE évite de convertir ce qui n'est pas un nombre.
+      const value = Prisma.sql`(CASE WHEN jsonb_typeof(${column} -> ${key}) = 'number'
+        THEN (${column} ->> ${key})::numeric END)`;
+      const tests: Prisma.Sql[] = [];
+      if (min !== null) {
+        tests.push(Prisma.sql`${value} < ${min}::numeric`);
+      }
+      if (max !== null) {
+        tests.push(Prisma.sql`${value} > ${max}::numeric`);
+      }
+      if (decimals !== null) {
+        tests.push(Prisma.sql`${value} <> round(${value}, ${decimals}::int)`);
+      }
+      return Prisma.join(tests, ' OR ');
+    };
     const [{ count }] = await tx.$queryRaw<{ count: number }[]>`
       SELECT count(DISTINCT p.id)::int AS count
       FROM "Product" p

@@ -23,6 +23,7 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
+    "db:demo-reset": "prisma generate && tsx prisma/demo-reset.ts",
     "admin:create": "prisma generate && tsx src/cli/admin-create.ts",
     "e2e:server": "pnpm build && tsx test/e2e-prepare.ts && node test/e2e-start.mjs",
     "typecheck": "prisma generate && tsc --noEmit -p tsconfig.json"

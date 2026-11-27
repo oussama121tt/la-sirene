@@ -5,6 +5,7 @@
  */
 export abstract class StorageService {
   abstract save(key: string, content: Buffer): Promise<void>;
+  abstract read(key: string): Promise<Buffer>;
   /** Un fichier déjà absent n'est pas une erreur. */
   abstract delete(key: string): Promise<void>;
   /** Adresse publique : chemin relatif à l'API, ou URL complète. */

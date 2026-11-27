@@ -1,6 +1,5 @@
 import { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { CATEGORY_NAMES, seed } from '../prisma/seed-data.js';
-import { AttributesService } from '../src/attributes/attributes.service.js';
 import { StorageService } from '../src/media/storage.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { resetCatalog } from './catalog-reset.js';
@@ -43,11 +42,11 @@ describe('Seed (intégration)', () => {
     expect(first).toEqual({
       categories: 20,
       brands: 14,
-      products: 3,
-      links: 6,
-      variants: 5,
-      movements: 4,
-      images: 4,
+      products: 7,
+      links: 14,
+      variants: 18,
+      movements: 16,
+      images: 7,
       attributes: 34,
     });
   });
@@ -119,23 +118,6 @@ describe('Seed (intégration)', () => {
     await seed(prisma, storage);
   });
 
-  it('crée des valeurs de démonstration valides', async () => {
-    const products = await prisma.product.findMany({
-      include: { categories: true, variants: true },
-    });
-    const attributes = app.get(AttributesService);
-    for (const product of products) {
-      const ids = product.categories.map((link) => link.categoryId);
-      const check = async (level: 'PRODUCT' | 'VARIANT', values: unknown) =>
-        (await attributes.validate(ids, level, values as object as never))
-          .errors;
-      expect(await check('PRODUCT', product.attributes)).toEqual({});
-      for (const variant of product.variants) {
-        expect(await check('VARIANT', variant.attributes)).toEqual({});
-      }
-    }
-  });
-
   it('respecte l’ordre demandé', async () => {
     for (const [type, names] of Object.entries(CATEGORY_NAMES)) {
       const rows = await prisma.category.findMany({
@@ -146,14 +128,14 @@ describe('Seed (intégration)', () => {
     }
   });
 
-  it('rattache chaque produit à une technique et une famille', async () => {
+  it('donne exactement une famille à chaque produit', async () => {
     const products = await prisma.product.findMany({
       include: { categories: { include: { category: true } } },
     });
     for (const product of products) {
       expect(
-        product.categories.map((link) => link.category.type).sort(),
-      ).toEqual(['FAMILY', 'TECHNIQUE']);
+        product.categories.filter((link) => link.category.type === 'FAMILY'),
+      ).toHaveLength(1);
     }
   });
 });

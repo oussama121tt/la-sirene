@@ -19,6 +19,11 @@ import { Alert } from './alert';
 import { CONTROL, Field, type Errors } from './field';
 import { OptionEditor, type DraftOption } from './option-editor';
 
+const LEVEL_HINTS: Record<AttributeLevel, string> = {
+  PRODUCT: 'Sur le produit : la même valeur pour toutes les variantes.',
+  VARIANT: 'Sur la variante : la valeur change d’un modèle à l’autre.',
+};
+
 const french = (value: number | null) =>
   value === null ? '' : String(value).replace('.', ',');
 
@@ -134,7 +139,7 @@ export function AttributeForm({
         name="level"
         label="Se saisit"
         errors={errors}
-        hint="Sur la variante : la valeur change d’un modèle à l’autre."
+        hint={LEVEL_HINTS[level]}
       >
         {(props) => (
           <select

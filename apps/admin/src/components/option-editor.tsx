@@ -83,7 +83,8 @@ export function OptionEditor({
             </Button>
             <Button
               variant="destructive"
-              className="px-0"
+              // Zone touchable de 44 px, jamais comprimée.
+              className="size-11 shrink-0 px-0 text-2xl"
               aria-label={`Retirer l’option ${option.label}`}
               onClick={() => onChange(options.filter((_, i) => i !== index))}
             >

@@ -10,6 +10,7 @@ const define = (
   label: key,
   type,
   level: 'PRODUCT',
+  unit: null,
   required: false,
   min: null,
   max: null,

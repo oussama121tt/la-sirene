@@ -23,18 +23,19 @@ Vérification : `GET http://127.0.0.1:3001/api/health` renvoie
 
 ## Commandes (`pnpm --filter api <commande>`)
 
-| Commande       | Rôle                                                 |
-| -------------- | ---------------------------------------------------- |
-| `dev`          | API avec rechargement automatique                    |
-| `build`        | Compilation dans `dist/`                             |
-| `start:prod`   | Lance la version compilée                            |
-| `test`         | Tous les tests (voir « Tests »)                      |
-| `test:e2e`     | Tests e2e seulement                                  |
-| `lint`         | oxlint                                               |
-| `db:generate`  | Régénère le client Prisma                            |
-| `db:migrate`   | `prisma migrate dev`                                 |
-| `admin:create` | Crée un administrateur (`--force` s'il en existe un) |
-| `db:seed`      | Données de démonstration (interdit en production)    |
+| Commande        | Rôle                                                 |
+| --------------- | ---------------------------------------------------- |
+| `dev`           | API avec rechargement automatique                    |
+| `build`         | Compilation dans `dist/`                             |
+| `start:prod`    | Lance la version compilée                            |
+| `test`          | Tous les tests (voir « Tests »)                      |
+| `test:e2e`      | Tests e2e seulement                                  |
+| `lint`          | oxlint                                               |
+| `db:generate`   | Régénère le client Prisma                            |
+| `db:migrate`    | `prisma migrate dev`                                 |
+| `admin:create`  | Crée un administrateur (`--force` s'il en existe un) |
+| `db:seed`       | Données de démonstration (interdit en production)    |
+| `db:demo-reset` | Recrée les produits de démonstration (base locale)   |
 
 Après une modification de `prisma/schema.prisma` : `db:migrate`, puis `db:generate`.
 
@@ -168,3 +169,39 @@ Voir [le README à la racine](../../README.md). Pour l'API seule : `HOST=0.0.0.0
 dans `.env`, puis ouvrir `http://<adresse-du-PC>:3001/api/health`. Réseau Wi-Fi
 de confiance uniquement (pare-feu Windows : réseaux privés), et remettre
 `HOST=127.0.0.1` après le test.
+
+## Produits (`/api/admin/products`)
+
+Lecture : tous les rôles. Écriture : ADMIN et CATALOG. Le prix d'achat
+(`costPrice`) n'est lu et saisi que par ADMIN.
+
+| Route                                         | Rôle                                   |
+| --------------------------------------------- | -------------------------------------- |
+| `GET /`                                       | Liste (voir les paramètres ci-dessous) |
+| `GET /:id`                                    | Fiche et caractéristiques à remplir    |
+| `POST /`                                      | Crée un brouillon et ses variantes     |
+| `PATCH /:id`                                  | Modifie le produit                     |
+| `PATCH /:id/status`                           | Publie, archive, remet en brouillon    |
+| `DELETE /:id?updatedAt=…`                     | Supprime un brouillon                  |
+| `POST /:id/duplicate`                         | Copie en brouillon                     |
+| `POST /:id/variants`                          | Ajoute une variante                    |
+| `PATCH /:id/variants/:variantId`              | Modifie une variante                   |
+| `DELETE /:id/variants/:variantId?updatedAt=…` | Supprime une variante                  |
+| `PATCH /:id/variants/reorder`                 | Ordre des variantes                    |
+
+Liste : `page`, `pageSize` (25, 100 au maximum), `search` (nom, SKU,
+code-barres), `status`, `familyId`, `techniqueId`, `brandId`,
+`lowStock=true`, `outOfStock=true`, `sort` (`date`, `name`, `price`, `stock`),
+`order` (`asc`, `desc`).
+
+- Chaque modification envoie le `updatedAt` reçu ; une version dépassée est
+  refusée (409). La réponse porte le nouveau.
+- Les montants sont des chaînes à 3 décimales (`"125.500"`).
+- `initialStock` n'existe qu'à la création d'une variante. Le stock ne se
+  modifie pas par ces routes.
+- Un refus de publication (422) donne la liste `missing`.
+- Transitions : brouillon → publié → archivé → brouillon.
+
+`db:demo-reset` supprime les produits dont un SKU commence par `DEMO-` (avec
+leurs fichiers) et les recrée. Il exige `NODE_ENV=development` et une base sur
+cette machine.

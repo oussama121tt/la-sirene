@@ -285,6 +285,20 @@ export class CategoriesService {
       where: { categoryId: category.id },
       select: { key: true },
     });
+    if (type !== category.type) {
+      // Un produit garde exactement une famille.
+      const products = await tx.productCategory.count({
+        where: { categoryId: category.id },
+      });
+      if (products) {
+        throw new BadRequestException(
+          fieldError(
+            'type',
+            `Cette catégorie contient ${plural(products, 'produit')} : son type ne peut pas changer.`,
+          ),
+        );
+      }
+    }
     if (own.length && type !== 'FAMILY') {
       throw new BadRequestException(
         fieldError(
@@ -293,7 +307,11 @@ export class CategoriesService {
         ),
       );
     }
-    if (parentId === null || parentId === category.parentId) {
+    if (parentId === category.parentId) {
+      return;
+    }
+    await this.checkInherited(tx, category);
+    if (parentId === null) {
       return;
     }
     // La clé doit rester unique dans la famille d'accueil.
@@ -310,6 +328,38 @@ export class CategoriesService {
         fieldError(
           'parentId',
           `La famille d’accueil a déjà la caractéristique « ${clash.label} ».`,
+        ),
+      );
+    }
+  }
+
+  /** Quitter un parent ferait perdre les caractéristiques héritées. */
+  private async checkInherited(tx: Tx, category: Category) {
+    if (!category.parentId) {
+      return;
+    }
+    const keys = (
+      await tx.attributeDefinition.findMany({
+        where: { categoryId: category.parentId },
+        select: { key: true },
+      })
+    ).map((attribute) => attribute.key);
+    if (!keys.length) {
+      return;
+    }
+    const [{ count }] = await tx.$queryRaw<{ count: number }[]>`
+      SELECT count(DISTINCT p.id)::int AS count
+      FROM "Product" p
+      JOIN "ProductCategory" pc ON pc."productId" = p.id
+      LEFT JOIN "ProductVariant" v ON v."productId" = p.id
+      WHERE pc."categoryId" = ${category.id}
+        AND (jsonb_exists_any(p.attributes, ${keys}::text[])
+          OR jsonb_exists_any(v.attributes, ${keys}::text[]))`;
+    if (count) {
+      throw new BadRequestException(
+        fieldError(
+          'parentId',
+          `Des caractéristiques de la famille actuelle sont utilisées par ${plural(count, 'produit')} : la déplacer les perdrait.`,
         ),
       );
     }

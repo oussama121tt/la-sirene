@@ -1,5 +1,6 @@
 import { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { AttributesService } from '../src/attributes/attributes.service.js';
+import { familyDefinitions } from '../src/attributes/definitions.js';
+import { validateAttributeValues } from '../src/attributes/validate-values.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createClient, createUser } from './admin-helpers.js';
 import { resetCatalog } from './catalog-reset.js';
@@ -273,25 +274,55 @@ describe('Caractéristiques (e2e)', () => {
     await remove(attribute.id).expect(204);
   });
 
-  it('fournit les définitions d’un produit et valide ses valeurs', async () => {
+  it('fournit les définitions d’une famille, parent compris', async () => {
     await add('Longueur', {
       type: 'NUMBER',
       level: 'VARIANT',
+      unit: 'm',
       decimals: 2,
       required: true,
     });
     await add('Pied', {}, surf);
-    const service = app.get(AttributesService);
-    // La sous-catégorie apporte les caractéristiques du parent.
+    const definitions = await familyDefinitions(prisma, surf);
+    expect(definitions.map((d) => d.key)).toEqual(['longueur', 'pied']);
     expect(
-      (await service.definitionsFor([surf, technique])).map((d) => d.key),
-    ).toEqual(['longueur', 'pied']);
-    expect(
-      await service.validate([surf], 'VARIANT', { longueur: '4,20' }),
+      validateAttributeValues(definitions, 'VARIANT', { longueur: '4,20' }),
     ).toEqual({ values: { longueur: 4.2 }, errors: {} });
-    expect((await service.validate([surf], 'VARIANT', {})).errors).toEqual({
+    expect(validateAttributeValues(definitions, 'VARIANT', {}).errors).toEqual({
       longueur: 'Champ obligatoire.',
     });
+  });
+
+  it.each([
+    ['le minimum relevé', { min: 4.5 }, '1 produit a'],
+    ['le maximum baissé', { max: 4 }, '2 produits ont'],
+    ['moins de décimales', { decimals: 1 }, '1 produit a'],
+  ])(
+    'refuse (409) %s quand des valeurs ne passeraient plus',
+    async (_, change, count) => {
+      const length = await add('Longueur', {
+        type: 'NUMBER',
+        level: 'VARIANT',
+        min: 1,
+        max: 10,
+        decimals: 2,
+      });
+      await productWith({}, { longueur: 4.25 });
+      await productWith({}, { longueur: 5 }, surf, 'p2');
+
+      const res = await patch(length.id, change).expect(409);
+      expect(res.body.message).toBe(
+        `Impossible de modifier « Longueur » : ${count} une valeur hors des nouvelles limites.`,
+      );
+      // Élargir reste possible.
+      await patch(length.id, { min: 0, max: 20, decimals: 3 }).expect(200);
+    },
+  );
+
+  it('accepte de resserrer des limites que les valeurs respectent', async () => {
+    const weight = await add('Poids', { type: 'NUMBER', decimals: 2 });
+    await productWith({ poids: 5 });
+    await patch(weight.id, { min: 5, max: 5, decimals: 0 }).expect(200);
   });
 
   it('écrit chaque opération dans AuditLog', async () => {
