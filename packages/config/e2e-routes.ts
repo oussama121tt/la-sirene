@@ -28,6 +28,8 @@ export const ADMIN_ROUTES: PageRoute[] = [
     },
   },
   { path: '/produits', heading: 'Produits', auth: true },
+  { path: '/stock', heading: 'Stock', auth: true },
+  { path: '/notifications', heading: 'Notifications', auth: true },
   {
     path: '/produits/[id]',
     heading: 'Canne surfcasting Démo Horizon',

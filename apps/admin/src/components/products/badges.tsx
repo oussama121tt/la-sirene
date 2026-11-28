@@ -24,12 +24,24 @@ const STOCK = {
   OUT: { tone: 'onOrder', label: 'Rupture' },
 } as const;
 
-export function StockBadge({ status }: { status: StockStatus }) {
-  return <Badge tone={STOCK[status].tone}>{STOCK[status].label}</Badge>;
+export function StockBadge({ status }: { status: StockStatus | null }) {
+  return status ? (
+    <Badge tone={STOCK[status].tone}>{STOCK[status].label}</Badge>
+  ) : null;
 }
 
 /** Sans stock : ce qu'on annonce ; sinon le niveau du stock. */
-export function VariantStockBadge({ variant }: { variant: Variant }) {
+export function VariantStockBadge({
+  variant,
+  draft,
+}: {
+  variant: Variant;
+  /** Un brouillon sans prix n'a pas de badge. */
+  draft: boolean;
+}) {
+  if (draft && variant.price === null) {
+    return null;
+  }
   if (variant.stock === 0) {
     return <AvailabilityBadge availability={variant.availabilityStatus} />;
   }

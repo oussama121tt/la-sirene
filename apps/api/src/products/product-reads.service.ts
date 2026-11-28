@@ -62,6 +62,12 @@ function filters(query: ListProductsDto): Prisma.Sql {
   const variant = (condition: Prisma.Sql) => Prisma.sql`EXISTS (
     SELECT 1 FROM "ProductVariant" v
     WHERE v."productId" = p.id AND v."isActive" AND ${condition})`;
+  // Un brouillon sans prix n'a pas de badge : il sort aussi de ces filtres.
+  if (query.lowStock === 'true' || query.outOfStock === 'true') {
+    where.push(Prisma.sql`(p.status <> 'DRAFT' OR EXISTS (
+      SELECT 1 FROM "ProductVariant" v
+      WHERE v."productId" = p.id AND v.price IS NOT NULL))`);
+  }
   if (query.lowStock === 'true') {
     where.push(variant(Prisma.sql`v.stock <= v."lowStockThreshold"`));
   }
@@ -143,7 +149,11 @@ export class ProductReadsService {
           minPrice: formatMoney(prices[0] ?? null),
           maxPrice: formatMoney(prices.at(-1) ?? null),
           totalStock: row.variants.reduce((sum, v) => sum + v.stock, 0),
-          stockStatus: stockStatus(row.variants),
+          // Brouillon sans aucun prix : pas de badge.
+          stockStatus:
+            row.status === 'DRAFT' && !prices.length
+              ? null
+              : stockStatus(row.variants),
           variantCount: row.variants.length,
           createdAt: row.createdAt,
           updatedAt: row.updatedAt,

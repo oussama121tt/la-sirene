@@ -1,6 +1,9 @@
 // Règles métier des produits : fonctions pures, partagées avec le seed.
 import { slugify } from '../categories/slugify.js';
-import type { Availability } from '../generated/prisma/client.js';
+import type {
+  Availability,
+  ProductStatus,
+} from '../generated/prisma/client.js';
 import type {
   AttributeValue,
   Definition,
@@ -87,6 +90,21 @@ export function stockStatus(
     return 'OUT';
   }
   return active.some((v) => v.stock <= v.lowStockThreshold) ? 'LOW' : 'OK';
+}
+
+/** Un brouillon sans prix n'a pas encore de stock à annoncer : pas de badge. */
+export function variantStockStatus(
+  productStatus: ProductStatus,
+  hasPrice: boolean,
+  variant: { stock: number; lowStockThreshold: number },
+): StockStatus | null {
+  if (productStatus === 'DRAFT' && !hasPrice) {
+    return null;
+  }
+  if (variant.stock === 0) {
+    return 'OUT';
+  }
+  return variant.stock <= variant.lowStockThreshold ? 'LOW' : 'OK';
 }
 
 /** Le premier « BASE-n » libre. `taken` est complété. */
@@ -177,10 +195,14 @@ export function missingForActive(
     missing.push({ code: 'photo', message: 'Ajoutez au moins une photo.' });
   }
   const active = product.variants.filter((variant) => variant.isActive);
-  if (!active.some((variant) => variant.hasPrice)) {
+  // Sans déclinaison, on ne parle ni de « variante » ni de SKU.
+  const single = product.variants.length === 1;
+  if (!active.length || (!single && !active.some((v) => v.hasPrice))) {
     missing.push({
       code: 'variant',
-      message: 'Ajoutez au moins une variante active avec un prix.',
+      message: single
+        ? 'Ce produit est désactivé à la vente : réactivez-le.'
+        : 'Ajoutez au moins une variante active avec un prix.',
     });
   }
 
@@ -202,18 +224,16 @@ export function missingForActive(
   };
   check('PRODUCT', product.attributes, 'product', '');
   for (const variant of active) {
+    const prefix = single ? '' : `Variante ${variant.sku} : `;
     if (!variant.hasPrice) {
       missing.push({
         code: `price:${variant.id}`,
-        message: `Variante ${variant.sku} : prix de vente manquant.`,
+        message: single
+          ? 'Prix de vente manquant.'
+          : `${prefix}prix de vente manquant.`,
       });
     }
-    check(
-      'VARIANT',
-      variant.attributes,
-      `variant:${variant.id}`,
-      `Variante ${variant.sku} : `,
-    );
+    check('VARIANT', variant.attributes, `variant:${variant.id}`, prefix);
   }
   return missing;
 }

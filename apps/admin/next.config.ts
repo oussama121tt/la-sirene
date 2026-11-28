@@ -13,7 +13,8 @@ const securityHeaders = [
   { key: 'X-Frame-Options', value: 'DENY' },
   {
     key: 'Permissions-Policy',
-    value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+    // Caméra : pour le scan des codes-barres, par cette application seule.
+    value: 'camera=(self), microphone=(), geolocation=(), payment=(), usb=()',
   },
   { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
 ];

@@ -8,6 +8,7 @@ import { usePathname } from 'next/navigation';
 import { useRef, type ReactNode } from 'react';
 import { useAdmin, type Admin } from './auth-gate';
 import { Logo } from './logo';
+import { NotificationBell } from './notification-bell';
 
 interface Entry {
   href: string;
@@ -20,6 +21,7 @@ interface Entry {
 const ENTRIES: Entry[] = [
   { href: '/tableau-de-bord', label: 'Tableau de bord' },
   { href: '/produits', label: 'Produits' },
+  { href: '/stock', label: 'Stock' },
   { href: '/categories', label: 'Catégories', roles: ['ADMIN', 'CATALOG'] },
   { href: '/marques', label: 'Marques', roles: ['ADMIN', 'CATALOG'] },
 ];
@@ -85,9 +87,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
             </svg>
           </button>
           <Logo size={40} />
-          <span className="font-display text-xl font-semibold">
+          <span className="min-w-0 flex-1 font-display text-xl font-semibold">
             Administration
           </span>
+          <NotificationBell />
         </div>
       </header>
 

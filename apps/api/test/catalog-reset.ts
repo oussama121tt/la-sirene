@@ -6,6 +6,7 @@ export async function resetCatalog(prisma: PrismaClient) {
     throw new Error('Refusé : ce n’est pas la base de test.');
   }
   await prisma.stockMovement.deleteMany();
+  await prisma.stockOperation.deleteMany();
   await prisma.product.deleteMany();
   await prisma.brand.deleteMany();
   await prisma.attributeDefinition.deleteMany();

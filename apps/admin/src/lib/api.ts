@@ -36,7 +36,12 @@ interface Options {
   body?: unknown;
   /** Sur un 401, renvoyer vers /login. Faux pour la connexion elle-même. */
   redirectOn401?: boolean;
+  headers?: Record<string, string>;
 }
+
+/** Émis après une écriture sur le stock, les produits ou les notifications. */
+export const DATA_CHANGED = 'admin:data-changed';
+const WATCHED = /^\/api\/admin\/(stock|products|notifications)(\/|\?|$)/;
 
 // Le jeton reste en mémoire : /csrf est limité à 5 requêtes par minute.
 let csrfToken: Promise<string> | null = null;
@@ -99,10 +104,10 @@ function getCsrfToken(): Promise<string> {
 
 export async function api<T = void>(
   path: string,
-  { method = 'GET', body, redirectOn401 = true }: Options = {},
+  { method = 'GET', body, redirectOn401 = true, ...options }: Options = {},
 ): Promise<T> {
   const attempt = async () => {
-    const headers: Record<string, string> = {};
+    const headers: Record<string, string> = { ...options.headers };
     if (body !== undefined) {
       headers['Content-Type'] = 'application/json';
     }
@@ -122,7 +127,11 @@ export async function api<T = void>(
     csrfToken = null;
     response = await attempt();
   }
-  return result<T>(response, redirectOn401);
+  const value = await result<T>(response, redirectOn401);
+  if (method !== 'GET' && WATCHED.test(path)) {
+    window.dispatchEvent(new Event(DATA_CHANGED));
+  }
+  return value;
 }
 
 async function result<T>(

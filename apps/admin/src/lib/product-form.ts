@@ -1,6 +1,7 @@
 // État du formulaire d'une fiche : valeurs saisies, ce qui a changé, et où
 // afficher les erreurs de l'API.
 import type { AttributeValues } from '../components/attribute-fields';
+
 import type { AttributeDefinition } from './attributes';
 import { priceInput, priceValue } from './money';
 import type {
@@ -40,16 +41,32 @@ export interface ProductForm {
 export type Section =
   'informations' | 'categories' | 'photos' | 'caracteristiques' | 'prix';
 
+/**
+ * « 4.2 » avec 2 décimales → « 4,20 ». Une saisie incorrecte ou trop précise
+ * est laissée telle quelle : l'API la refusera.
+ */
+export function formatNumber(text: string, decimals: number): string {
+  const match = /^(-?\d{1,9})(?:[.,](\d*))?$/.exec(text.trim());
+  if (!match) {
+    return text;
+  }
+  const fraction = (match[2] ?? '').replace(/0+$/, '');
+  if (fraction.length > decimals) {
+    return text;
+  }
+  return decimals ? `${match[1]},${fraction.padEnd(decimals, '0')}` : match[1];
+}
+
 /** Valeurs de l'API → champs : les nombres prennent une virgule. */
 export function toFields(
   definitions: AttributeDefinition[],
   values: Record<string, unknown>,
 ): AttributeValues {
   const result: AttributeValues = {};
-  for (const { key } of definitions) {
+  for (const { key, decimals } of definitions) {
     const value = values[key];
     if (typeof value === 'number') {
-      result[key] = String(value).replace('.', ',');
+      result[key] = formatNumber(String(value), decimals);
     } else if (value !== undefined && value !== null) {
       result[key] = value as string | boolean | string[];
     }
@@ -275,6 +292,9 @@ export function missingTarget(
   }
   if (code === 'family') {
     return { section: 'categories' };
+  }
+  if (code === 'variant' && single) {
+    return { section: 'prix', field: 'single-active' };
   }
   if (code.startsWith('product:')) {
     return {

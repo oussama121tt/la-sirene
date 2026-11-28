@@ -44,6 +44,7 @@ import { SaveBar } from './save-bar';
 import { FicheSection } from './section';
 import { VariantList } from './variant-list';
 import { VariantPanel, type VariantEdit } from './variant-sheet';
+import { AdjustSheet, type AdjustTarget } from '../stock/adjust-sheet';
 
 interface State {
   product: Product;
@@ -76,6 +77,8 @@ export function ProductEditor({ productId }: { productId: string }) {
   const { role } = useAdmin();
   const admin = role === 'ADMIN';
   const readOnly = role !== 'ADMIN' && role !== 'CATALOG';
+  // PREPARATION corrige le stock sans pouvoir modifier la fiche.
+  const canOperate = role !== 'SUPPORT';
   const desktop = useIsDesktop();
   const router = useRouter();
 
@@ -102,6 +105,8 @@ export function ProductEditor({ productId }: { productId: string }) {
   const [removedVariant, setRemovedVariant] = useState<Variant | null>(null);
   const [removing, setRemoving] = useState(false);
   const [needsFeature, setNeedsFeature] = useState(false);
+  const [adjust, setAdjust] = useState<AdjustTarget | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
   const latest = useRef<State | null>(null);
   // Une écriture à la fois : deux envois de la même date se contrediraient.
   const inFlight = useRef(false);
@@ -328,6 +333,44 @@ export function ProductEditor({ productId }: { productId: string }) {
   const variant = product.variants[0];
   const definitions = product.definitions;
   const tree = readOnly ? ownCategories(product) : categories;
+  const draft = product.status === 'DRAFT';
+
+  const stockActions = (entry: Variant) => {
+    const name = [product.name, entry.label].filter(Boolean).join(' · ');
+    const history = new URLSearchParams({
+      onglet: 'historique',
+      variante: entry.id,
+      nom: name,
+    });
+    const short = entry.label || entry.sku;
+    return (
+      <div className="flex flex-wrap gap-2">
+        {canOperate && (
+          <Button
+            variant="secondary"
+            className="px-2"
+            aria-label={`Corriger le stock de ${short}`}
+            onClick={() => {
+              setSuccess(null);
+              setAdjust({ variantId: entry.id, name, stock: entry.stock });
+            }}
+          >
+            Corriger
+          </Button>
+        )}
+        <Link
+          href={`/stock?${history}`}
+          aria-label={`Historique de ${short}`}
+          className={buttonVariants({
+            variant: 'secondary',
+            className: 'px-2',
+          })}
+        >
+          Historique
+        </Link>
+      </div>
+    );
+  };
 
   async function setStatus(status: ProductStatus) {
     if (status === 'ACTIVE' && !(await save())) {
@@ -635,21 +678,51 @@ export function ProductEditor({ productId }: { productId: string }) {
           </FicheSection>
 
           <FicheSection {...section('prix')} title="Prix et stock">
+            {success && <Alert tone="success">{success}</Alert>}
             {single && variant ? (
-              <fieldset disabled={readOnly} className="min-w-0 space-y-2">
-                <PriceFields
-                  idPrefix="field"
-                  value={single}
-                  onChange={(value) => change({ single: value })}
-                  errors={errors}
-                  admin={admin}
-                  stock={variant.stock}
-                />
-              </fieldset>
+              <div className="space-y-2">
+                {/* Possible après la suppression des autres variantes. */}
+                {!variant.isActive && (
+                  <div className="space-y-2 rounded-ui border border-brand-orange-dark p-3">
+                    <p>Ce produit est désactivé à la vente.</p>
+                    {!readOnly && (
+                      <Button
+                        id="single-active"
+                        fullWidth
+                        onClick={() =>
+                          void run(() =>
+                            productsApi.updateVariant(
+                              productId,
+                              variant.id,
+                              product.updatedAt,
+                              { isActive: true },
+                            ),
+                          )
+                        }
+                      >
+                        Réactiver
+                      </Button>
+                    )}
+                  </div>
+                )}
+                <fieldset disabled={readOnly} className="min-w-0 space-y-2">
+                  <PriceFields
+                    idPrefix="field"
+                    value={single}
+                    onChange={(value) => change({ single: value })}
+                    errors={errors}
+                    admin={admin}
+                    stock={variant.stock}
+                  />
+                </fieldset>
+                {stockActions(variant)}
+              </div>
             ) : (
               <VariantList
                 variants={product.variants}
                 readOnly={readOnly}
+                draft={draft}
+                stockActions={stockActions}
                 onMove={(from, to) => {
                   const ids = product.variants.map((entry) => entry.id);
                   ids.splice(to, 0, ...ids.splice(from, 1));
@@ -717,6 +790,20 @@ export function ProductEditor({ productId }: { productId: string }) {
           onSave={() => void save()}
         />
       )}
+
+      <AdjustSheet
+        target={adjust}
+        onClose={() => setAdjust(null)}
+        onDone={(message) => {
+          setAdjust(null);
+          setSuccess(message);
+          // Le stock ne change pas la version de la fiche : on relit les
+          // valeurs, en gardant les saisies non enregistrées.
+          productsApi.get(productId).then(apply, (cause: unknown) => {
+            setNotice(cause instanceof ApiError ? cause.message : null);
+          });
+        }}
+      />
 
       <Sheet
         open={missing !== null}

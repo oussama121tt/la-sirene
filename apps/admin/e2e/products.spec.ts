@@ -141,7 +141,9 @@ test('publication refusée : chaque manque mène à sa section', async () => {
   await expect(page.locator('#section-photos')).toBeFocused();
 
   await publish();
-  await missing.getByRole('button', { name: /prix de vente manquant/ }).click();
+  await missing
+    .getByRole('button', { name: /prix de vente manquant/i })
+    .click();
   await expect(page.getByLabel('Prix de vente (DT)')).toBeFocused();
   await expect(page.getByLabel('Prix de vente (DT)')).toBeInViewport();
 });
@@ -220,6 +222,43 @@ test('canne à trois variantes : ordre et désactivation', async () => {
   await expect(
     page.getByRole('listitem', { name: 'Canne trois longueurs' }),
   ).toContainText('de 189,900 à 229,000 DT');
+});
+
+test('une variante unique désactivée peut être réactivée', async () => {
+  await createDraft('Canne à réactiver');
+  const addVariant = async (button: string, length: string) => {
+    await openSection('Prix et stock');
+    await page.getByRole('button', { name: button }).click();
+    const panel = dialog('Nouvelle variante');
+    await panel.getByLabel('Longueur').fill(length);
+    await panel
+      .getByRole('button', { name: 'Enregistrer la variante' })
+      .click();
+    await expect(panel).toBeHidden();
+  };
+  await openSection('Caractéristiques');
+  await page.getByLabel('Longueur').fill('1');
+  await addVariant('Ajouter des déclinaisons', '2');
+
+  const first = page.getByRole('switch', { name: 'Variante 1,00 m active' });
+  await first.click();
+  await expect(first).toHaveAttribute('aria-checked', 'false');
+  await page
+    .getByRole('button', { name: 'Supprimer la variante 2,00 m' })
+    .click();
+  await dialog('Supprimer la variante')
+    .getByRole('button', { name: 'Confirmer la suppression' })
+    .click();
+
+  await page.getByRole('button', { name: 'Publier', exact: true }).click();
+  await dialog('Avant de publier')
+    .getByRole('button', { name: /réactivez-le/ })
+    .click();
+  const reactivate = page.getByRole('button', { name: 'Réactiver' });
+  await expect(reactivate).toBeFocused();
+  await reactivate.click();
+  await expect(reactivate).toHaveCount(0);
+  await backToList();
 });
 
 test('changer de famille : la confirmation liste les valeurs perdues', async () => {

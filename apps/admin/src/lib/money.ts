@@ -19,6 +19,10 @@ function format(millimes: bigint): string {
   return `${sign}${value / 1000n},${rest}`;
 }
 
+/** Millimes reçus de l'API : « 1234500 » → « 1234,500 DT ». */
+export const formatMillimes = (millimes: string) =>
+  `${format(BigInt(millimes))} DT`;
+
 /** « 189.900 » → « 189,900 DT ». */
 export function formatPrice(amount: string): string {
   const millimes = toMillimes(amount);

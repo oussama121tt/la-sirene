@@ -23,6 +23,7 @@ import type {
   ProductVariant,
 } from '../generated/prisma/client.js';
 import { ImagesService } from '../media/images.service.js';
+import { lockVariant, StockService } from '../stock/stock.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { formatMoney } from './money.js';
 import { lockImages, missingOf, refusePublication } from './product-state.js';
@@ -55,7 +56,6 @@ export interface Author {
 
 export const STALE =
   'Ce produit a été modifié par quelqu’un d’autre. Rechargez la page.';
-const STOCK_NOTE = 'Stock initial';
 const COPY = ' (copie)';
 
 const TRANSITIONS: Record<ProductStatus, ProductStatus[]> = {
@@ -238,14 +238,26 @@ export class ProductsService {
             create: dto.categoryIds.map((categoryId) => ({ categoryId })),
           },
           variants: {
-            create: variants.map((variant, position) => ({
-              ...variant,
-              position,
-            })),
+            create: variants.map(
+              // Le stock initial n'est pas une colonne : voir plus bas.
+              // oxlint-disable-next-line no-unused-vars
+              ({ initialStock, ...variant }, position) => ({
+                ...variant,
+                position,
+              }),
+            ),
           },
         },
-        include: { variants: true },
+        include: { variants: { orderBy: { position: 'asc' } } },
       });
+      for (const [position, variant] of product.variants.entries()) {
+        await this.initialStock(
+          tx,
+          variant.id,
+          variants[position].initialStock,
+          actor,
+        );
+      }
       await this.audit(tx, actor, 'PRODUCT_CREATED', product.id, {
         after: {
           ...productSnapshot(product, dto.categoryIds),
@@ -441,13 +453,15 @@ export class ProductsService {
       );
       checkDistinct([...before.variants, data]);
       const last = before.variants.at(-1);
+      const { initialStock, ...values } = data;
       const variant = await tx.productVariant.create({
         data: {
-          ...data,
+          ...values,
           productId: id,
           position: (last?.position ?? -1) + 1,
         },
       });
+      await this.initialStock(tx, variant.id, initialStock, actor);
       await this.refreshSearch(tx, id);
       await this.audit(tx, actor, 'VARIANT_CREATED', id, {
         after: variantSnapshot(variant),
@@ -516,6 +530,11 @@ export class ProductsService {
     if (dto.ean && dto.ean !== current.ean) {
       await this.checkTaken(tx, 'ean', dto.ean, `${prefix}ean`);
     }
+    const stocked =
+      dto.lowStockThreshold === undefined ||
+      dto.lowStockThreshold === current.lowStockThreshold
+        ? null
+        : await lockVariant(tx, current.id);
     const variant = await tx.productVariant.update({
       where: { id: current.id },
       data: {
@@ -531,6 +550,9 @@ export class ProductsService {
         label: attributes && variantLabel(definitions, attributes),
       },
     });
+    if (stocked) {
+      await StockService.thresholdChanged(tx, current.id, stocked);
+    }
     await this.refreshSearch(tx, productId);
     const change = changes(variantSnapshot(current), variantSnapshot(variant), [
       'variantId',
@@ -549,14 +571,16 @@ export class ProductsService {
   ) {
     return this.write(id, updatedAt, async (tx, before) => {
       const variant = this.own(before.variants, variantId);
+      // Verrou : aucune réception ne peut s'intercaler.
+      const { stock } = await lockVariant(tx, variantId);
       if (before.variants.length === 1) {
         throw new ConflictException(
           'Un produit garde au moins une variante : celle-ci est la dernière.',
         );
       }
-      if (variant.stock > 0) {
+      if (stock > 0) {
         throw new ConflictException(
-          `Impossible de supprimer la variante ${variant.sku} : elle a ${variant.stock} en stock.`,
+          `Impossible de supprimer la variante ${variant.sku} : elle a ${stock} en stock.`,
         );
       }
       await this.forgetInitialStock(
@@ -638,6 +662,8 @@ export class ProductsService {
   async remove(id: string, updatedAt: string, { actor }: Author) {
     const keys = await this.locked(async (tx) => {
       await lockImages(tx, id);
+      await tx.$executeRaw`SELECT id FROM "ProductVariant"
+        WHERE "productId" = ${id} FOR UPDATE`;
       const before = await this.load(tx, id, updatedAt);
       if (before.product.status !== 'DRAFT') {
         throw new ConflictException(
@@ -904,8 +930,8 @@ export class ProductsService {
         input.attributes ?? {},
         `${prefix}attributes.`,
       );
-      const stock = input.initialStock ?? 0;
       result.push({
+        initialStock: input.initialStock ?? 0,
         sku: input.sku ?? nextSku(base, taken),
         ean: input.ean ?? null,
         label: variantLabel(definitions, attributes),
@@ -916,17 +942,6 @@ export class ProductsService {
         lowStockThreshold: input.lowStockThreshold,
         availability: input.availability,
         isActive: input.isActive,
-        stock,
-        stockMovements: stock
-          ? {
-              create: {
-                quantity: stock,
-                reason: 'ADJUSTMENT' as const,
-                note: STOCK_NOTE,
-                actorId: actor.actorId,
-              },
-            }
-          : undefined,
       });
     }
     return result;
@@ -999,6 +1014,25 @@ export class ProductsService {
     });
   }
 
+  private async initialStock(
+    tx: Tx,
+    variantId: string,
+    quantity: number,
+    actor: Actor,
+  ) {
+    await StockService.apply(
+      tx,
+      variantId,
+      { delta: quantity },
+      {
+        reason: 'ADJUSTMENT',
+        motif: 'INITIAL',
+        note: 'Stock initial',
+        actorId: actor.actorId,
+      },
+    );
+  }
+
   /**
    * Le stock saisi à la création s'efface avec la variante. Tout autre
    * mouvement (vente, réassort…) est un historique qu'on ne détruit pas.
@@ -1011,19 +1045,13 @@ export class ProductsService {
     const history = await tx.stockMovement.count({
       where: {
         variantId: { in: variantIds },
-        OR: [
-          { reason: { not: 'ADJUSTMENT' } },
-          { note: null },
-          { note: { not: STOCK_NOTE } },
-        ],
+        OR: [{ motif: null }, { motif: { not: 'INITIAL' } }],
       },
     });
     if (history) {
       throw new ConflictException(refusal);
     }
-    await tx.stockMovement.deleteMany({
-      where: { variantId: { in: variantIds } },
-    });
+    await StockService.forget(tx, variantIds);
   }
 
   private audit(

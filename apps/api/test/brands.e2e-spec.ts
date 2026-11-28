@@ -165,7 +165,7 @@ describe('Marques (e2e)', () => {
     });
   });
 
-  it('PREPARATION : 403 ; CATALOG : autorisé ; sans CSRF : 403', async () => {
+  it('PREPARATION lit sans écrire ; CATALOG écrit ; sans CSRF : 403', async () => {
     for (const [role, status] of [
       ['PREPARATION', 403],
       ['CATALOG', 200],
@@ -173,7 +173,7 @@ describe('Marques (e2e)', () => {
       const user = await createUser(prisma, role);
       const client = await createClient(app);
       await client.login(user.email).expect(200);
-      await client.get(URL_).expect(status);
+      await client.get(URL_).expect(200);
       await client
         .post(URL_)
         .send({ name: `Marque ${role}` })

@@ -54,6 +54,28 @@ enum StockMovementReason {
   IMPORT
 }
 
+// Motif d'une correction. INITIAL : stock saisi à la création d'une variante.
+enum StockAdjustmentReason {
+  INITIAL
+  INVENTORY
+  BREAKAGE
+  LOSS
+  ENTRY_ERROR
+  OTHER
+}
+
+enum NotificationType {
+  LOW_STOCK
+  OUT_OF_STOCK
+}
+
+// Envoi par e-mail ou SMS : rien n'est envoyé pour l'instant.
+enum DeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
 enum AdminRole {
   ADMIN
   CATALOG
@@ -188,8 +210,10 @@ model ProductVariant {
   // Contrainte CHECK (stock >= 0) ajoutée en SQL dans la migration.
   stock              Int          @default(0)
   lowStockThreshold  Int          @default(3)
-  // Date d'envoi de l'alerte de stock bas, pour ne l'envoyer qu'une fois.
-  lowStockNotifiedAt DateTime?    @db.Timestamptz(3)
+  // Alertes déjà émises, pour n'en créer qu'une ; remises à null quand le
+  // stock repasse au-dessus du seuil.
+  lowStockNotifiedAt   DateTime?  @db.Timestamptz(3)
+  outOfStockNotifiedAt DateTime?  @db.Timestamptz(3)
   availability       Availability @default(OUT_OF_STOCK)
   position           Int          @default(0)
   isActive           Boolean      @default(true)
@@ -198,9 +222,11 @@ model ProductVariant {
 
   product        Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
   stockMovements StockMovement[]
+  notifications  AdminNotification[]
 
   // Sert aussi d'index sur productId.
   @@index([productId, position])
+  @@index([stock])
 }
 
 model ProductImage {
@@ -225,20 +251,62 @@ model ProductImage {
 
 // Journal : on ajoute, on ne modifie pas (donc pas de updatedAt).
 model StockMovement {
-  id        String              @id @default(cuid())
-  variantId String
-  quantity  Int
-  reason    StockMovementReason
-  note      String?
+  id          String                 @id @default(cuid())
+  variantId   String
+  delta       Int
+  stockBefore Int
+  stockAfter  Int
+  reason      StockMovementReason
+  motif       StockAdjustmentReason?
+  note        String?
+  // Numéro de bon de livraison, par exemple.
+  reference   String?
+  // Prix d'achat d'une réception (lu par ADMIN seulement).
+  costPrice   Decimal?               @db.Decimal(12, 3)
+  operationId String?
   // Sans clé étrangère : la trace survit à la suppression du compte.
-  actorId   String?
-  createdAt DateTime            @default(now()) @db.Timestamptz(3)
+  actorId     String?
+  createdAt   DateTime               @default(now()) @db.Timestamptz(3)
 
   // Restrict : on ne perd pas l'historique en supprimant une variante.
-  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  variant   ProductVariant  @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  operation StockOperation? @relation(fields: [operationId], references: [id], onDelete: SetNull)
 
-  @@index([variantId])
+  @@index([variantId, createdAt])
   @@index([actorId])
+  @@index([createdAt])
+  @@index([reason, createdAt])
+  @@index([operationId])
+}
+
+// Une opération envoyée par un écran. La clé empêche de l'appliquer deux fois.
+model StockOperation {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  actorId     String
+  kind        String
+  // Empreinte du contenu : la même clé ne peut pas servir à autre chose.
+  payloadHash String
+  // Réponse rendue, rejouée telle quelle en cas de renvoi.
+  result      Json?
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  movements StockMovement[]
+}
+
+model AdminNotification {
+  id        String           @id @default(cuid())
+  type      NotificationType
+  variantId String
+  message   String
+  readAt    DateTime?        @db.Timestamptz(3)
+  delivery  DeliveryStatus   @default(PENDING)
+  createdAt DateTime         @default(now()) @db.Timestamptz(3)
+
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@index([readAt, createdAt])
+  @@index([variantId])
 }
 
 model AdminUser {

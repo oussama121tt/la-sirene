@@ -114,6 +114,32 @@ for (const width of CHECKED_WIDTHS) {
         await check(page, width, 'panneau de variante');
       });
 
+      test('stock : onglets et correction', async ({ page }) => {
+        await open(page, '/stock', 'Stock');
+        await expect(page.getByText(/^Valeur du stock/)).toBeVisible();
+        await check(page, width, 'état du stock');
+        await page
+          .getByRole('button', { name: /^Corriger Moulinet Démo Mer/ })
+          .first()
+          .click();
+        await check(page, width, 'panneau de correction');
+        await page.keyboard.press('Escape');
+
+        await page.getByRole('tab', { name: 'Réception' }).click();
+        await page.getByLabel(/^Ajouter un produit/).fill('combinaison');
+        await page
+          .getByRole('button', { name: /^Ajouter Combinaison/ })
+          .first()
+          .click();
+        await check(page, width, 'réception');
+
+        await page.getByRole('tab', { name: 'Historique' }).click();
+        await expect(
+          page.getByRole('list', { name: 'Mouvements' }),
+        ).toBeVisible();
+        await check(page, width, 'historique');
+      });
+
       test('listes, menu et panneaux', async ({ page }) => {
         await open(page, '/categories', 'Catégories');
         // Une famille a un nom très long, sans espace : le pire des cas.

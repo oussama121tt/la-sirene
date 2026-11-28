@@ -517,16 +517,15 @@ describe('Produits (e2e)', () => {
 
       const res = await status(draft, 'ACTIVE').expect(422);
       expect(res.body.message).toBe('Ce produit ne peut pas être publié.');
+      // Sans déclinaison : ni « variante » ni SKU.
       expect(res.body.missing).toEqual([
         'Ajoutez au moins une photo.',
-        'Ajoutez au moins une variante active avec un prix.',
         '« Matériau » : Champ obligatoire.',
-        `Variante ${draft.variants[0].sku} : prix de vente manquant.`,
-        `Variante ${draft.variants[0].sku} : « Longueur » : Champ obligatoire.`,
+        'Prix de vente manquant.',
+        '« Longueur » : Champ obligatoire.',
       ]);
       expect(res.body.details.map((d: { code: string }) => d.code)).toEqual([
         'photo',
-        'variant',
         'product:materiau',
         `price:${draft.variants[0].id}`,
         `variant:${draft.variants[0].id}:longueur`,
@@ -557,6 +556,48 @@ describe('Produits (e2e)', () => {
       });
       const res = await status(product, 'ACTIVE').expect(422);
       expect(res.body.missing).toEqual(['« Matériau » : Option inconnue.']);
+    });
+
+    it('nomme la variante et son SKU quand il y en a plusieurs', async () => {
+      const draft = await create({
+        variants: [
+          { attributes: { longueur: 1 } },
+          { attributes: { longueur: 2 } },
+        ],
+      });
+      const res = await status(draft, 'ACTIVE').expect(422);
+      expect(res.body.missing).toContain(
+        'Ajoutez au moins une variante active avec un prix.',
+      );
+      expect(res.body.missing).toContain(
+        `Variante ${draft.variants[1].sku} : prix de vente manquant.`,
+      );
+    });
+
+    it('propose de réactiver une variante unique désactivée', async () => {
+      const draft = await create({ variants: [{ isActive: false }] });
+      const res = await status(draft, 'ACTIVE').expect(422);
+      expect(res.body.missing).toContain(
+        'Ce produit est désactivé à la vente : réactivez-le.',
+      );
+    });
+
+    it('ne montre aucun badge à un brouillon sans prix', async () => {
+      await create({ name: 'Sans prix', variants: [{}] });
+      await create({ name: 'Avec prix', variants: [{ price: '5' }] });
+      const res = await admin.get(`${BASE}?sort=name`).expect(200);
+      expect(
+        res.body.items.map((item: { stockStatus: string | null }) => [
+          item.stockStatus,
+        ]),
+      ).toEqual([['OUT'], [null]]);
+      // Sans badge, il ne figure pas non plus dans les filtres de stock.
+      for (const filter of ['lowStock', 'outOfStock']) {
+        const found = await admin.get(`${BASE}?${filter}=true`).expect(200);
+        expect(found.body.items.map((i: { name: string }) => i.name)).toEqual([
+          'Avec prix',
+        ]);
+      }
     });
 
     it('ne laisse pas un produit publié devenir incomplet', async () => {
@@ -623,7 +664,9 @@ describe('Produits (e2e)', () => {
       await prisma.stockMovement.create({
         data: {
           variantId: product.variants[0].id,
-          quantity: -1,
+          delta: -1,
+          stockBefore: 4,
+          stockAfter: 3,
           reason: 'SALE',
         },
       });
@@ -856,8 +899,11 @@ describe('Produits (e2e)', () => {
     expect(await prisma.stockMovement.findMany()).toMatchObject([
       {
         variantId: variant.id,
-        quantity: 5,
+        delta: 5,
+        stockBefore: 0,
+        stockAfter: 5,
         reason: 'ADJUSTMENT',
+        motif: 'INITIAL',
         note: 'Stock initial',
         actorId: admin.id,
       },

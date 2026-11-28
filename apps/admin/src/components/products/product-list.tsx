@@ -242,7 +242,7 @@ export function ProductList() {
   const filtered = Boolean(
     filters.family || filters.technique || filters.brand,
   );
-  const wantsReferences = canWrite && (desktop || panel || filtered);
+  const wantsReferences = desktop || panel || filtered;
   useEffect(() => {
     if (wantsReferences && !references) {
       Promise.all([categoriesApi.list(), brandsApi.list()]).then(
@@ -492,7 +492,7 @@ export function ProductList() {
       )}
 
       {current && current.items.length > 0 && desktop && (
-        <table className="w-full border-collapse rounded-ui bg-white text-left">
+        <table className="w-full border-collapse rounded-ui bg-white text-left [&_th]:whitespace-nowrap">
           <thead>
             <tr className="border-b border-line">
               <th className="p-2">Produit</th>

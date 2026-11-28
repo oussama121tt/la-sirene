@@ -51,6 +51,8 @@ export class AdminCategoriesController {
     await this.images.remove(id, actorOf(request));
   }
 
+  // Lecture pour tous les rôles (filtres des listes) ; écritures inchangées.
+  @Roles('ADMIN', 'CATALOG', 'PREPARATION', 'SUPPORT')
   @Get()
   list() {
     return this.categories.adminTree();

@@ -15,6 +15,7 @@ import { HealthModule } from './health/health.module.js';
 import { MediaModule } from './media/media.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ProductsModule } from './products/products.module.js';
+import { StockModule } from './stock/stock.module.js';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { ProductsModule } from './products/products.module.js';
     ProductsModule,
     BrandsModule,
     AttributesModule,
+    StockModule,
   ],
   providers: [
     // L'ordre compte : débit, CSRF, authentification, puis rôles.

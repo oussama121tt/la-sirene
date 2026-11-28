@@ -6,6 +6,7 @@ import { Input } from '@la-sirene/ui/input';
 import { Switch } from '@la-sirene/ui/switch';
 import { useId } from 'react';
 import type { AttributeDefinition } from '../lib/attributes';
+import { formatNumber } from '../lib/product-form';
 import { CONTROL, Field, type Errors } from './field';
 
 /** Les nombres restent du texte (« 4,20 ») : l'API les interprète. */
@@ -140,6 +141,19 @@ export function AttributeFields({
                     }
                     maxLength={type === 'NUMBER' ? 14 : 200}
                     onChange={(event) => set(key, event.target.value)}
+                    // Après la saisie : les décimales de la caractéristique.
+                    onBlur={(event) => {
+                      if (type !== 'NUMBER') {
+                        return;
+                      }
+                      const formatted = formatNumber(
+                        event.target.value,
+                        definition.decimals,
+                      );
+                      if (formatted !== event.target.value) {
+                        set(key, formatted);
+                      }
+                    }}
                   />
                   {unit && <span className="shrink-0">{unit}</span>}
                 </div>

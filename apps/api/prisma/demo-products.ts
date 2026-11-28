@@ -9,6 +9,7 @@ import {
 import { processImage } from '../src/media/image-processor.js';
 import type { ImagesService } from '../src/media/images.service.js';
 import { searchText, skuBase, variantLabel } from '../src/products/rules.js';
+import { StockService } from '../src/stock/stock.service.js';
 import { demoImage } from './demo-images.js';
 
 interface DemoVariant {
@@ -245,7 +246,8 @@ export async function seedDemoProducts(
           height: image.height,
         });
       }
-      await prisma.product.create({
+      const created = await prisma.product.create({
+        include: { variants: { select: { id: true, sku: true } } },
         data: {
           number,
           slug: product.slug,
@@ -271,20 +273,21 @@ export async function seedDemoProducts(
                 compareAtPrice: variant.compareAtPrice,
                 costPrice: variant.costPrice,
                 position,
-                stock: variant.stock ?? 0,
-                stockMovements: variant.stock
-                  ? {
-                      create: {
-                        quantity: variant.stock,
-                        reason: 'ADJUSTMENT',
-                        note: 'Stock initial',
-                      },
-                    }
-                  : undefined,
               };
             }),
           },
         },
+      });
+      await prisma.$transaction(async (tx) => {
+        for (const variant of created.variants) {
+          const stock = variants.find((v) => v.sku === variant.sku)?.stock ?? 0;
+          await StockService.apply(
+            tx,
+            variant.id,
+            { delta: stock },
+            { reason: 'ADJUSTMENT', motif: 'INITIAL', note: 'Stock initial' },
+          );
+        }
       });
     } catch (error) {
       await images.discard(photos.map((photo) => photo.storageKey));
@@ -306,12 +309,17 @@ export async function deleteDemoProducts(
     select: { id: true, name: true, images: { select: { storageKey: true } } },
   });
   const ids = products.map((product) => product.id);
-  await prisma.$transaction([
-    prisma.stockMovement.deleteMany({
-      where: { variant: { productId: { in: ids } } },
-    }),
-    prisma.product.deleteMany({ where: { id: { in: ids } } }),
-  ]);
+  await prisma.$transaction(async (tx) => {
+    const variants = await tx.productVariant.findMany({
+      where: { productId: { in: ids } },
+      select: { id: true },
+    });
+    await StockService.forget(
+      tx,
+      variants.map((variant) => variant.id),
+    );
+    await tx.product.deleteMany({ where: { id: { in: ids } } });
+  });
   await images.discard(
     products.flatMap((product) => product.images.map((i) => i.storageKey)),
   );

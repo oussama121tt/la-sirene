@@ -1,5 +1,6 @@
 import { Button } from '@la-sirene/ui/button';
 import { Switch } from '@la-sirene/ui/switch';
+import type { ReactNode } from 'react';
 import { formatPrice } from '../../lib/money';
 import type { Variant } from '../../lib/products';
 import { VariantStockBadge } from './badges';
@@ -7,6 +8,8 @@ import { VariantStockBadge } from './badges';
 export function VariantList({
   variants,
   readOnly,
+  draft,
+  stockActions,
   onMove,
   onToggle,
   onEdit,
@@ -15,6 +18,9 @@ export function VariantList({
 }: {
   variants: Variant[];
   readOnly: boolean;
+  draft: boolean;
+  /** « Corriger » et « Historique », selon le rôle. */
+  stockActions: (variant: Variant) => ReactNode;
   onMove: (from: number, to: number) => void;
   onToggle: (variant: Variant, isActive: boolean) => void;
   onEdit: (variant: Variant) => void;
@@ -40,7 +46,7 @@ export function VariantList({
                 </p>
                 <p className="flex flex-wrap items-center gap-2">
                   <span className="text-sm">Stock : {variant.stock}</span>
-                  <VariantStockBadge variant={variant} />
+                  <VariantStockBadge variant={variant} draft={draft} />
                 </p>
               </div>
               {!readOnly && (
@@ -108,6 +114,7 @@ export function VariantList({
                 </Button>
               </div>
             )}
+            {stockActions(variant)}
           </li>
         );
       })}

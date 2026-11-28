@@ -34,7 +34,7 @@ export function ProductFilters({
 }: {
   filters: Filters;
   onChange: (patch: Partial<Filters>) => void;
-  /** Absentes pour les rôles en lecture seule. */
+  /** Absentes tant qu'elles ne sont pas chargées. */
   references: References | null;
 }) {
   const select = (

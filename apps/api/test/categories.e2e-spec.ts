@@ -341,7 +341,7 @@ describe('Catégories (e2e)', () => {
     expect(logs[4].after).toBeNull();
   });
 
-  it('CATALOG est autorisé, PREPARATION et SUPPORT reçoivent 403', async () => {
+  it('tous les rôles lisent ; seuls ADMIN et CATALOG écrivent', async () => {
     for (const [role, status] of [
       ['CATALOG', 200],
       ['PREPARATION', 403],
@@ -350,7 +350,7 @@ describe('Catégories (e2e)', () => {
       const user = await createUser(prisma, role);
       const client = await createClient(app);
       await client.login(user.email).expect(200);
-      await client.get(ADMIN).expect(status);
+      await client.get(ADMIN).expect(200);
       await client
         .post(ADMIN)
         .send({ name: `Test ${role}`, type: 'TECHNIQUE' })

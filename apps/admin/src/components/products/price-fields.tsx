@@ -1,6 +1,7 @@
 // Prix, référence et seuil d'une variante : fiche (produit sans déclinaison)
 // et panneau d'une variante.
 import { Input } from '@la-sirene/ui/input';
+import Link from 'next/link';
 import { margin } from '../../lib/money';
 import type { VariantForm } from '../../lib/product-form';
 import { AVAILABILITY_NAMES, type Availability } from '../../lib/products';
@@ -105,10 +106,10 @@ export function PriceFields({
             {stock}
           </p>
           <p className="text-sm text-stock-order">
-            Le stock se gère dans {/* Lien inactif jusqu'à l'écran de stock. */}
-            <a aria-disabled="true" className="underline">
+            Le stock se gère dans{' '}
+            <Link href="/stock" className="underline">
               Stock
-            </a>
+            </Link>
             .
           </p>
         </div>

@@ -36,7 +36,8 @@ export interface ProductRow {
   minPrice: string | null;
   maxPrice: string | null;
   totalStock: number;
-  stockStatus: StockStatus;
+  /** Null : brouillon sans prix, aucun badge. */
+  stockStatus: StockStatus | null;
   variantCount: number;
   updatedAt: string;
 }

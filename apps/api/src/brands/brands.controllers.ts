@@ -39,6 +39,8 @@ export class BrandsController {
 export class AdminBrandsController {
   constructor(private readonly brands: BrandsService) {}
 
+  // Lecture pour tous les rôles (filtres des listes) ; écritures inchangées.
+  @Roles('ADMIN', 'CATALOG', 'PREPARATION', 'SUPPORT')
   @Get()
   list() {
     return this.brands.adminList();

@@ -212,3 +212,25 @@ code-barres), `status`, `familyId`, `techniqueId`, `brandId`,
 `db:demo-reset` supprime les produits dont un SKU commence par `DEMO-` (avec
 leurs fichiers) et les recrée. Il exige `NODE_ENV=development` et une base sur
 cette machine.
+
+## Stock (`/api/admin/stock`) et notifications
+
+| Route                                           | Rôles                       |
+| ----------------------------------------------- | --------------------------- |
+| `GET /variants`, `/lookup`, `/movements`        | tous                        |
+| `GET /value`                                    | ADMIN                       |
+| `POST /receptions`, `/adjustments`, `/returns`  | ADMIN, CATALOG, PREPARATION |
+| `GET /api/admin/notifications`, `/unread-count` | tous                        |
+| `PATCH …/notifications/:id/read`, `/read-all`   | ADMIN, CATALOG, PREPARATION |
+
+Les trois opérations exigent l'en-tête `Idempotency-Key` (UUID). La même clé
+avec le même contenu rend le premier résultat sans rien refaire ; avec un autre
+contenu ou un autre compte : 409. Une opération refusée libère sa clé.
+
+**Seul `StockService` (`src/stock/stock.service.ts`) écrit le stock**, dans la
+transaction de l'appelant ; un test relit le code source pour le vérifier. Les
+ventes passeront par `StockService.apply` avec la raison `SALE`.
+
+Alerte (produit publié, variante active) : « stock bas » quand le stock passe
+d'au-dessus du seuil à au seuil ou en dessous ; « rupture » quand il passe à 0 ;
+une seule fois chacune, réarmées quand le stock repasse au-dessus du seuil.
