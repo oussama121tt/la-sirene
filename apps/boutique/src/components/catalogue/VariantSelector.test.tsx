@@ -72,6 +72,20 @@ describe('VariantSelector', () => {
     expect(option).toHaveAttribute('aria-checked', 'true');
   });
 
+  it('reste atteignable au clavier si la valeur ne correspond à rien', () => {
+    render(
+      <VariantSelector
+        label="Longueur"
+        options={OPTIONS}
+        value="disparue"
+        onChange={() => {}}
+      />,
+    );
+    expect(
+      screen.getAllByRole('radio').map((radio) => radio.tabIndex),
+    ).toEqual([0, -1, -1]);
+  });
+
   it('expose un groupe de boutons radio', () => {
     render(<Harness />);
     expect(

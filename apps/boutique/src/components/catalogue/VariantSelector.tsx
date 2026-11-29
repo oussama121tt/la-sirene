@@ -80,7 +80,9 @@ export function VariantSelector({
         {options.map((option, position) => {
           const checked = option.id === value;
           const outOfStock = option.stockStatus === 'OUT_OF_STOCK';
-          const focusable = checked || (value === null && position === 0);
+          // Toujours une option atteignable au clavier, même si la valeur reçue
+          // ne correspond à aucune.
+          const focusable = checked || (selected === null && position === 0);
 
           return (
             <button
