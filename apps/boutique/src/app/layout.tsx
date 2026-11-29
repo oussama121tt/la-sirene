@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { AnnouncementBar } from '../components/announcement-bar';
 import { BottomNav } from '../components/bottom-nav';
 import { ChatBubble } from '../components/chat-bubble';
+import { Footer } from '../components/Footer';
 import { Header } from '../components/header';
 import './globals.css';
 
@@ -44,6 +45,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <main className="px-safe mx-auto w-full max-w-5xl py-6 pb-[calc(10rem+env(safe-area-inset-bottom))] lg:pb-24">
           {children}
         </main>
+        <Footer />
         <ChatBubble />
         <BottomNav />
       </body>
