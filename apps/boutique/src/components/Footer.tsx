@@ -1,0 +1,81 @@
+import { cn } from '@la-sirene/ui/cn';
+import Link from 'next/link';
+import { SHOP_PHONE } from '../lib/shop';
+import { Logo } from './logo';
+
+export interface FooterProps {
+  className?: string;
+}
+
+const FOOTER_LINKS = [
+  { href: '/', label: 'Accueil' },
+  { href: '/categories', label: 'Catégories' },
+  { href: '/livraison-paiement', label: 'Livraison et paiement' },
+  { href: '/contact', label: 'Contact' },
+  { href: '/a-propos', label: 'À propos' },
+];
+
+/** Pied de page de la boutique, avec la marge de la barre du bas sur téléphone. */
+export function Footer({ className }: FooterProps) {
+  const year = new Date().getFullYear();
+
+  return (
+    <footer className={cn('bg-brand-navy text-white', className)}>
+      <div aria-hidden="true" className="h-[3px] bg-gradient-brand" />
+
+      <div className="px-safe mx-auto w-full max-w-5xl pt-8 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-8">
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+          <div className="space-y-3">
+            <Link
+              href="/"
+              className="inline-flex min-h-11 items-center rounded-ui bg-white px-3 py-1 focus-visible:ring-2 focus-visible:ring-brand-teal"
+            >
+              <Logo />
+            </Link>
+            <p className="max-w-xs text-sm text-white/90">
+              Livraison partout en Tunisie · Paiement à la livraison
+            </p>
+          </div>
+
+          <nav aria-label="Liens du pied de page">
+            <ul className="grid grid-cols-2 gap-x-6 sm:grid-cols-1">
+              {FOOTER_LINKS.map(({ href, label }) => (
+                <li key={href}>
+                  <Link
+                    href={href}
+                    className="inline-flex min-h-11 items-center text-sm font-semibold text-white hover:opacity-80 focus-visible:ring-2 focus-visible:ring-brand-teal"
+                  >
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          <div className="space-y-2">
+            <p className="text-sm font-semibold">Une question ?</p>
+            <a
+              href={`tel:${SHOP_PHONE}`}
+              className="inline-flex min-h-11 items-center gap-2 rounded-ui text-base font-semibold text-white hover:opacity-80 focus-visible:ring-2 focus-visible:ring-brand-teal"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                className="size-5 fill-none stroke-current stroke-2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M5 4h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z" />
+              </svg>
+              {SHOP_PHONE}
+            </a>
+          </div>
+        </div>
+
+        <p className="mt-6 border-t border-white/20 pt-4 text-sm text-white/80">
+          © {year} La Sirène
+        </p>
+      </div>
+    </footer>
+  );
+}

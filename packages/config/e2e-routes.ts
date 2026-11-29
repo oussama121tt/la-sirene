@@ -48,6 +48,9 @@ export const BOUTIQUE_ROUTES: PageRoute[] = [
   { path: '/categories', heading: 'Catégories' },
   { path: '/panier', heading: 'Panier' },
   { path: '/compte', heading: 'Compte' },
+  { path: '/livraison-paiement', heading: 'Livraison et paiement' },
+  { path: '/contact', heading: 'Contact' },
+  { path: '/a-propos', heading: 'À propos' },
   { path: '/page-inexistante', heading: 'Page introuvable' },
 ];
 

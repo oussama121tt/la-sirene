@@ -24,7 +24,10 @@ test('la bulle est visible et ne recouvre pas la barre du bas', async ({
 test('le retour du téléphone ferme le panneau sans quitter la page', async ({
   page,
 }) => {
-  await page.getByRole('link', { name: 'Catégories' }).click();
+  await page
+    .getByRole('navigation', { name: 'Navigation principale' })
+    .getByRole('link', { name: 'Catégories' })
+    .click();
   await expect(page).toHaveURL('/categories');
   const panel = page.getByRole('dialog', PANEL);
 
