@@ -429,6 +429,85 @@ describe('Stock (e2e)', () => {
       expect((await state(id)).types).toEqual(['LOW_STOCK', 'LOW_STOCK']);
     });
 
+    describe('à la mise en vente', () => {
+      const productOf = (id: string) =>
+        prisma.product.findUniqueOrThrow({ where: { id } });
+      const setStatus = async (productId: string, status: string) =>
+        send(admin, 'patch', `/api/admin/products/${productId}/status`)
+          .send({
+            updatedAt: (await productOf(productId)).updatedAt,
+            status,
+          })
+          .expect(200);
+      const publishable = async (stock: number) => {
+        const item = await variant({ stock, status: 'DRAFT' });
+        await prisma.productImage.create({
+          data: {
+            productId: item.productId,
+            storageKey: `products/${randomUUID()}`,
+            alt: 'a',
+            width: 1,
+            height: 1,
+          },
+        });
+        return item;
+      };
+      const types = async () => (await notifications()).map((n) => n.type);
+
+      it.each([
+        [2, ['LOW_STOCK']],
+        [0, ['OUT_OF_STOCK']],
+        [9, []],
+      ])(
+        'publier avec un stock de %i, une seule fois',
+        async (stock, expected) => {
+          const { productId } = await publishable(stock);
+          await setStatus(productId, 'ACTIVE');
+          expect(await types()).toEqual(expected);
+          // Archiver, remettre en brouillon, republier : rien de plus.
+          await setStatus(productId, 'ARCHIVED');
+          await setStatus(productId, 'DRAFT');
+          await setStatus(productId, 'ACTIVE');
+          expect(await types()).toEqual(expected);
+        },
+      );
+
+      it('réactiver un produit archivé évalue l’alerte', async () => {
+        const { id, productId } = await publishable(9);
+        await setStatus(productId, 'ACTIVE');
+        await setStatus(productId, 'ARCHIVED');
+        // Le stock baisse pendant l'archivage : aucune alerte.
+        await count_(id, 1);
+        expect(await types()).toEqual([]);
+        await setStatus(productId, 'DRAFT');
+        expect(await types()).toEqual([]);
+        await setStatus(productId, 'ACTIVE');
+        expect(await types()).toEqual(['LOW_STOCK']);
+      });
+
+      it('réactiver une variante évalue l’alerte', async () => {
+        const { id, productId } = await variant({
+          stock: 1,
+          isActive: false,
+        });
+        const toggle = async (isActive: boolean) =>
+          send(
+            admin,
+            'patch',
+            `/api/admin/products/${productId}/variants/${id}`,
+          ).send({
+            updatedAt: (await productOf(productId)).updatedAt,
+            isActive,
+          });
+        // Un produit publié sans variante active : état préparé à la main.
+        expect((await toggle(true)).status).toBe(200);
+        expect(await types()).toEqual(['LOW_STOCK']);
+        await count_(id, 9);
+        await count_(id, 0);
+        expect(await types()).toEqual(['LOW_STOCK', 'OUT_OF_STOCK']);
+      });
+    });
+
     it('naît dans la même transaction que le mouvement', async () => {
       const first = await variant({ stock: 5 });
       // La seconde ligne échoue : ni mouvement, ni alerte pour la première.

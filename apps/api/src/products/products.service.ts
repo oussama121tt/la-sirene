@@ -58,7 +58,7 @@ export const STALE =
   'Ce produit a été modifié par quelqu’un d’autre. Rechargez la page.';
 const COPY = ' (copie)';
 
-const TRANSITIONS: Record<ProductStatus, ProductStatus[]> = {
+export const TRANSITIONS: Record<ProductStatus, ProductStatus[]> = {
   DRAFT: ['ACTIVE'],
   ACTIVE: ['ARCHIVED'],
   ARCHIVED: ['DRAFT'],
@@ -83,7 +83,7 @@ function checkCost(role: AdminRole, variants: { costPrice?: string | null }[]) {
 }
 
 /** Le prix barré dépasse strictement le prix de vente. */
-function checkPrices(
+export function checkPrices(
   price: Prisma.Decimal | string | null | undefined,
   compareAt: Prisma.Decimal | string | null | undefined,
   prefix: string,
@@ -106,7 +106,7 @@ function checkPrices(
 }
 
 /** Les valeurs saisies sont valides, même sur un brouillon incomplet. */
-function checkValues(
+export function checkValues(
   definitions: Definition[],
   level: 'PRODUCT' | 'VARIANT',
   input: Values,
@@ -553,6 +553,9 @@ export class ProductsService {
     if (stocked) {
       await StockService.thresholdChanged(tx, current.id, stocked);
     }
+    if (dto.isActive === true && !current.isActive) {
+      await StockService.becameEligible(tx, [current.id]);
+    }
     await this.refreshSearch(tx, productId);
     const change = changes(variantSnapshot(current), variantSnapshot(variant), [
       'variantId',
@@ -648,6 +651,13 @@ export class ProductsService {
           }
         }
         await tx.product.update({ where: { id }, data: { status } });
+        if (status === 'ACTIVE') {
+          // Le stock peut déjà être bas au moment de la mise en vente.
+          await StockService.becameEligible(
+            tx,
+            before.variants.map((variant) => variant.id),
+          );
+        }
         await this.audit(tx, actor, 'PRODUCT_STATUS_CHANGED', id, {
           before: { status: from },
           after: { status },

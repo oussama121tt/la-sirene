@@ -13,5 +13,7 @@ if (!URL.parse(env.DATABASE_URL ?? '')?.pathname.endsWith('_test')) {
 Object.assign(process.env, env, {
   NODE_ENV: 'test',
   THROTTLE_LIMIT: '10000',
+  USER_THROTTLE_LIMIT: '10000',
+  ADMIN_IP_THROTTLE_LIMIT: '20000',
 });
 await import('../dist/main.js');

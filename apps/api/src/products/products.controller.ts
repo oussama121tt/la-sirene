@@ -14,7 +14,7 @@ import {
 import { Roles } from '../auth/decorators.js';
 import type { AdminRequest } from '../auth/http.js';
 import { actorOf } from '../common/audit.js';
-import { UploadThrottle } from '../media/upload-throttle.js';
+import { UploadThrottle } from '../common/throttle.js';
 import { ProductReadsService } from './product-reads.service.js';
 import {
   AddVariantDto,

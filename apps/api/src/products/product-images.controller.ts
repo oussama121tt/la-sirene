@@ -15,7 +15,7 @@ import type { AdminRequest } from '../auth/http.js';
 import { actorOf } from '../common/audit.js';
 import { MAX_FILES, readImages } from '../media/read-uploads.js';
 import type { UploadRequest } from '../media/read-uploads.js';
-import { UploadThrottle } from '../media/upload-throttle.js';
+import { UploadThrottle } from '../common/throttle.js';
 import { ImageAltDto, ReorderImagesDto } from './product-images.dto.js';
 import { ProductImagesService } from './product-images.service.js';
 

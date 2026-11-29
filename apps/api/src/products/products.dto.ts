@@ -321,6 +321,11 @@ export class ListProductsDto {
   @Matches(/^[\w-]{1,40}$/, { message: ID })
   brandId?: string;
 
+  /** Produits créés ou modifiés par un import. */
+  @ValidateIf(given)
+  @Matches(/^[\w-]{1,40}$/, { message: ID })
+  importId?: string;
+
   @ValidateIf(given)
   @IsIn(['true', 'false'], { message: 'Valeur invalide.' })
   lowStock?: 'true' | 'false';

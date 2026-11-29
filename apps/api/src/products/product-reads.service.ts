@@ -46,6 +46,11 @@ function filters(query: ListProductsDto): Prisma.Sql {
   if (query.brandId) {
     where.push(Prisma.sql`p."brandId" = ${query.brandId}`);
   }
+  if (query.importId) {
+    where.push(Prisma.sql`p.id IN (
+      SELECT unnest(j."productIds") FROM "ImportJob" j
+      WHERE j.id = ${query.importId})`);
+  }
   // Une catégorie couvre aussi ses sous-catégories.
   for (const [id, type] of [
     [query.familyId, 'FAMILY'],

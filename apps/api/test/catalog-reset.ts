@@ -7,6 +7,7 @@ export async function resetCatalog(prisma: PrismaClient) {
   }
   await prisma.stockMovement.deleteMany();
   await prisma.stockOperation.deleteMany();
+  await prisma.importJob.deleteMany();
   await prisma.product.deleteMany();
   await prisma.brand.deleteMany();
   await prisma.attributeDefinition.deleteMany();

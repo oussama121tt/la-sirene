@@ -10,6 +10,8 @@ export interface Filters {
   family: string;
   technique: string;
   brand: string;
+  /** Produits créés ou modifiés par un import. */
+  importId: string;
   lowStock: boolean;
   outOfStock: boolean;
   sort: Sort;
@@ -23,6 +25,7 @@ const TEXT = [
   ['family', 'famille', 'familyId'],
   ['technique', 'technique', 'techniqueId'],
   ['brand', 'marque', 'brandId'],
+  ['importId', 'import', 'importId'],
 ] as const;
 
 export function readFilters(params: URLSearchParams): Filters {
@@ -34,6 +37,7 @@ export function readFilters(params: URLSearchParams): Filters {
     family: params.get('famille') ?? '',
     technique: params.get('technique') ?? '',
     brand: params.get('marque') ?? '',
+    importId: params.get('import') ?? '',
     lowStock: params.get('stockBas') === '1',
     outOfStock: params.get('rupture') === '1',
     sort: Object.hasOwn(SORT_NAMES, sort) ? (sort as Sort) : 'date',

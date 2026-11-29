@@ -24,6 +24,7 @@ const ENTRIES: Entry[] = [
   { href: '/stock', label: 'Stock' },
   { href: '/categories', label: 'Catégories', roles: ['ADMIN', 'CATALOG'] },
   { href: '/marques', label: 'Marques', roles: ['ADMIN', 'CATALOG'] },
+  { href: '/import-export', label: 'Import / Export' },
 ];
 
 function Navigation({ onNavigate }: { onNavigate?: () => void }) {

@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { AdminAuthGuard } from './auth/admin-auth.guard.js';
 import { AttributesModule } from './attributes/attributes.module.js';
 import { AuthModule } from './auth/auth.module.js';
@@ -10,7 +10,9 @@ import { CsrfGuard } from './auth/csrf.guard.js';
 import { RolesGuard } from './auth/roles.guard.js';
 import { CategoriesModule } from './categories/categories.module.js';
 import { AllExceptionsFilter } from './common/all-exceptions.filter.js';
+import { IpThrottleGuard, UserThrottleGuard } from './common/throttle.js';
 import { Env, validateEnv } from './config/env.validation.js';
+import { ExcelModule } from './excel/excel.module.js';
 import { HealthModule } from './health/health.module.js';
 import { MediaModule } from './media/media.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
@@ -45,12 +47,15 @@ import { StockModule } from './stock/stock.module.js';
     BrandsModule,
     AttributesModule,
     StockModule,
+    ExcelModule,
   ],
   providers: [
-    // L'ordre compte : débit, CSRF, authentification, puis rôles.
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    // L'ordre compte : débit par IP, CSRF, authentification, débit par
+    // utilisateur, puis rôles.
+    { provide: APP_GUARD, useClass: IpThrottleGuard },
     { provide: APP_GUARD, useClass: CsrfGuard },
     { provide: APP_GUARD, useClass: AdminAuthGuard },
+    { provide: APP_GUARD, useClass: UserThrottleGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
   ],

@@ -6,7 +6,7 @@ import { Prisma } from '../generated/prisma/client.js';
 export const MONEY_PATTERN = /^\d{1,6}(\.\d{1,3})?$/;
 export const MAX_PRICE = new Prisma.Decimal('100000');
 export const MONEY_ERROR =
-  'Saisissez un montant positif de 100 000 DT au maximum, 3 décimales (ex. « 125.500 »).';
+  'Saisissez un montant positif de 100 000 DT au maximum, 3 décimales (ex. « 125,500 »).';
 
 export function isMoney(value: unknown): boolean {
   if (typeof value !== 'string' || !MONEY_PATTERN.test(value)) {

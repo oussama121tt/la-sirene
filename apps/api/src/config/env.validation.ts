@@ -133,6 +133,18 @@ export class Env {
   @IsInt({ message: 'doit être un entier' })
   @Min(1000, { message: 'doit être supérieur ou égal à 1000' })
   THROTTLE_TTL_MS: number = 60_000;
+
+  // Administration : par utilisateur connecté, toutes routes confondues.
+  @Type(() => Number)
+  @IsInt({ message: 'doit être un entier' })
+  @Min(1, { message: 'doit être supérieur ou égal à 1' })
+  USER_THROTTLE_LIMIT: number = 300;
+
+  // Plafond d'ensemble par IP sur l'administration (équipe entière).
+  @Type(() => Number)
+  @IsInt({ message: 'doit être un entier' })
+  @Min(1, { message: 'doit être supérieur ou égal à 1' })
+  ADMIN_IP_THROTTLE_LIMIT: number = 1500;
 }
 
 export function validateEnv(config: Record<string, unknown>): Env {

@@ -56,7 +56,9 @@ L'API refuse de démarrer si une variable obligatoire manque ou est invalide.
 | `NODE_ENV`                | non         | `development` en local ; sinon cookies `Secure`   |
 | `SESSION_MAX_AGE_MINUTES` | non         | Durée maximale d'une session (`480`, au plus 480) |
 | `SESSION_IDLE_MINUTES`    | non         | Expiration après inactivité (`30`, au plus 30)    |
-| `THROTTLE_LIMIT`          | non         | Requêtes par IP et par fenêtre (`100`)            |
+| `THROTTLE_LIMIT`          | non         | Requêtes par IP et par route (`100`)              |
+| `USER_THROTTLE_LIMIT`     | non         | Admin : requêtes par utilisateur (`300`)          |
+| `ADMIN_IP_THROTTLE_LIMIT` | non         | Admin : plafond par IP (`1500`)                   |
 | `THROTTLE_TTL_MS`         | non         | Durée de la fenêtre en millisecondes (`60000`)    |
 
 Pour obtenir la clé Meilisearch, appeler `GET http://127.0.0.1:7700/keys` avec la
@@ -234,3 +236,25 @@ ventes passeront par `StockService.apply` avec la raison `SALE`.
 Alerte (produit publié, variante active) : « stock bas » quand le stock passe
 d'au-dessus du seuil à au seuil ou en dessous ; « rupture » quand il passe à 0 ;
 une seule fois chacune, réarmées quand le stock repasse au-dessus du seuil.
+
+## Excel : exports et import
+
+| Route                                                             | Rôles                                       |
+| ----------------------------------------------------------------- | ------------------------------------------- |
+| `GET /api/admin/exports/catalog`, `/stock`                        | les quatre (prix d'achat et valeur : ADMIN) |
+| `GET /api/admin/exports/movements`                                | ADMIN, CATALOG, PREPARATION                 |
+| `GET /api/admin/imports`, `/template?familyId=`                   | ADMIN, CATALOG                              |
+| `POST /api/admin/imports/preview` (multipart `file`)              | ADMIN, CATALOG                              |
+| `POST /api/admin/imports/:id/confirm?updateStock=` (même fichier) | ADMIN, CATALOG                              |
+| `GET /api/admin/imports/:id/errors.xlsx`                          | ADMIN, CATALOG (le sien)                    |
+
+Fichiers reçus : `.xlsx` vérifié par son contenu, 5 Mo et 5 000 lignes au
+maximum, 60 Mo décompressés au maximum. Avant `exceljs`, l'archive est relue et
+reconstruite avec les seules cellules (`src/excel/zip-guard.ts`) : ni formules,
+ni liens, ni noms définis, ni cellules fusionnées. Rien n'est écrit sur disque.
+À l'export, un texte qui commence par `=`, `+`, `-`, `@`, une tabulation ou un
+retour chariot reçoit une apostrophe (retirée à l'import).
+
+Un aperçu vaut 30 minutes, pour son auteur et ce fichier seulement. La
+confirmation refait tous les contrôles sous le verrou du catalogue : tout passe
+ou rien.

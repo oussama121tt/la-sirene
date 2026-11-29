@@ -56,6 +56,8 @@ export async function configureApp(app: NestFastifyApplication) {
       origin: isAdminRequest(request) ? admin : shop,
       credentials: true,
       methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
+      // Nom des fichiers exportés.
+      exposedHeaders: ['Content-Disposition'],
     });
   // Nest transmet cette fonction à @fastify/cors, mais son type ne le dit pas.
   app.enableCors(

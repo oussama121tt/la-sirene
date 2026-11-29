@@ -1,4 +1,5 @@
 import {
+  formatMillimes,
   formatPrice,
   margin,
   priceInput,
@@ -26,6 +27,20 @@ describe('montants', () => {
     expect(priceRange(null, null)).toBe('Sans prix');
   });
 
+  it('sépare les milliers par une espace insécable fine', () => {
+    expect(formatPrice('13204.800')).toBe('13\u202F204,800 DT');
+    expect(formatPrice('999.999')).toBe('999,999 DT');
+    expect(formatPrice('1000')).toBe('1\u202F000,000 DT');
+    expect(formatMillimes('1234567890')).toBe('1\u202F234\u202F567,890 DT');
+    expect(priceRange('1000', '100000')).toBe(
+      'de 1\u202F000,000 à 100\u202F000,000 DT',
+    );
+    // Un montant recopié depuis l'écran reste lisible.
+    expect(toMillimes('13\u202F204,800')).toBe(13_204_800n);
+    // Les champs de saisie restent sans séparateur.
+    expect(priceInput('13204.800')).toBe('13204,800');
+  });
+
   it('convertit la saisie pour l’API', () => {
     expect(priceInput('189.900')).toBe('189,900');
     expect(priceInput(null)).toBe('');
@@ -40,7 +55,7 @@ describe('montants', () => {
     // Arrondi au dixième le plus proche, la moitié vers le haut.
     expect(margin('8', '7,001')).toBe('Marge : 0,999 DT, soit 12,5 %');
     expect(margin('100000', '0,001')).toBe(
-      'Marge : 99999,999 DT, soit 100,0 %',
+      'Marge : 99\u202F999,999 DT, soit 100,0 %',
     );
   });
 

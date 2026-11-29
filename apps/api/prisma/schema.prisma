@@ -76,6 +76,12 @@ enum DeliveryStatus {
   FAILED
 }
 
+enum ImportStatus {
+  PREVIEWED
+  APPLIED
+  EXPIRED
+}
+
 enum AdminRole {
   ADMIN
   CATALOG
@@ -292,6 +298,30 @@ model StockOperation {
   createdAt   DateTime @default(now()) @db.Timestamptz(3)
 
   movements StockMovement[]
+}
+
+// Un import de fichier Excel : son aperçu, puis son résultat.
+model ImportJob {
+  id         String       @id @default(cuid())
+  // Sans clé étrangère : la trace survit à la suppression du compte.
+  userId     String
+  userName   String
+  fileName   String
+  // Empreinte SHA-256 : la confirmation doit renvoyer le même fichier.
+  sha256     String
+  status     ImportStatus @default(PREVIEWED)
+  counts     Json
+  errors     Json
+  // Valeurs lues, pour le fichier d'erreurs ; effacées ensuite.
+  sheets     Json?
+  result     Json?
+  productIds String[]     @default([])
+  createdAt  DateTime     @default(now()) @db.Timestamptz(3)
+  expiresAt  DateTime     @db.Timestamptz(3)
+  appliedAt  DateTime?    @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@index([status, expiresAt])
 }
 
 model AdminNotification {

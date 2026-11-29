@@ -122,6 +122,22 @@ export const StockService = {
   },
 
   /**
+   * Publication ou réactivation : la variante est évaluée comme si son stock
+   * venait de passer sous le seuil. Mêmes règles : une seule alerte, réarmée
+   * au-dessus du seuil.
+   */
+  async becameEligible(tx: Tx, variantIds: string[]) {
+    // Toujours dans le même ordre : pas d'interblocage.
+    for (const variantId of [...variantIds].sort()) {
+      const { lowStockThreshold } = await lockVariant(tx, variantId);
+      await alertsFor(tx, variantId, {
+        stock: lowStockThreshold + 1,
+        lowStockThreshold,
+      });
+    }
+  },
+
+  /**
    * Après un changement de seuil. `before` est l'état lu avec lockVariant()
    * avant la modification.
    */

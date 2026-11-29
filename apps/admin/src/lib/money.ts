@@ -12,11 +12,22 @@ export function toMillimes(text: string): bigint | null {
   return BigInt(match[1]) * 1000n + BigInt((match[2] ?? '').padEnd(3, '0'));
 }
 
+/** Espace insécable fine, entre les milliers. */
+const THOUSANDS = '\u202F';
+
+/**
+ * LE formatage des montants de l'admin : « 13 204,800 ». Tout affichage passe
+ * par lui (les champs de saisie, eux, restent sans séparateur).
+ */
 function format(millimes: bigint): string {
   const sign = millimes < 0n ? '-' : '';
   const value = millimes < 0n ? -millimes : millimes;
   const rest = String(value % 1000n).padStart(3, '0');
-  return `${sign}${value / 1000n},${rest}`;
+  const units = String(value / 1000n).replace(
+    /\B(?=(\d{3})+(?!\d))/g,
+    THOUSANDS,
+  );
+  return `${sign}${units},${rest}`;
 }
 
 /** Millimes reçus de l'API : « 1234500 » → « 1234,500 DT ». */

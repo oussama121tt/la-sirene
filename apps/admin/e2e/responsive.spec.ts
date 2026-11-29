@@ -6,6 +6,7 @@ import {
   CHECKED_WIDTHS,
 } from '../../../packages/config/e2e-routes';
 import { SESSION_FILE } from './admin';
+import { downloaded, fill, stubCsrf } from './excel';
 
 const check = async (page: Page, width: number, label: string) =>
   expect(await page.evaluate(overflow, width), label).toEqual(NO_OVERFLOW);
@@ -138,6 +139,28 @@ for (const width of CHECKED_WIDTHS) {
           page.getByRole('list', { name: 'Mouvements' }),
         ).toBeVisible();
         await check(page, width, 'historique');
+      });
+
+      test('import : aperçu avec des erreurs', async ({ page, context }) => {
+        await stubCsrf(context);
+        await open(page, '/import-export', 'Import / Export');
+        await page
+          .getByLabel('Famille du modèle')
+          .selectOption({ label: 'Accessoires' });
+        const template = await downloaded(page, () =>
+          page.getByRole('button', { name: 'Télécharger le modèle' }).click(),
+        );
+        await page.getByLabel(/^Fichier Excel/).setInputFiles(
+          await fill(template.content, {
+            'Code produit': 'X',
+            Nom: 'Nomtreslongsansespacepourverifierquerienneďeborde',
+            Marque: 'Marqueinconnueavecunnomtreslongsansaucunespace',
+          }),
+        );
+        await expect(
+          page.getByRole('list', { name: 'Erreurs du fichier' }),
+        ).toBeVisible();
+        await check(page, width, 'aperçu d’import');
       });
 
       test('listes, menu et panneaux', async ({ page }) => {

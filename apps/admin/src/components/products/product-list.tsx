@@ -311,6 +311,9 @@ export function ProductList() {
       { brand: '' },
     ]);
   }
+  if (filters.importId) {
+    chips.push(['Produits d’un import', { importId: '' }]);
+  }
   if (filters.lowStock) {
     chips.push(['Stock bas', { lowStock: false }]);
   }
@@ -326,6 +329,7 @@ export function ProductList() {
       family: '',
       technique: '',
       brand: '',
+      importId: '',
       lowStock: false,
       outOfStock: false,
     });
