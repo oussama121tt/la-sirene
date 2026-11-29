@@ -7,9 +7,9 @@ import {
 
 describe('toMillimes', () => {
   it('convertit sans passer par un nombre à virgule flottante', () => {
-    expect(toMillimes('189.900')).toBe(189900);
-    expect(toMillimes('0.100') + toMillimes('0.200')).toBe(300);
-    expect(toMillimes('13204.800')).toBe(13204800);
+    expect(toMillimes('189.900')).toBe(189900n);
+    expect(toMillimes('0.100') + toMillimes('0.200')).toBe(300n);
+    expect(toMillimes('13204.800')).toBe(13204800n);
   });
 
   it('refuse un format invalide', () => {
@@ -17,6 +17,7 @@ describe('toMillimes', () => {
     expect(() => toMillimes('abc')).toThrow();
     expect(() => toMillimes('12.34')).toThrow();
     expect(() => toMillimes('')).toThrow();
+    expect(() => toMillimes('1234567890.000')).toThrow();
   });
 });
 

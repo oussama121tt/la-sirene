@@ -1,28 +1,31 @@
 // Les prix circulent sous forme de chaînes en dinars à trois décimales.
-// Aucune conversion en nombre à virgule flottante : tout se calcule en millimes.
+// Aucun nombre à virgule flottante : tout se calcule en millimes entiers (BigInt).
 
 /** Des dinars entiers, puis éventuellement trois millimes. */
-const PRICE_PATTERN = /^(\d+)(?:\.(\d{3}))?$/;
+const PRICE_PATTERN = /^(\d{1,9})(?:\.(\d{3}))?$/;
 
 const THIN_NO_BREAK_SPACE = '\u202F';
 const NO_BREAK_SPACE = '\u00A0';
 const MINUS = '\u2212';
 
-/** « 189.900 » → 189 900 millimes. Lève une erreur si le format est invalide. */
-export function toMillimes(price: string): number {
+/**
+ * « 189.900 » → 189 900 millimes. Lève une erreur si le format est invalide :
+ * mieux vaut une page en erreur qu'un prix faux à l'écran.
+ */
+export function toMillimes(price: string): bigint {
   const match = PRICE_PATTERN.exec(price);
   if (!match) {
     throw new Error(`Prix invalide : « ${price} »`);
   }
   const [, dinars, millimes = '000'] = match;
-  return Number(dinars) * 1000 + Number(millimes);
+  return BigInt(dinars) * 1000n + BigInt(millimes);
 }
 
 /** « 13204.800 » → « 13 204,800 DT ». */
 export function formatPrice(price: string): string {
   const total = toMillimes(price);
-  const dinars = Math.trunc(total / 1000);
-  const millimes = total % 1000;
+  const dinars = total / 1000n; // division entière
+  const millimes = total % 1000n;
   const grouped = String(dinars).replace(
     /\B(?=(\d{3})+(?!\d))/g,
     THIN_NO_BREAK_SPACE,
@@ -44,7 +47,7 @@ export function discountPercent(
   if (reference <= current) {
     return null;
   }
-  return Math.floor(((reference - current) * 100) / reference);
+  return Number(((reference - current) * 100n) / reference);
 }
 
 /** Libellé du badge de remise, ou null s'il n'y a rien à annoncer. */

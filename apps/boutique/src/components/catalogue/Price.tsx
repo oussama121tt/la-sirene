@@ -32,9 +32,9 @@ export function Price({
 }: PriceProps) {
   const current = formatPrice(price);
   const from =
-    priceMax != null && toMillimes(priceMax) !== toMillimes(price);
+    !!priceMax && toMillimes(priceMax) !== toMillimes(price);
   const previous =
-    compareAtPrice != null &&
+    !!compareAtPrice &&
     toMillimes(compareAtPrice) > toMillimes(price)
       ? formatPrice(compareAtPrice)
       : null;
