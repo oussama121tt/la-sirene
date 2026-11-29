@@ -1,11 +1,14 @@
 'use client';
 
+import { cn } from '@la-sirene/ui/cn';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Icon } from './icons';
 import type { ProductImage } from './types';
 
 const ROUND_BUTTON =
   'inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-white/40 hover:opacity-80';
+
+const ARROW = 'absolute top-1/2 z-10 -translate-y-1/2 bg-ink/70';
 
 export interface GalleryLightboxProps {
   images: ProductImage[];
@@ -31,7 +34,10 @@ export function GalleryLightbox({
   const current = images[index] ?? images[0];
 
   useEffect(() => {
-    dialog.current?.showModal();
+    // En développement, React monte deux fois : ne pas rouvrir.
+    if (dialog.current && !dialog.current.open) {
+      dialog.current.showModal();
+    }
   }, []);
 
   const close = () => dialog.current?.close();
@@ -72,6 +78,7 @@ export function GalleryLightbox({
           </button>
         </div>
 
+        {/* Flèches posées sur les bords : l'image garde toute la largeur. */}
         <div
           data-testid="lightbox-stage"
           onClick={(event) => {
@@ -79,14 +86,14 @@ export function GalleryLightbox({
               close();
             }
           }}
-          className="relative flex min-h-0 flex-1 items-center justify-center gap-2 py-2"
+          className="relative flex min-h-0 flex-1 items-center justify-center py-2"
         >
           {multiple && (
             <button
               type="button"
               onClick={() => move(-1)}
               aria-label="Précédent"
-              className={ROUND_BUTTON}
+              className={cn(ROUND_BUTTON, ARROW, 'left-0')}
             >
               <Icon name="previous" />
             </button>
@@ -109,7 +116,7 @@ export function GalleryLightbox({
               type="button"
               onClick={() => move(1)}
               aria-label="Suivant"
-              className={ROUND_BUTTON}
+              className={cn(ROUND_BUTTON, ARROW, 'right-0')}
             >
               <Icon name="next" />
             </button>
