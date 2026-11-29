@@ -63,7 +63,7 @@ export function HorizontalScroller({
       window.removeEventListener('resize', onScroll);
       cancelAnimationFrame(frame.current);
     };
-  }, [update]);
+  }, [update, children]);
 
   const scrollByPage = (direction: 1 | -1) => {
     const element = list.current;
@@ -71,7 +71,8 @@ export function HorizontalScroller({
       return;
     }
     if (typeof element.scrollBy === 'function') {
-      element.scrollBy({ left: direction * element.clientWidth, behavior: 'smooth' });
+      // Douceur gérée en CSS, coupée si « mouvement réduit ».
+      element.scrollBy({ left: direction * element.clientWidth });
     } else {
       element.scrollLeft += direction * element.clientWidth;
     }
