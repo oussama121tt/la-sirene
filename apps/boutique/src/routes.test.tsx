@@ -1,10 +1,8 @@
 // Chaque page de l'application doit figurer dans la liste anti-débordement.
 import { BOUTIQUE_ROUTES } from '../../../packages/config/e2e-routes';
 
-const pages = Object.keys(import.meta.glob('./app/**/page.tsx')).filter(
-  // Page d'aperçu : réservée au développement, jamais vérifiée en production.
-  (file) => !file.includes('/apercu-composants/'),
-);
+// Les pages « page.dev.tsx » n'existent pas en production : hors de la liste.
+const pages = Object.keys(import.meta.glob('./app/**/page.tsx'));
 
 const toRoute = (file: string) =>
   file
