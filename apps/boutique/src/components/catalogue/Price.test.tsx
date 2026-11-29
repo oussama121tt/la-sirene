@@ -32,6 +32,14 @@ describe('Price', () => {
     expect(screen.queryByText(/−/)).toBeNull();
   });
 
+  it('traite un prix barré vide comme absent', () => {
+    const { container } = render(
+      <Price price="189.900" priceMax="" compareAtPrice="" />,
+    );
+    expect(container.querySelector('s')).toBeNull();
+    expect(screen.getByText('Prix : 189,900 DT')).toBeInTheDocument();
+  });
+
   it('épelle le prix pour les lecteurs d’écran', () => {
     render(<Price price="189.900" compareAtPrice="219.000" />);
     expect(
