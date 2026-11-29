@@ -36,11 +36,28 @@ describe('ProductCard', () => {
     expect(screen.getByText('Démo Horizon')).toBeInTheDocument();
   });
 
-  it('affiche le badge de remise', () => {
+  it('affiche le prix barré et un seul badge de remise', () => {
     render(
       <ProductCard product={{ ...PRODUCT, compareAtPrice: '219.000' }} />,
     );
-    expect(screen.getByText('−13 %')).toBeInTheDocument();
+    expect(screen.getByText('219,000 DT').tagName).toBe('S');
+    expect(screen.getAllByText('−13 %')).toHaveLength(1);
+  });
+
+  it('laisse le prix et le stock lisibles hors du nom du lien', () => {
+    render(
+      <ProductCard product={{ ...PRODUCT, compareAtPrice: '219.000' }} />,
+    );
+    const link = screen.getByRole('link', { name: PRODUCT.name });
+    expect(link).not.toHaveAttribute('aria-label');
+    expect(link.textContent).toBe(PRODUCT.name);
+    const spoken = screen.getByText(
+      'Prix : 189,900 DT, au lieu de 219,000 DT',
+    );
+    expect(spoken.closest('[aria-hidden="true"]')).toBeNull();
+    expect(
+      screen.getByText('En stock').closest('[aria-hidden="true"]'),
+    ).toBeNull();
   });
 
   it('annonce « À partir de » pour des variantes à prix différents', () => {

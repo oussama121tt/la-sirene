@@ -39,7 +39,11 @@ export function ProductImagePlaceholder({ className }: { className?: string }) {
   );
 }
 
-/** Carte produit : un seul lien, du visuel jusqu'au statut de stock. */
+/**
+ * Carte produit entièrement cliquable. Le lien porte le seul nom du produit et
+ * s'étend sur toute la carte : prix, remise et stock restent lisibles par un
+ * lecteur d'écran.
+ */
 export function ProductCard({
   product,
   priority = false,
@@ -50,11 +54,10 @@ export function ProductCard({
   const outOfStock = stockStatus === 'OUT_OF_STOCK';
 
   return (
-    <Link
-      href={href}
-      aria-label={name}
+    <article
       className={cn(
-        'group flex flex-col overflow-hidden rounded-ui border border-line bg-white hover:shadow-md focus-visible:ring-2 focus-visible:ring-brand-teal focus-visible:ring-offset-2',
+        // Contour de focus à l'intérieur : une rangée défilante ne le rogne pas.
+        'group relative flex h-full flex-col overflow-hidden rounded-ui border border-line bg-white outline-brand-teal hover:shadow-md has-[a:focus-visible]:outline-3 has-[a:focus-visible]:-outline-offset-3',
         className,
       )}
     >
@@ -80,7 +83,9 @@ export function ProductCard({
           <ProductImagePlaceholder />
         )}
         {badge && (
-          <span className="absolute top-2 left-2 rounded-ui bg-brand-orange-dark px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap text-white">
+          <span
+            aria-hidden="true"
+            className="absolute top-2 left-2 rounded-ui bg-brand-orange-dark px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap text-white">
             {badge}
           </span>
         )}
@@ -93,16 +98,23 @@ export function ProductCard({
           </p>
         )}
         <h3 className="line-clamp-2 text-base font-semibold text-ink">
-          {name}
+          <Link
+            href={href}
+            className="after:absolute after:inset-0 focus-visible:outline-none"
+          >
+            {name}
+          </Link>
         </h3>
         <Price
           price={product.price}
           priceMax={product.priceMax}
+          compareAtPrice={product.compareAtPrice}
+          hideBadge
           size="sm"
           className="mt-auto pt-1"
         />
         <StockStatusLabel status={stockStatus} size="sm" />
       </div>
-    </Link>
+    </article>
   );
 }

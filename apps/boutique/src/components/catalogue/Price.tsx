@@ -10,6 +10,8 @@ export interface PriceProps {
   priceMax?: string | null;
   compareAtPrice?: string | null;
   size?: 'sm' | 'md' | 'lg';
+  /** La carte produit pose déjà le badge sur la photo. */
+  hideBadge?: boolean;
   className?: string;
 }
 
@@ -25,6 +27,7 @@ export function Price({
   priceMax,
   compareAtPrice,
   size = 'md',
+  hideBadge = false,
   className,
 }: PriceProps) {
   const current = formatPrice(price);
@@ -35,7 +38,7 @@ export function Price({
     toMillimes(compareAtPrice) > toMillimes(price)
       ? formatPrice(compareAtPrice)
       : null;
-  const badge = discountLabel(price, compareAtPrice);
+  const badge = hideBadge ? null : discountLabel(price, compareAtPrice);
   const sizeClass = SIZES[size];
 
   const spoken = [
