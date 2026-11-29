@@ -69,7 +69,8 @@ export function ImageGallery({
       return;
     }
     if (typeof element.scrollTo === 'function') {
-      element.scrollTo({ left: element.clientWidth * next, behavior: 'smooth' });
+      // Douceur gérée en CSS, coupée si « mouvement réduit ».
+      element.scrollTo({ left: element.clientWidth * next });
     } else {
       element.scrollLeft = element.clientWidth * next;
     }
