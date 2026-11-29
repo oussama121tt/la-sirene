@@ -1,6 +1,7 @@
 'use client';
 
 import { cn } from '@la-sirene/ui/cn';
+import { Icon } from './icons';
 
 export interface FilterChipProps {
   label: string;
@@ -24,14 +25,7 @@ export function FilterChip({ label, onRemove, className }: FilterChipProps) {
         aria-label={`Retirer le filtre : ${label}`}
         className="inline-flex size-11 items-center justify-center rounded-full text-stock-order hover:text-brand-navy focus-visible:ring-2 focus-visible:ring-brand-teal"
       >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 24 24"
-          className="size-4 fill-none stroke-current stroke-2"
-          strokeLinecap="round"
-        >
-          <path d="M6 6l12 12M18 6L6 18" />
-        </svg>
+        <Icon name="close" className="size-4" />
       </button>
     </span>
   );

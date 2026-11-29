@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { Icon } from './icons';
 import { SectionHeader } from './SectionHeader';
 
 export interface HorizontalScrollerProps {
@@ -87,7 +88,7 @@ export function HorizontalScroller({
           ref={list}
           tabIndex={0}
           aria-label={ariaLabel}
-          className="relative flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth pb-2 [scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-brand-teal [&::-webkit-scrollbar]:hidden [&>li]:w-[42%] [&>li]:shrink-0 [&>li]:snap-start sm:[&>li]:w-[30%] lg:[&>li]:w-[23%]"
+          className="relative flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth pb-2 [scrollbar-width:none] focus-visible:-outline-offset-3 [&::-webkit-scrollbar]:hidden [&>li]:w-[42%] [&>li]:shrink-0 [&>li]:snap-start sm:[&>li]:w-[30%] lg:[&>li]:w-[23%]"
         >
           {children}
         </ul>
@@ -99,15 +100,7 @@ export function HorizontalScroller({
           onClick={() => scrollByPage(-1)}
           className="absolute top-1/2 left-1 hidden size-11 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-white text-brand-navy shadow-sm hover:opacity-80 focus-visible:ring-2 focus-visible:ring-brand-teal disabled:pointer-events-none disabled:opacity-40 lg:flex"
         >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            className="size-5 fill-none stroke-current stroke-2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M15 5l-7 7 7 7" />
-          </svg>
+          <Icon name="previous" />
         </button>
 
         <button
@@ -117,15 +110,7 @@ export function HorizontalScroller({
           onClick={() => scrollByPage(1)}
           className="absolute top-1/2 right-1 hidden size-11 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-white text-brand-navy shadow-sm hover:opacity-80 focus-visible:ring-2 focus-visible:ring-brand-teal disabled:pointer-events-none disabled:opacity-40 lg:flex"
         >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            className="size-5 fill-none stroke-current stroke-2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M9 5l7 7-7 7" />
-          </svg>
+          <Icon name="next" />
         </button>
       </div>
     </section>
