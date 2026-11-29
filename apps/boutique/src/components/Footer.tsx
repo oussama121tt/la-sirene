@@ -28,7 +28,7 @@ export function Footer({ className }: FooterProps) {
           <div className="space-y-3">
             <Link
               href="/"
-              className="inline-flex min-h-11 items-center rounded-ui bg-white px-3 py-1 focus-visible:ring-2 focus-visible:ring-brand-teal"
+              className="inline-flex min-h-11 items-center rounded-ui bg-white px-3 py-1 focus-visible:outline-white"
             >
               <Logo />
             </Link>
@@ -43,7 +43,7 @@ export function Footer({ className }: FooterProps) {
                 <li key={href}>
                   <Link
                     href={href}
-                    className="inline-flex min-h-11 items-center text-sm font-semibold text-white hover:opacity-80 focus-visible:ring-2 focus-visible:ring-brand-teal"
+                    className="inline-flex min-h-11 items-center text-sm font-semibold text-white hover:opacity-80 focus-visible:outline-white"
                   >
                     {label}
                   </Link>
@@ -56,7 +56,7 @@ export function Footer({ className }: FooterProps) {
             <p className="text-sm font-semibold">Une question ?</p>
             <a
               href={`tel:${SHOP_PHONE}`}
-              className="inline-flex min-h-11 items-center gap-2 rounded-ui text-base font-semibold text-white hover:opacity-80 focus-visible:ring-2 focus-visible:ring-brand-teal"
+              className="inline-flex min-h-11 items-center gap-2 rounded-ui text-base font-semibold text-white hover:opacity-80 focus-visible:outline-white"
             >
               <svg
                 aria-hidden="true"
