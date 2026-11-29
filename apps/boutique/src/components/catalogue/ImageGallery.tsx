@@ -1,14 +1,8 @@
 'use client';
 
 import { cn } from '@la-sirene/ui/cn';
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type MouseEvent,
-} from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { GalleryLightbox } from './GalleryLightbox';
 import { ProductImagePlaceholder } from './ProductCard';
 import type { ProductImage } from './types';
 
@@ -28,11 +22,10 @@ export function ImageGallery({
   className,
 }: ImageGalleryProps) {
   const track = useRef<HTMLDivElement>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
   const [index, setIndex] = useState(0);
-  const [lightbox, setLightbox] = useState(0);
-  const [isOpen, setIsOpen] = useState(false);
+  // Image ouverte en grand, ou null.
+  const [openAt, setOpenAt] = useState<number | null>(null);
 
   const multiple = images.length > 1;
 
@@ -60,7 +53,7 @@ export function ImageGallery({
       .querySelectorAll<HTMLElement>('[data-index]')
       .forEach((slide) => observer.observe(slide));
     return () => observer.disconnect();
-  }, [multiple]);
+  }, [multiple, images]);
 
   const show = useCallback((next: number) => {
     const element = track.current;
@@ -76,30 +69,9 @@ export function ImageGallery({
     }
   }, []);
 
-  function openLightbox(at: number, trigger: HTMLButtonElement) {
-    opener.current = trigger;
-    setLightbox(at);
-    setIsOpen(true);
-    dialog.current?.showModal();
-  }
-
   const closeLightbox = () => {
-    dialog.current?.close();
-    setIsOpen(false);
+    setOpenAt(null);
     opener.current?.focus();
-  };
-
-  const onDialogKeyDown = (event: KeyboardEvent<HTMLDialogElement>) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      closeLightbox();
-    }
-  };
-
-  const onDialogClick = (event: MouseEvent<HTMLDialogElement>) => {
-    if (event.target === event.currentTarget) {
-      closeLightbox();
-    }
   };
 
   if (images.length === 0) {
@@ -115,8 +87,6 @@ export function ImageGallery({
     );
   }
 
-  const current = images[lightbox];
-
   return (
     <div className={cn('min-w-0', className)}>
       <div
@@ -131,11 +101,12 @@ export function ImageGallery({
           >
             <button
               type="button"
-              onClick={(event) =>
-                openLightbox(position, event.currentTarget)
-              }
+              onClick={(event) => {
+                opener.current = event.currentTarget;
+                setOpenAt(position);
+              }}
               aria-label={`Agrandir l’image ${position + 1} sur ${images.length}`}
-              className="block size-full focus-visible:ring-2 focus-visible:ring-brand-teal"
+              className="block size-full focus-visible:-outline-offset-3"
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- images déjà redimensionnées par l'API */}
               <img
@@ -162,7 +133,7 @@ export function ImageGallery({
         >
           {images.map((image, position) => (
             <span
-              key={image.urls['400']}
+              key={`${image.urls['400']}-${position}`}
               className={cn(
                 'size-2 rounded-full',
                 position === index ? 'bg-brand-teal' : 'bg-line',
@@ -175,14 +146,14 @@ export function ImageGallery({
       {multiple && (
         <ul className="mt-3 hidden gap-2 overflow-x-auto pb-1 [scrollbar-width:thin] lg:flex">
           {images.map((image, position) => (
-            <li key={image.urls['400']} className="shrink-0">
+            <li key={`${image.urls['400']}-${position}`} className="shrink-0">
               <button
                 type="button"
                 onClick={() => show(position)}
                 aria-label={`Voir l’image ${position + 1} sur ${images.length}`}
                 aria-current={position === index ? 'true' : undefined}
                 className={cn(
-                  'block size-16 overflow-hidden rounded-ui border-2 bg-surface focus-visible:ring-2 focus-visible:ring-brand-teal',
+                  'block size-16 overflow-hidden rounded-ui border-2 bg-surface focus-visible:-outline-offset-3',
                   position === index
                     ? 'border-brand-teal'
                     : 'border-transparent',
@@ -206,100 +177,14 @@ export function ImageGallery({
         </ul>
       )}
 
-      <dialog
-        ref={dialog}
-        aria-label={`Images de ${productName}`}
-        onClose={() => {
-          setIsOpen(false);
-          opener.current?.focus();
-        }}
-        onKeyDown={onDialogKeyDown}
-        onClick={onDialogClick}
-        className="h-dvh max-h-dvh w-full max-w-none bg-ink/95 p-4 text-white backdrop:bg-ink/90"
-      >
-        {isOpen && current && (
-          <div className="flex h-full flex-col">
-            <div className="flex items-center justify-between gap-2">
-              {multiple ? (
-                <p aria-live="polite" className="text-sm font-semibold">
-                  {lightbox + 1} / {images.length}
-                </p>
-              ) : (
-                <span />
-              )}
-              <button
-                type="button"
-                onClick={closeLightbox}
-                aria-label="Fermer"
-                className="inline-flex size-11 items-center justify-center rounded-full border border-white/40 hover:opacity-80 focus-visible:ring-2 focus-visible:ring-brand-teal"
-              >
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 24 24"
-                  className="size-6 fill-none stroke-current stroke-2"
-                  strokeLinecap="round"
-                >
-                  <path d="M6 6l12 12M18 6L6 18" />
-                </svg>
-              </button>
-            </div>
-
-            <div className="relative flex min-h-0 flex-1 items-center justify-center gap-2 py-2">
-              {multiple && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setLightbox(
-                      (lightbox - 1 + images.length) % images.length,
-                    )
-                  }
-                  aria-label="Précédent"
-                  className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-white/40 hover:opacity-80 focus-visible:ring-2 focus-visible:ring-brand-teal"
-                >
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 24 24"
-                    className="size-5 fill-none stroke-current stroke-2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M15 5l-7 7 7 7" />
-                  </svg>
-                </button>
-              )}
-
-              {/* eslint-disable-next-line @next/next/no-img-element -- images déjà redimensionnées par l'API */}
-              <img
-                src={current.urls['1600']}
-                alt={current.alt}
-                width={current.width}
-                height={current.height}
-                decoding="async"
-                className="max-h-full min-h-0 max-w-full object-contain"
-              />
-
-              {multiple && (
-                <button
-                  type="button"
-                  onClick={() => setLightbox((lightbox + 1) % images.length)}
-                  aria-label="Suivant"
-                  className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-white/40 hover:opacity-80 focus-visible:ring-2 focus-visible:ring-brand-teal"
-                >
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 24 24"
-                    className="size-5 fill-none stroke-current stroke-2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M9 5l7 7-7 7" />
-                  </svg>
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-      </dialog>
+      {openAt !== null && (
+        <GalleryLightbox
+          images={images}
+          productName={productName}
+          startAt={openAt}
+          onClose={closeLightbox}
+        />
+      )}
     </div>
   );
 }

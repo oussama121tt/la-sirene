@@ -54,7 +54,22 @@ describe('ImageGallery', () => {
     expect(screen.getByText('2 / 4')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Fermer' }));
-    expect(dialog).toHaveProperty('open', false);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('suit les flèches du clavier et se ferme hors de l’image', () => {
+    render(<ImageGallery images={IMAGES} productName="Canne" />);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Agrandir l’image 1 sur 4' }),
+    );
+    const dialog = screen.getByRole('dialog');
+    fireEvent.keyDown(dialog, { key: 'ArrowLeft' });
+    expect(screen.getByText('4 / 4')).toBeInTheDocument();
+    fireEvent.keyDown(dialog, { key: 'ArrowRight' });
+    expect(screen.getByText('1 / 4')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('lightbox-stage'));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('rend le focus à l’image d’origine', () => {
@@ -74,7 +89,7 @@ describe('ImageGallery', () => {
     );
     const dialog = screen.getByRole('dialog', { name: 'Images de Canne' });
     fireEvent.keyDown(dialog, { key: 'Escape' });
-    expect(dialog).toHaveProperty('open', false);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('propose des miniatures', () => {
