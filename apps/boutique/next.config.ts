@@ -40,6 +40,9 @@ const nextConfig: NextConfig = {
   // Pas de fichiers d'instructions générés par « next dev ».
   agentRules: false,
   poweredByHeader: false,
+  // Un fichier « page.dev.tsx » n'est une page qu'en développement : en
+  // production, ni la route, ni son titre, ni son code ne sont construits.
+  pageExtensions: dev ? ['dev.tsx', 'tsx', 'ts'] : ['tsx', 'ts'],
   // En haut : en bas, l'indicateur de développement masquerait la navigation.
   devIndicators: { position: 'top-right' },
   transpilePackages: ['@la-sirene/ui'],

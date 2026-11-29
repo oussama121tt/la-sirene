@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
 import { Accordion } from '../../components/catalogue/Accordion';
 import { Breadcrumb } from '../../components/catalogue/Breadcrumb';
 import { EmptyState } from '../../components/catalogue/EmptyState';
@@ -147,12 +146,8 @@ const GALLERY: ProductImage[] = [
   demoImage('Accessoire', 'darkslategray', 'lightslategray'),
 ];
 
+// Page de vérification, absente du build de production (voir next.config.ts).
 export default function Page() {
-  // Page de vérification : jamais servie en production.
-  if (process.env.NODE_ENV === 'production') {
-    notFound();
-  }
-
   return (
     <div className="space-y-10">
       <Breadcrumb
