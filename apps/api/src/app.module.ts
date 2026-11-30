@@ -9,6 +9,7 @@ import { BrandsModule } from './brands/brands.module.js';
 import { CsrfGuard } from './auth/csrf.guard.js';
 import { RolesGuard } from './auth/roles.guard.js';
 import { CategoriesModule } from './categories/categories.module.js';
+import { CacheInvalidationModule } from './cache-invalidation/cache-invalidation.module.js';
 import { AllExceptionsFilter } from './common/all-exceptions.filter.js';
 import { IpThrottleGuard, UserThrottleGuard } from './common/throttle.js';
 import { Env, validateEnv } from './config/env.validation.js';
@@ -17,6 +18,7 @@ import { HealthModule } from './health/health.module.js';
 import { MediaModule } from './media/media.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ProductsModule } from './products/products.module.js';
+import { PublicCatalogModule } from './public-catalog/public-catalog.module.js';
 import { StockModule } from './stock/stock.module.js';
 
 @Module({
@@ -39,11 +41,13 @@ import { StockModule } from './stock/stock.module.js';
       }),
     }),
     PrismaModule,
+    CacheInvalidationModule,
     HealthModule,
     AuthModule,
     CategoriesModule,
     MediaModule,
     ProductsModule,
+    PublicCatalogModule,
     BrandsModule,
     AttributesModule,
     StockModule,

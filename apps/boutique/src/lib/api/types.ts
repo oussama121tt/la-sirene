@@ -1,0 +1,20 @@
+import type { ProductCardData } from '../../components/catalogue/types';
+
+export interface HomeData {
+  techniques: { name: string; slug: string; image: Record<string, string> | null }[];
+  families: { name: string; slug: string; image: Record<string, string> | null }[];
+  brands: { name: string; slug: string; logo: Record<string, string> | null }[];
+  newProducts: ProductCardData[];
+  promotions: ProductCardData[];
+}
+export type CategoriesData = { type: 'FAMILY' | 'TECHNIQUE'; name: string; slug: string; intro: string | null; imageUrl: Record<string, string> | null; productCount: number; children: CategoriesData[] }[];
+export interface CategoryData { name: string; slug: string; type: 'FAMILY' | 'TECHNIQUE'; intro: string | null; image: Record<string, string> | null; breadcrumbs: { name: string; slug: string }[]; children: { name: string; slug: string; image: Record<string, string> | null }[]; filters: { key: string; label: string; type: string; unit: string | null; decimals: number; options: unknown }[] }
+export interface ProductsData { items: ProductCardData[]; total: number; page: number; limit: number }
+export interface ProductData {
+  name: string; slug: string; shortDescription: string | null; description: string | null;
+  brand: { name: string; slug: string } | null; family: { name: string; slug: string; parents: { name: string; slug: string }[] } | null;
+  techniques: { name: string; slug: string }[]; images: { urls: Record<string, string>; alt: string; width: number; height: number }[];
+  attributes: { label: string; value: string }[]; axes: { key: string; label: string; options: { value: string; label: string }[] }[];
+  variants: { id: string; sku: string; label: string; attributes: Record<string, unknown>; attributesFormatted: { label: string; value: string }[]; price: string; compareAtPrice: string | null; stockStatus: ProductCardData['stockStatus'] }[];
+  price: string; priceMax: string; stockStatus: ProductCardData['stockStatus']; seo: { title: string; description: string };
+}

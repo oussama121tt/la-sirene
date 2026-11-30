@@ -70,7 +70,7 @@ export class BrandsService {
     return rows.map((row) => ({
       name: row.name,
       slug: row.slug,
-      logoUrl: this.logo(row.logoKey),
+      logoUrl: row.logoKey ? this.images.publicUrls(row.logoKey) : null,
     }));
   }
 

@@ -11,6 +11,7 @@ import {
   Req,
 } from '@nestjs/common';
 import { Roles } from '../auth/decorators.js';
+import { CacheInvalidationService } from '../cache-invalidation/cache-invalidation.service.js';
 import type { AdminRequest } from '../auth/http.js';
 import { actorOf } from '../common/audit.js';
 import {
@@ -23,7 +24,10 @@ import { AttributesService } from './attributes.service.js';
 @Roles('ADMIN', 'CATALOG')
 @Controller('admin/categories/:id/attributes')
 export class AttributesController {
-  constructor(private readonly attributes: AttributesService) {}
+  constructor(
+    private readonly attributes: AttributesService,
+    private readonly cache: CacheInvalidationService,
+  ) {}
 
   @Get()
   list(@Param('id') id: string) {
@@ -31,12 +35,14 @@ export class AttributesController {
   }
 
   @Post()
-  create(
+  async create(
     @Param('id') id: string,
     @Body() body: CreateAttributeDto,
     @Req() request: AdminRequest,
   ) {
-    return this.attributes.create(id, body, actorOf(request));
+    const result = await this.attributes.create(id, body, actorOf(request));
+    this.cache.invalidate();
+    return result;
   }
 
   @Patch('reorder')
@@ -47,16 +53,24 @@ export class AttributesController {
     @Req() request: AdminRequest,
   ) {
     await this.attributes.reorder(id, body.ids, actorOf(request));
+    this.cache.invalidate();
   }
 
   @Patch(':attributeId')
-  update(
+  async update(
     @Param('id') id: string,
     @Param('attributeId') attributeId: string,
     @Body() body: UpdateAttributeDto,
     @Req() request: AdminRequest,
   ) {
-    return this.attributes.update(id, attributeId, body, actorOf(request));
+    const result = await this.attributes.update(
+      id,
+      attributeId,
+      body,
+      actorOf(request),
+    );
+    this.cache.invalidate();
+    return result;
   }
 
   @Delete(':attributeId')
@@ -67,5 +81,6 @@ export class AttributesController {
     @Req() request: AdminRequest,
   ) {
     await this.attributes.remove(id, attributeId, actorOf(request));
+    this.cache.invalidate();
   }
 }

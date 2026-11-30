@@ -1,6 +1,6 @@
 import type { NextConfig } from 'next';
 
-const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+const apiUrl = process.env.NEXT_PUBLIC_API_URL || process.env.API_INTERNAL_URL;
 if (!apiUrl) {
   throw new Error(
     'NEXT_PUBLIC_API_URL manquante : copier .env.example en .env.local.',

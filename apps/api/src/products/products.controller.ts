@@ -12,6 +12,7 @@ import {
   Req,
 } from '@nestjs/common';
 import { Roles } from '../auth/decorators.js';
+import { CacheInvalidationService } from '../cache-invalidation/cache-invalidation.service.js';
 import type { AdminRequest } from '../auth/http.js';
 import { actorOf } from '../common/audit.js';
 import { UploadThrottle } from '../common/throttle.js';
@@ -43,6 +44,7 @@ export class ProductsController {
   constructor(
     private readonly products: ProductsService,
     private readonly reads: ProductReadsService,
+    private readonly cache: CacheInvalidationService,
   ) {}
 
   @Get()
@@ -59,6 +61,7 @@ export class ProductsController {
   @Writers()
   async create(@Body() body: CreateProductDto, @Req() request: AdminRequest) {
     const id = await this.products.create(body, author(request));
+    this.cache.invalidate();
     return this.reads.detail(id, request.auth!.user.role);
   }
 
@@ -70,6 +73,7 @@ export class ProductsController {
     @Req() request: AdminRequest,
   ) {
     await this.products.update(id, body, author(request));
+    this.cache.invalidate();
     return this.reads.detail(id, request.auth!.user.role);
   }
 
@@ -89,6 +93,7 @@ export class ProductsController {
     @Req() request: AdminRequest,
   ) {
     await this.products.remove(id, query.updatedAt, author(request));
+    this.cache.invalidate();
   }
 
   @Post(':id/duplicate')
@@ -97,6 +102,7 @@ export class ProductsController {
   @UploadThrottle()
   async duplicate(@Param('id') id: string, @Req() request: AdminRequest) {
     const copy = await this.products.duplicate(id, author(request));
+    this.cache.invalidate();
     return this.reads.detail(copy, request.auth!.user.role);
   }
 
@@ -113,6 +119,7 @@ export class ProductsController {
       body.updatedAt,
       author(request),
     );
+    this.cache.invalidate();
     return this.reads.detail(id, request.auth!.user.role);
   }
 
@@ -124,6 +131,7 @@ export class ProductsController {
     @Req() request: AdminRequest,
   ) {
     await this.products.addVariant(id, body, author(request));
+    this.cache.invalidate();
     return this.reads.detail(id, request.auth!.user.role);
   }
 
@@ -140,6 +148,7 @@ export class ProductsController {
       body.updatedAt,
       author(request),
     );
+    this.cache.invalidate();
     return this.reads.detail(id, request.auth!.user.role);
   }
 
@@ -152,6 +161,7 @@ export class ProductsController {
     @Req() request: AdminRequest,
   ) {
     await this.products.updateVariant(id, variantId, body, author(request));
+    this.cache.invalidate();
     return this.reads.detail(id, request.auth!.user.role);
   }
 
@@ -169,6 +179,7 @@ export class ProductsController {
       query.updatedAt,
       author(request),
     );
+    this.cache.invalidate();
     return this.reads.detail(id, request.auth!.user.role);
   }
 }

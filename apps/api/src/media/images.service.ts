@@ -73,4 +73,21 @@ export class ImagesService {
       WIDTHS.map((width) => [width, this.storage.url(fileKey(key, width))]),
     ) as ImageUrls;
   }
+
+  publicUrls(key: string): ImageUrls {
+    const base = (
+      process.env.MEDIA_PUBLIC_URL ?? 'http://localhost:3001'
+    ).replace(/\/$/, '');
+    return Object.fromEntries(
+      WIDTHS.map((width) => {
+        const path = this.storage.url(fileKey(key, width));
+        return [
+          width,
+          /^https?:\/\//.test(path)
+            ? path
+            : `${base}/${path.replace(/^\//, '')}`,
+        ];
+      }),
+    ) as ImageUrls;
+  }
 }

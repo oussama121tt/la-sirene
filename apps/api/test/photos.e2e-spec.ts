@@ -237,7 +237,14 @@ describe('Photos (e2e)', () => {
     const urls = (await putCategory(await picture()).expect(200)).body
       .imageUrl as Urls;
     const shop = await request(app.getHttpServer()).get('/api/categories');
-    expect(shop.body[0].imageUrl).toEqual(urls);
+    expect(shop.body[0].imageUrl).toEqual(
+      Object.fromEntries(
+        Object.entries(urls).map(([size, url]) => [
+          size,
+          `http://localhost:3001${url}`,
+        ]),
+      ),
+    );
 
     await send('delete', `${CATEGORIES}/${categoryId}`).expect(204);
     expect(Object.values(urls).some(onDisk)).toBe(false);

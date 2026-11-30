@@ -8,6 +8,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { createHash } from 'node:crypto';
+import { CacheInvalidationService } from '../cache-invalidation/cache-invalidation.service.js';
 import { Actor, writeAudit } from '../common/audit.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { AdminRole } from '../generated/prisma/client.js';
@@ -71,7 +72,10 @@ function summary(lines: Applied[]): OperationResult {
 
 @Injectable()
 export class StockOperationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cache: CacheInvalidationService,
+  ) {}
 
   /** Plusieurs lignes, une transaction : tout passe ou rien. */
   reception(dto: ReceptionDto, author: Author) {
@@ -202,8 +206,9 @@ export class StockOperationsService {
     }
     const idempotencyKey = key.toLowerCase();
     const payloadHash = fingerprint(kind, payload);
+    let publicStockChanged = false;
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      const result = await this.prisma.$transaction(async (tx) => {
         const operation = await tx.stockOperation.create({
           data: {
             key: idempotencyKey,
@@ -212,13 +217,53 @@ export class StockOperationsService {
             payloadHash,
           },
         });
+        const ids =
+          kind === 'RECEPTION'
+            ? (payload as { lines: { variantId: string }[] }).lines.map(
+                (line) => line.variantId,
+              )
+            : [(payload as { variantId: string }).variantId];
+        const before = await tx.productVariant.findMany({
+          where: { id: { in: ids } },
+          select: {
+            id: true,
+            productId: true,
+            stock: true,
+            lowStockThreshold: true,
+            availability: true,
+          },
+        });
         const result = await work(tx, operation.id);
+        const after = await tx.productVariant.findMany({
+          where: { id: { in: ids } },
+          select: {
+            id: true,
+            productId: true,
+            stock: true,
+            lowStockThreshold: true,
+            availability: true,
+          },
+        });
+        const afterById = new Map(after.map((row) => [row.id, row]));
+        publicStockChanged = before.some((row) => {
+          const updated = afterById.get(row.id);
+          if (!updated) return true;
+          const state = (v: typeof row) =>
+            v.stock > v.lowStockThreshold
+              ? 'IN_STOCK'
+              : v.stock > 0
+                ? 'LOW_STOCK'
+                : v.availability;
+          return state(row) !== state(updated);
+        });
         await tx.stockOperation.update({
           where: { id: operation.id },
           data: { result: result as unknown as Prisma.InputJsonValue },
         });
         return result;
       }, TRANSACTION);
+      if (publicStockChanged) this.cache.invalidate();
+      return result;
     } catch (error) {
       const duplicate =
         error instanceof Prisma.PrismaClientKnownRequestError &&

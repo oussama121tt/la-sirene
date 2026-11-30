@@ -23,6 +23,7 @@ import {
   UpdateCategoryDto,
 } from './categories.dto.js';
 import { CategoriesService } from './categories.service.js';
+import { CacheInvalidationService } from '../cache-invalidation/cache-invalidation.service.js';
 import { CategoryImageService } from './category-image.service.js';
 
 // Session et CSRF sont exigés par les guards globaux.
@@ -33,6 +34,7 @@ export class AdminCategoriesController {
   constructor(
     private readonly categories: CategoriesService,
     private readonly images: CategoryImageService,
+    private readonly cache: CacheInvalidationService,
   ) {}
 
   @Put(':id/image')
@@ -42,13 +44,16 @@ export class AdminCategoriesController {
     @Req() request: AdminRequest & UploadRequest,
   ) {
     const [image] = await readImages(request, 1);
-    return this.images.set(id, image, actorOf(request));
+    const result = await this.images.set(id, image, actorOf(request));
+    this.cache.invalidate();
+    return result;
   }
 
   @Delete(':id/image')
   @HttpCode(HttpStatus.NO_CONTENT)
   async removeImage(@Param('id') id: string, @Req() request: AdminRequest) {
     await this.images.remove(id, actorOf(request));
+    this.cache.invalidate();
   }
 
   // Lecture pour tous les rôles (filtres des listes) ; écritures inchangées.
@@ -59,8 +64,10 @@ export class AdminCategoriesController {
   }
 
   @Post()
-  create(@Body() body: CreateCategoryDto, @Req() request: AdminRequest) {
-    return this.categories.create(body, actorOf(request));
+  async create(@Body() body: CreateCategoryDto, @Req() request: AdminRequest) {
+    const result = await this.categories.create(body, actorOf(request));
+    this.cache.invalidate();
+    return result;
   }
 
   @Patch('reorder')
@@ -70,20 +77,24 @@ export class AdminCategoriesController {
     @Req() request: AdminRequest,
   ) {
     await this.categories.reorder(body.ids, actorOf(request));
+    this.cache.invalidate();
   }
 
   @Patch(':id')
-  update(
+  async update(
     @Param('id') id: string,
     @Body() body: UpdateCategoryDto,
     @Req() request: AdminRequest,
   ) {
-    return this.categories.update(id, body, actorOf(request));
+    const result = await this.categories.update(id, body, actorOf(request));
+    this.cache.invalidate();
+    return result;
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(@Param('id') id: string, @Req() request: AdminRequest) {
     await this.categories.remove(id, actorOf(request));
+    this.cache.invalidate();
   }
 }
