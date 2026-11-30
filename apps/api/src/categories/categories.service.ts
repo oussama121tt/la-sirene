@@ -39,6 +39,7 @@ export interface PublicCategory {
   slug: string;
   intro: string | null;
   imageUrl: ImageUrls | null;
+  productCount: number;
   children: PublicCategory[];
 }
 
@@ -103,13 +104,62 @@ export class CategoriesService {
     const rows = await this.prisma.category.findMany({
       where: { isActive: true },
       orderBy: ORDER,
+      select: {
+        id: true,
+        type: true,
+        name: true,
+        slug: true,
+        intro: true,
+        imageKey: true,
+        parentId: true,
+        _count: {
+          select: {
+            products: {
+              where: {
+                product: {
+                  status: 'ACTIVE',
+                  OR: [{ brandId: null }, { brand: { isActive: true } }],
+                  categories: {
+                    some: {
+                      category: {
+                        type: 'FAMILY',
+                        isActive: true,
+                        OR: [
+                          { parentId: null },
+                          { parent: { isActive: true } },
+                        ],
+                      },
+                    },
+                  },
+                  variants: { some: { isActive: true, price: { not: null } } },
+                },
+              },
+            },
+          },
+        },
+      },
     });
-    const view = (row: Category): PublicCategory => ({
+    // Le nombre d’une catégorie parente inclut les produits de ses enfants.
+    const productCounts = new Map(
+      rows.map((row) => [row.id, row._count.products]),
+    );
+    for (const row of rows) {
+      if (row.parentId) {
+        productCounts.set(
+          row.parentId,
+          (productCounts.get(row.parentId) ?? 0) + row._count.products,
+        );
+      }
+    }
+    const view = (
+      row: (typeof rows)[number],
+    ): PublicCategory & { productCount: number } => ({
       type: row.type,
       name: row.name,
       slug: row.slug,
       intro: row.intro,
-      imageUrl: this.imageUrl(row.imageKey),
+      imageUrl: row.imageKey ? this.images.publicUrls(row.imageKey) : null,
+      productCount: productCounts.get(row.id) ?? 0,
       // Les enfants d'une catégorie désactivée ne sont jamais atteints.
       children: rows.filter((child) => child.parentId === row.id).map(view),
     });

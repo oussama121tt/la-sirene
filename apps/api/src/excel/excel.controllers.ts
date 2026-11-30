@@ -12,6 +12,7 @@ import {
   StreamableFile,
 } from '@nestjs/common';
 import { Roles } from '../auth/decorators.js';
+import { CacheInvalidationService } from '../cache-invalidation/cache-invalidation.service.js';
 import type { AdminRequest } from '../auth/http.js';
 import { actorOf } from '../common/audit.js';
 import { ImportThrottle } from '../common/throttle.js';
@@ -121,7 +122,10 @@ const author = (request: AdminRequest): Author => ({
 @Roles('ADMIN', 'CATALOG')
 @Controller('admin/imports')
 export class ImportsController {
-  constructor(private readonly imports: ImportsService) {}
+  constructor(
+    private readonly imports: ImportsService,
+    private readonly cache: CacheInvalidationService,
+  ) {}
 
   @Get()
   history() {
@@ -154,12 +158,14 @@ export class ImportsController {
     @Req() request: AdminRequest & UploadRequest,
   ) {
     const file = await readUpload(request);
-    return this.imports.confirm(
+    const result = await this.imports.confirm(
       id,
       file,
       query.updateStock === 'true',
       author(request),
     );
+    if (result.status === 'APPLIED') this.cache.invalidate();
+    return result;
   }
 
   @Get(':id/errors.xlsx')

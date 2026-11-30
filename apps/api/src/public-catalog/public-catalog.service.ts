@@ -1,0 +1,501 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client.js';
+import { ImagesService } from '../media/images.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { PublicProductsQuery } from './public-catalog.dto.js';
+
+const variantSelect = {
+  id: true,
+  sku: true,
+  label: true,
+  attributes: true,
+  price: true,
+  compareAtPrice: true,
+  stock: true,
+  lowStockThreshold: true,
+  availability: true,
+  isActive: true,
+  position: true,
+} satisfies Prisma.ProductVariantSelect;
+const cardInclude = {
+  brand: { select: { name: true, slug: true, isActive: true } },
+  categories: {
+    where: { category: { type: 'FAMILY', isActive: true } },
+    select: {
+      category: {
+        select: {
+          name: true,
+          slug: true,
+          isActive: true,
+          parent: { select: { name: true, slug: true, isActive: true } },
+        },
+      },
+    },
+  },
+  variants: {
+    where: { isActive: true, price: { not: null } },
+    select: variantSelect,
+  },
+  images: {
+    orderBy: [{ position: 'asc' as const }, { createdAt: 'asc' as const }],
+    take: 1,
+    select: { storageKey: true, alt: true, width: true, height: true },
+  },
+} satisfies Prisma.ProductInclude;
+type PublicProduct = Prisma.ProductGetPayload<{ include: typeof cardInclude }>;
+const price = (value: Prisma.Decimal | null) => value?.toFixed(3) ?? null;
+
+function status(v: {
+  stock: number;
+  lowStockThreshold: number;
+  availability: string;
+}): 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK' | 'INCOMING' | 'ON_ORDER' {
+  if (v.stock > v.lowStockThreshold) return 'IN_STOCK';
+  if (v.stock > 0) return 'LOW_STOCK';
+  return v.availability as 'OUT_OF_STOCK' | 'INCOMING' | 'ON_ORDER';
+}
+const rank = {
+  IN_STOCK: 0,
+  LOW_STOCK: 1,
+  INCOMING: 2,
+  ON_ORDER: 3,
+  OUT_OF_STOCK: 4,
+};
+
+@Injectable()
+export class PublicCatalogService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly images: ImagesService,
+  ) {}
+
+  private image(
+    row: {
+      storageKey: string;
+      alt: string;
+      width: number;
+      height: number;
+    } | null,
+  ) {
+    return row
+      ? {
+          urls: this.images.publicUrls(row.storageKey),
+          alt: row.alt,
+          width: row.width,
+          height: row.height,
+        }
+      : null;
+  }
+
+  private card(row: PublicProduct) {
+    const variants = row.variants.filter((v) => v.price !== null);
+    const ordered = [...variants].sort(
+      (a, b) => a.price!.comparedTo(b.price!) || a.position - b.position,
+    );
+    const cheapest = ordered[0];
+    const states = variants.map(status).sort((a, b) => rank[a] - rank[b]);
+    const validBrand = row.brand?.isActive ? row.brand.name : null;
+    return {
+      href: `/produit/${row.slug}`,
+      name: row.name,
+      brand: validBrand,
+      image: this.image(row.images[0] ?? null),
+      price: price(cheapest?.price ?? null) ?? '0.000',
+      priceMax:
+        ordered.length > 1 && !ordered.at(-1)!.price!.equals(cheapest!.price!)
+          ? price(ordered.at(-1)!.price)
+          : null,
+      compareAtPrice:
+        cheapest?.compareAtPrice &&
+        cheapest.compareAtPrice.greaterThan(cheapest.price!)
+          ? price(cheapest.compareAtPrice)
+          : null,
+      stockStatus: states[0] ?? 'OUT_OF_STOCK',
+    };
+  }
+
+  async home() {
+    const [techniques, families, brands, products, promos] = await Promise.all([
+      this.prisma.category.findMany({
+        where: { isActive: true, type: 'TECHNIQUE', parentId: null },
+        orderBy: [{ position: 'asc' }, { name: 'asc' }],
+        select: { name: true, slug: true, imageKey: true },
+      }),
+      this.prisma.category.findMany({
+        where: { isActive: true, type: 'FAMILY', parentId: null },
+        orderBy: [{ position: 'asc' }, { name: 'asc' }],
+        select: { name: true, slug: true, imageKey: true },
+      }),
+      this.prisma.brand.findMany({
+        where: { isActive: true },
+        orderBy: [{ position: 'asc' }, { name: 'asc' }],
+        select: { name: true, slug: true, logoKey: true },
+      }),
+      this.prisma.product.findMany({
+        where: this.publicWhere(),
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        take: 24,
+        include: cardInclude,
+      }),
+      this.prisma.product.findMany({
+        where: {
+          ...this.publicWhere(),
+          variants: {
+            some: {
+              isActive: true,
+              price: { not: null },
+              compareAtPrice: { not: null },
+            },
+          },
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        take: 48,
+        include: cardInclude,
+      }),
+    ]);
+    const mapCategory = (c: {
+      name: string;
+      slug: string;
+      imageKey: string | null;
+    }) => ({
+      name: c.name,
+      slug: c.slug,
+      image: c.imageKey ? this.images.publicUrls(c.imageKey) : null,
+    });
+    return {
+      techniques: techniques.map(mapCategory),
+      families: families.map(mapCategory),
+      brands: brands.map((b) => ({
+        name: b.name,
+        slug: b.slug,
+        logo: b.logoKey ? this.images.publicUrls(b.logoKey) : null,
+      })),
+      newProducts: products.slice(0, 12).map((p) => this.card(p)),
+      promotions: promos
+        .filter((p) =>
+          p.variants.some(
+            (v) =>
+              v.compareAtPrice &&
+              v.price &&
+              v.compareAtPrice.greaterThan(v.price),
+          ),
+        )
+        .slice(0, 12)
+        .map((p) => this.card(p)),
+    };
+  }
+
+  private publicWhere(): Prisma.ProductWhereInput {
+    return {
+      status: 'ACTIVE',
+      variants: { some: { isActive: true, price: { not: null } } },
+      OR: [{ brandId: null }, { brand: { isActive: true } }],
+      categories: {
+        some: {
+          category: {
+            isActive: true,
+            type: 'FAMILY',
+            OR: [{ parentId: null }, { parent: { isActive: true } }],
+          },
+        },
+      },
+    };
+  }
+
+  async category(slug: string) {
+    const category = await this.prisma.category.findFirst({
+      where: { slug, isActive: true },
+      select: {
+        type: true,
+        name: true,
+        slug: true,
+        intro: true,
+        imageKey: true,
+        parent: {
+          select: { type: true, name: true, slug: true, isActive: true },
+        },
+        children: {
+          where: { isActive: true },
+          orderBy: [{ position: 'asc' }, { name: 'asc' }],
+          select: {
+            type: true,
+            name: true,
+            slug: true,
+            intro: true,
+            imageKey: true,
+          },
+        },
+      },
+    });
+    if (!category) throw new NotFoundException('Catégorie introuvable.');
+    const family = category.type === 'FAMILY' ? category : category.parent;
+    const definitions = family
+      ? await this.prisma.attributeDefinition.findMany({
+          where: {
+            filterable: true,
+            category: {
+              OR: [{ slug: family.slug }, { parent: { slug: family.slug } }],
+            },
+          },
+          orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+          select: {
+            key: true,
+            label: true,
+            type: true,
+            unit: true,
+            decimals: true,
+            options: true,
+          },
+        })
+      : [];
+    return {
+      name: category.name,
+      slug: category.slug,
+      type: category.type,
+      intro: category.intro,
+      image: category.imageKey
+        ? this.images.publicUrls(category.imageKey)
+        : null,
+      breadcrumbs: category.parent?.isActive
+        ? [
+            { name: category.parent.name, slug: category.parent.slug },
+            { name: category.name, slug: category.slug },
+          ]
+        : [{ name: category.name, slug: category.slug }],
+      children: category.children.map((c) => ({
+        name: c.name,
+        slug: c.slug,
+        image: c.imageKey ? this.images.publicUrls(c.imageKey) : null,
+      })),
+      filters: definitions,
+    };
+  }
+
+  async products(query: PublicProductsQuery) {
+    const page = query.page ?? 1,
+      limit = query.limit ?? 24;
+    const clauses: Prisma.Sql[] = [
+      Prisma.sql`p.status = 'ACTIVE'`,
+      Prisma.sql`EXISTS (SELECT 1 FROM "ProductVariant" v WHERE v."productId" = p.id AND v."isActive" AND v.price IS NOT NULL)`,
+      Prisma.sql`EXISTS (SELECT 1 FROM "ProductCategory" pc JOIN "Category" f ON f.id = pc."categoryId" WHERE pc."productId" = p.id AND f.type = 'FAMILY' AND f."isActive" AND (f."parentId" IS NULL OR EXISTS (SELECT 1 FROM "Category" parent WHERE parent.id = f."parentId" AND parent."isActive")))`,
+      Prisma.sql`(p."brandId" IS NULL OR EXISTS (SELECT 1 FROM "Brand" b WHERE b.id = p."brandId" AND b."isActive"))`,
+    ];
+    if (query.brand?.length)
+      clauses.push(
+        Prisma.sql`EXISTS (SELECT 1 FROM "Brand" b WHERE b.id = p."brandId" AND b."isActive" AND b.slug = ANY(${query.brand}::text[]))`,
+      );
+    if (query.category) {
+      const category = await this.prisma.category.findFirst({
+        where: { slug: query.category, isActive: true },
+        select: {
+          id: true,
+          children: { where: { isActive: true }, select: { id: true } },
+        },
+      });
+      if (!category) throw new NotFoundException('Catégorie introuvable.');
+      clauses.push(
+        Prisma.sql`EXISTS (SELECT 1 FROM "ProductCategory" pc JOIN "Category" c ON c.id = pc."categoryId" WHERE pc."productId" = p.id AND c."isActive" AND c.id = ANY(${[category.id, ...category.children.map((c) => c.id)]}::text[]))`,
+      );
+    }
+    const promo = Prisma.sql`EXISTS (SELECT 1 FROM "ProductVariant" v WHERE v."productId" = p.id AND v."isActive" AND v.price IS NOT NULL AND v."compareAtPrice" > v.price)`;
+    const inStock = Prisma.sql`EXISTS (SELECT 1 FROM "ProductVariant" v WHERE v."productId" = p.id AND v."isActive" AND v.price IS NOT NULL AND v.stock > 0)`;
+    if (query.promo === 'true') clauses.push(promo);
+    if (query.promo === 'false') clauses.push(Prisma.sql`NOT (${promo})`);
+    if (query.inStock === 'true') clauses.push(inStock);
+    if (query.inStock === 'false') clauses.push(Prisma.sql`NOT (${inStock})`);
+    const where = Prisma.join(clauses, ' AND ');
+    const ordering =
+      query.sort === 'price_asc'
+        ? Prisma.sql`(SELECT min(v.price) FROM "ProductVariant" v WHERE v."productId" = p.id AND v."isActive" AND v.price IS NOT NULL) ASC`
+        : query.sort === 'price_desc'
+          ? Prisma.sql`(SELECT min(v.price) FROM "ProductVariant" v WHERE v."productId" = p.id AND v."isActive" AND v.price IS NOT NULL) DESC`
+          : query.sort === 'name'
+            ? Prisma.sql`p.name ASC`
+            : Prisma.sql`p."createdAt" DESC`;
+    const [countRows, idRows] = await Promise.all([
+      this.prisma.$queryRaw<
+        { total: number }[]
+      >`SELECT count(*)::int AS total FROM "Product" p WHERE ${where}`,
+      this.prisma.$queryRaw<
+        { id: string }[]
+      >`SELECT p.id FROM "Product" p WHERE ${where} ORDER BY ${ordering}, p.id ASC LIMIT ${limit} OFFSET ${(page - 1) * limit}`,
+    ]);
+    const ids = idRows.map((row) => row.id);
+    const rows = ids.length
+      ? await this.prisma.product.findMany({
+          where: { id: { in: ids } },
+          include: cardInclude,
+        })
+      : [];
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    const items = ids.flatMap((id) => {
+      const row = byId.get(id);
+      return row ? [this.card(row)] : [];
+    });
+    const total = countRows[0]?.total ?? 0;
+    return { items, total, page, limit };
+  }
+
+  async product(slug: string) {
+    const p = await this.prisma.product.findFirst({
+      where: { slug, ...this.publicWhere() },
+      select: {
+        name: true,
+        slug: true,
+        shortDescription: true,
+        description: true,
+        attributes: true,
+        brand: { select: { name: true, slug: true, isActive: true } },
+        categories: {
+          where: { category: { isActive: true } },
+          select: {
+            category: {
+              select: {
+                type: true,
+                name: true,
+                slug: true,
+                isActive: true,
+                parent: { select: { name: true, slug: true, isActive: true } },
+              },
+            },
+          },
+        },
+        images: {
+          orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+          select: { storageKey: true, alt: true, width: true, height: true },
+        },
+        variants: {
+          where: { isActive: true, price: { not: null } },
+          orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+          select: variantSelect,
+        },
+      },
+    });
+    if (!p) throw new NotFoundException('Produit introuvable.');
+    const family = p.categories
+      .map((c) => c.category)
+      .find((c) => c.type === 'FAMILY');
+    const definitions = family
+      ? await this.prisma.attributeDefinition.findMany({
+          where: {
+            category: {
+              OR: [{ slug: family.slug }, { parent: { slug: family.slug } }],
+            },
+          },
+          orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+          select: {
+            key: true,
+            label: true,
+            type: true,
+            unit: true,
+            decimals: true,
+            level: true,
+            options: true,
+          },
+        })
+      : [];
+    const formatted = (values: Prisma.JsonValue, level: string) =>
+      definitions
+        .filter(
+          (d) =>
+            d.level === level &&
+            values &&
+            typeof values === 'object' &&
+            !Array.isArray(values) &&
+            Object.hasOwn(values, d.key),
+        )
+        .map((d) => {
+          const value = (values as Record<string, unknown>)[d.key];
+          const option = (id: unknown) =>
+            (Array.isArray(d.options)
+              ? (d.options as { id: string; label: string }[])
+              : []
+            ).find((o) => o.id === id)?.label ?? String(id);
+          const display =
+            d.type === 'NUMBER'
+              ? `${Number(value).toFixed(d.decimals).replace('.', ',')}${d.unit ? ` ${d.unit}` : ''}`
+              : d.type === 'BOOLEAN'
+                ? value
+                  ? 'Oui'
+                  : 'Non'
+                : d.type === 'SELECT'
+                  ? option(value)
+                  : d.type === 'MULTISELECT' && Array.isArray(value)
+                    ? value.map(option).join(', ')
+                    : String(value);
+          return { label: d.label, value: display };
+        });
+    const variants = p.variants;
+    const cheapest = [...variants].sort((a, b) =>
+      a.price!.comparedTo(b.price!),
+    )[0]!;
+    const statuses = variants.map(status).sort((a, b) => rank[a] - rank[b]);
+    const title = [
+      p.name,
+      p.brand?.isActive ? p.brand.name : null,
+      family?.name,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    const seoDescription = (p.shortDescription || p.description || title).slice(
+      0,
+      160,
+    );
+    return {
+      name: p.name,
+      slug: p.slug,
+      shortDescription: p.shortDescription,
+      description: p.description,
+      brand: p.brand?.isActive
+        ? { name: p.brand.name, slug: p.brand.slug }
+        : null,
+      family: family
+        ? {
+            name: family.name,
+            slug: family.slug,
+            parents: family.parent?.isActive
+              ? [{ name: family.parent.name, slug: family.parent.slug }]
+              : [],
+          }
+        : null,
+      techniques: p.categories
+        .map((c) => c.category)
+        .filter((c) => c.type === 'TECHNIQUE')
+        .map((c) => ({ name: c.name, slug: c.slug })),
+      images: p.images.map((i) => ({
+        urls: this.images.publicUrls(i.storageKey),
+        alt: i.alt,
+        width: i.width,
+        height: i.height,
+      })),
+      attributes: formatted(p.attributes, 'PRODUCT'),
+      axes: definitions
+        .filter((d) => d.level === 'VARIANT')
+        .map((d) => ({
+          key: d.key,
+          label: d.label,
+          options: (Array.isArray(d.options)
+            ? (d.options as { id: string; label: string }[])
+            : []
+          ).map((o) => ({ value: o.id, label: o.label })),
+        })),
+      variants: variants.map((v) => ({
+        id: v.id,
+        sku: v.sku,
+        label: v.label,
+        attributes: v.attributes,
+        attributesFormatted: formatted(v.attributes, 'VARIANT'),
+        price: price(v.price),
+        compareAtPrice: price(v.compareAtPrice),
+        stockStatus: status(v),
+      })),
+      price: price(cheapest.price),
+      priceMax: price(
+        [...variants].sort((a, b) => a.price!.comparedTo(b.price!)).at(-1)!
+          .price,
+      ),
+      stockStatus: statuses[0],
+      seo: { title, description: seoDescription },
+    };
+  }
+}

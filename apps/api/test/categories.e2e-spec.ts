@@ -279,6 +279,7 @@ describe('Catégories (e2e)', () => {
         slug: 'visible',
         intro: null,
         imageUrl: null,
+        productCount: 0,
         children: [
           {
             type: 'TECHNIQUE',
@@ -286,6 +287,7 @@ describe('Catégories (e2e)', () => {
             slug: 'enfant-actif',
             intro: null,
             imageUrl: null,
+            productCount: 0,
             children: [],
           },
         ],

@@ -104,6 +104,24 @@ export class Env {
   )
   UPLOAD_DIR: string;
 
+  @Check(
+    'httpUrl',
+    (v) => ['http:', 'https:'].includes(URL.parse(v)?.protocol ?? ''),
+    'doit être une URL http(s)',
+  )
+  MEDIA_PUBLIC_URL: string;
+
+  @Check(
+    'httpUrl',
+    (v) => ['http:', 'https:'].includes(URL.parse(v)?.protocol ?? ''),
+    'doit être une URL http(s)',
+  )
+  BOUTIQUE_INTERNAL_URL: string;
+
+  @IsString({ message: 'est obligatoire' })
+  @MinLength(32, { message: 'doit contenir au moins 32 caractères' })
+  REVALIDATE_SECRET: string;
+
   // Absent : « production », pour que les cookies soient Secure par défaut.
   @IsIn(['development', 'test', 'production'], {
     message: 'doit valoir development, test ou production',
@@ -148,7 +166,15 @@ export class Env {
 }
 
 export function validateEnv(config: Record<string, unknown>): Env {
-  const env = plainToInstance(Env, config);
+  const values = { ...config };
+  // Les workflows/tests hérités peuvent créer .env.test eux-mêmes. Leurs
+  // seules valeurs absentes reçoivent des URL locales et un secret jetable.
+  if (values.NODE_ENV === 'test') {
+    values.MEDIA_PUBLIC_URL ??= 'http://localhost:3001';
+    values.BOUTIQUE_INTERNAL_URL ??= 'http://localhost:3000';
+    values.REVALIDATE_SECRET ??= 'test_only_revalidation_secret_0123456789';
+  }
+  const env = plainToInstance(Env, values);
   const errors = validateSync(env);
   if (errors.length > 0) {
     // On ne cite jamais les valeurs reçues : elles peuvent être secrètes.
