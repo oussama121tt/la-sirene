@@ -411,21 +411,70 @@ export class PublicCatalogService {
               ? (d.options as { id: string; label: string }[])
               : []
             ).find((o) => o.id === id)?.label ?? String(id);
-          const display =
+          const displayOne = (entry: unknown) =>
             d.type === 'NUMBER'
-              ? `${Number(value).toFixed(d.decimals).replace('.', ',')}${d.unit ? ` ${d.unit}` : ''}`
+              ? `${Number(entry).toFixed(d.decimals).replace('.', ',')}${d.unit ? ` ${d.unit}` : ''}`
               : d.type === 'BOOLEAN'
-                ? value
+                ? entry
                   ? 'Oui'
                   : 'Non'
-                : d.type === 'SELECT'
-                  ? option(value)
-                  : d.type === 'MULTISELECT' && Array.isArray(value)
-                    ? value.map(option).join(', ')
-                    : String(value);
+                : d.type === 'SELECT' || d.type === 'MULTISELECT'
+                  ? option(entry)
+                  : String(entry);
+          const display = Array.isArray(value)
+            ? value.map(displayOne).join(', ')
+            : displayOne(value);
           return { label: d.label, value: display };
         });
     const variants = p.variants;
+    const axes = definitions
+      .filter((definition) => definition.level === 'VARIANT')
+      .flatMap((definition) => {
+        const present: unknown[] = [];
+        for (const variant of variants) {
+          const attributes = variant.attributes;
+          if (!attributes || typeof attributes !== 'object' || Array.isArray(attributes)) continue;
+          if (!Object.hasOwn(attributes, definition.key)) continue;
+          const raw = (attributes as Record<string, unknown>)[definition.key];
+          for (const value of Array.isArray(raw) ? raw : [raw]) {
+            if (value === null || value === undefined) continue;
+            if (!present.some((candidate) => Object.is(candidate, value))) present.push(value);
+          }
+        }
+        if (present.length === 0) return [];
+        if (definition.type === 'NUMBER') {
+          present.sort((a, b) => Number(a) - Number(b));
+        } else if (definition.type === 'SELECT' || definition.type === 'MULTISELECT') {
+          const options = Array.isArray(definition.options)
+            ? (definition.options as { id: string; label: string }[])
+            : [];
+          const ordered: unknown[] = options
+            .map((option) => present.find((value) => value === option.id))
+            .filter((value) => value !== undefined);
+          for (const value of present) {
+            if (!ordered.some((candidate) => Object.is(candidate, value))) ordered.push(value);
+          }
+          present.splice(0, present.length, ...ordered);
+        }
+        const optionLabel = (value: unknown) => {
+          if (definition.type === 'NUMBER') {
+            return `${Number(value).toFixed(definition.decimals).replace('.', ',')}${definition.unit ? ` ${definition.unit}` : ''}`;
+          }
+          if (definition.type === 'BOOLEAN') return value ? 'Oui' : 'Non';
+          if (definition.type === 'SELECT' || definition.type === 'MULTISELECT') {
+            const options = Array.isArray(definition.options)
+              ? (definition.options as { id: string; label: string }[])
+              : [];
+            return options.find((option) => option.id === value)?.label ?? String(value);
+          }
+          return String(value);
+        };
+        return [{
+          key: definition.key,
+          label: definition.label,
+          options: present.map((value) => ({ value, label: optionLabel(value) })),
+        }];
+      });
     const cheapest = [...variants].sort((a, b) =>
       a.price!.comparedTo(b.price!),
     )[0]!;
@@ -469,16 +518,7 @@ export class PublicCatalogService {
         height: i.height,
       })),
       attributes: formatted(p.attributes, 'PRODUCT'),
-      axes: definitions
-        .filter((d) => d.level === 'VARIANT')
-        .map((d) => ({
-          key: d.key,
-          label: d.label,
-          options: (Array.isArray(d.options)
-            ? (d.options as { id: string; label: string }[])
-            : []
-          ).map((o) => ({ value: o.id, label: o.label })),
-        })),
+      axes,
       variants: variants.map((v) => ({
         id: v.id,
         sku: v.sku,
