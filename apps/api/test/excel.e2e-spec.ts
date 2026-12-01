@@ -1,6 +1,7 @@
 import { NestFastifyApplication } from '@nestjs/platform-fastify';
 import ExcelJS from 'exceljs';
 import type { Response } from 'supertest';
+import { vi } from 'vitest';
 import { seed } from '../prisma/seed-data.js';
 import type { AdminRole } from '../src/generated/prisma/client.js';
 import { StorageService } from '../src/media/storage.service.js';
@@ -505,6 +506,24 @@ describe('Import et export Excel (e2e)', () => {
       expect(list.body.items.map((i: { name: string }) => i.name)).toEqual([
         'Canne import',
       ]);
+    });
+
+    it('regroupe les invalidations pendant un import de plusieurs produits', async () => {
+      const content = await filled('cannes', [rod('BATCH-1'), rod('BATCH-2')]);
+      const fetchMock = vi.fn(async (_url: URL, _init: RequestInit) => {
+        expect((await prisma.importJob.findFirstOrThrow({ orderBy: { createdAt: 'desc' } })).status).toBe('APPLIED');
+        return new Response(null, { status: 200 });
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      try {
+        const { plan, job } = await apply(content);
+        expect(plan.counts.productsToCreate).toBe(2);
+        expect(job.status).toBe('APPLIED');
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1), { timeout: 1000 });
+        expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string)).toEqual({ tags: ['catalogue'] });
+      } finally {
+        vi.unstubAllGlobals();
+      }
     });
 
     it('met à jour par code et par SKU, sans effacer les cellules vides', async () => {
