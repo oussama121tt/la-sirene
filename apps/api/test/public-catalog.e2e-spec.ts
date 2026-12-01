@@ -84,6 +84,10 @@ const ALLOWED_KEYS: Record<string, Set<string>> = {
   brand: new Set(['name', 'slug', 'logoUrl', 'productCount']),
   seo: new Set(['title', 'description']),
 };
+// Le fixture du test ne déclare aucune caractéristique : les deux objets
+// `attributes` publics sont donc autorisés à rester vides. Ajouter une
+// caractéristique au fixture exige de déclarer sa clé ici.
+const ALLOWED_ATTRIBUTE_KEYS = new Set<string>();
 
 function assertPublicShape(value: unknown, kind: keyof typeof ALLOWED_KEYS) {
   if (Array.isArray(value)) return value.forEach((entry) => assertPublicShape(entry, kind));
@@ -101,7 +105,12 @@ function assertPublicShape(value: unknown, kind: keyof typeof ALLOWED_KEYS) {
       const nestedKind = children[key];
       if (nestedKind && child !== null) assertPublicShape(child, nestedKind);
       // `attributes` contient les valeurs métier brutes par clé de caractéristique.
-      else if (key === 'attributes' && child !== null) assertPrivateKeysAbsent(child);
+      else if (key === 'attributes' && child && typeof child === 'object') {
+        for (const attributeKey of Object.keys(child)) {
+          expect(ALLOWED_ATTRIBUTE_KEYS.has(attributeKey)).toBe(true);
+        }
+        assertPrivateKeysAbsent(child);
+      }
     }
   }
 }
