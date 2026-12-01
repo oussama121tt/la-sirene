@@ -6,20 +6,106 @@ import { createTestApp } from './create-test-app.js';
 
 const FORBIDDEN = new Set([
   'costPrice',
+  'ean',
   'stock',
   'lowStockThreshold',
   'lowStockNotifiedAt',
   'outOfStockNotifiedAt',
-  'ean',
+  'availability',
+  'delta',
+  'stockBefore',
+  'stockAfter',
+  'operationId',
+  'actorId',
+  'userId',
+  'userName',
+  'adminUserId',
+  'entityId',
+  'entity',
+  'action',
+  'payloadHash',
+  'email',
+  'reason',
+  'motif',
+  'note',
+  'reference',
+  'passwordHash',
+  'totpSecret',
+  'tokenHash',
+  'failedLoginCount',
+  'lockedUntil',
+  'lastLoginAt',
+  'lastSeenAt',
+  'expiresAt',
+  'revokedAt',
+  'readAt',
+  'delivery',
+  'fileName',
+  'sha256',
+  'counts',
+  'errors',
+  'sheets',
+  'result',
+  'productIds',
+  'appliedAt',
+  'before',
+  'after',
+  'success',
+  'createdAt',
+  'updatedAt',
   'stockMovements',
   'auditLog',
-  'actorId',
   'userAgent',
   'ip',
   'createdBy',
   'updatedBy',
   'searchText',
 ]);
+
+const ALLOWED_KEYS: Record<string, Set<string>> = {
+  home: new Set(['techniques', 'families', 'brands', 'newProducts', 'promotions']),
+  homeCategory: new Set(['name', 'slug', 'image']),
+  homeBrand: new Set(['name', 'slug', 'logo']),
+  card: new Set(['href', 'name', 'brand', 'image', 'price', 'priceMax', 'compareAtPrice', 'stockStatus']),
+  list: new Set(['items', 'total', 'page', 'limit']),
+  detail: new Set(['name', 'slug', 'shortDescription', 'description', 'brand', 'family', 'techniques', 'images', 'attributes', 'axes', 'variants', 'price', 'priceMax', 'stockStatus', 'seo']),
+  variant: new Set(['id', 'sku', 'label', 'attributes', 'attributesFormatted', 'price', 'compareAtPrice', 'stockStatus']),
+  image: new Set(['urls', 'alt', 'width', 'height']),
+  formattedAttribute: new Set(['label', 'value']),
+  axis: new Set(['key', 'label', 'options']),
+  axisOption: new Set(['value', 'label']),
+  family: new Set(['name', 'slug', 'parents']),
+  breadcrumb: new Set(['name', 'slug']),
+  category: new Set(['type', 'name', 'slug', 'intro', 'imageUrl', 'productCount', 'children']),
+  categoryDetail: new Set(['name', 'slug', 'type', 'intro', 'image', 'breadcrumbs', 'children', 'filters']),
+  categoryChild: new Set(['name', 'slug', 'image']),
+  filter: new Set(['key', 'label', 'type', 'unit', 'decimals', 'options']),
+  filterOption: new Set(['id', 'label']),
+  brand: new Set(['name', 'slug', 'logoUrl', 'productCount']),
+  seo: new Set(['title', 'description']),
+};
+
+function assertPublicShape(value: unknown, kind: keyof typeof ALLOWED_KEYS) {
+  if (Array.isArray(value)) return value.forEach((entry) => assertPublicShape(entry, kind));
+  if (value && typeof value === 'object') {
+    for (const [key, child] of Object.entries(value)) {
+      expect(FORBIDDEN.has(key)).toBe(false);
+      expect(ALLOWED_KEYS[kind].has(key)).toBe(true);
+      const children: Partial<Record<string, keyof typeof ALLOWED_KEYS>> = {
+        techniques: 'homeCategory', families: 'homeCategory', brands: 'homeBrand', newProducts: 'card',
+        promotions: 'card', items: 'card', brand: 'homeBrand', image: 'image', images: 'image',
+        family: 'family', parents: 'breadcrumb', breadcrumbs: 'breadcrumb', axes: 'axis',
+        options: kind === 'axis' ? 'axisOption' : 'filterOption', attributesFormatted: 'formattedAttribute',
+        children: kind === 'categoryDetail' ? 'categoryChild' : 'category', filters: 'filter', seo: 'seo',
+      };
+      const nestedKind = children[key];
+      if (nestedKind && child !== null) assertPublicShape(child, nestedKind);
+      // `attributes` contient les valeurs métier brutes par clé de caractéristique.
+      else if (key === 'attributes' && child !== null) assertPrivateKeysAbsent(child);
+    }
+  }
+}
+
 function assertPrivateKeysAbsent(value: unknown) {
   if (Array.isArray(value)) return value.forEach(assertPrivateKeysAbsent);
   if (value && typeof value === 'object') {
@@ -104,7 +190,12 @@ describe('Catalogue public (e2e)', () => {
       const response = await server.get(path).expect(200);
       expect(response.headers['cache-control']).toContain('max-age=60');
       expect(response.headers.etag).toBeTruthy();
-      assertPrivateKeysAbsent(response.body);
+      const kind = path === '/api/home' ? 'home'
+        : path === '/api/categories' ? 'category'
+          : path === '/api/categories/leurres' ? 'categoryDetail'
+            : path === '/api/brands' ? 'brand'
+              : path === '/api/products' ? 'list' : 'detail';
+      assertPublicShape(response.body, kind);
     }
     const home = (await server.get('/api/home')).body;
     expect(home.newProducts[0]).toMatchObject({
@@ -195,7 +286,7 @@ describe('Catalogue public (e2e)', () => {
       Arrivage: 'INCOMING',
       'Sur commande': 'ON_ORDER',
     });
-    assertPrivateKeysAbsent(response.body);
+    assertPublicShape(response.body, 'list');
   });
 
   it('rejette les paramètres de liste hors liste blanche', async () => {
@@ -210,4 +301,24 @@ describe('Catalogue public (e2e)', () => {
       .get('/api/categories/slug%22invalide')
       .expect(400);
   });
+
+  it('rejette une clé sensible injectée dans une carte publique', () => {
+    expect(() =>
+      assertPublicShape(
+        {
+          href: '/produit/test',
+          name: 'Test',
+          brand: null,
+          image: null,
+          price: '1.000',
+          priceMax: null,
+          compareAtPrice: null,
+          stockStatus: 'IN_STOCK',
+          costPrice: '0.500',
+        },
+        'card',
+      ),
+    ).toThrow();
+  });
+
 });
