@@ -2,6 +2,8 @@
 // TOUTE NOUVELLE PAGE s'ajoute ici (un test unitaire le vérifie).
 export interface PageRoute {
   path: string;
+  /** Adresse réelle d'une page à adresse variable (boutique). */
+  url?: string;
   /** Titre attendu : la page est prête quand il s'affiche. */
   heading: string;
   /** Demande une session d'administrateur. */
@@ -45,8 +47,12 @@ export const ADMIN_ROUTES: PageRoute[] = [
 ];
 
 export const BOUTIQUE_ROUTES: PageRoute[] = [
-  { path: '/', heading: 'Bientôt en ligne' },
+  { path: '/', heading: 'Tout pour la pêche en mer' },
   { path: '/categories', heading: 'Catégories' },
+  { path: '/promos', heading: 'Promos' },
+  { path: '/recherche', heading: 'Recherche' },
+  { path: '/marque/[slug]', url: '/marque/akami', heading: 'Akami' },
+  { path: '/categorie/[slug]', url: '/categorie/spinning', heading: 'Spinning' },
   { path: '/panier', heading: 'Panier' },
   { path: '/compte', heading: 'Compte' },
   { path: '/livraison-paiement', heading: 'Livraison et paiement' },

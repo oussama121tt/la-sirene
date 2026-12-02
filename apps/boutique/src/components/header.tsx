@@ -2,15 +2,51 @@
 
 import { Button, buttonVariants } from '@la-sirene/ui/button';
 import Link from 'next/link';
-import { useRef } from 'react';
-import { NAV_ITEMS } from '../lib/navigation';
+import { useRef, type KeyboardEvent, type MouseEvent } from 'react';
+import type { MenuData } from '../lib/menu';
 import { SHOP_PHONE } from '../lib/shop';
 import { Logo } from './logo';
+import { MenuContent } from './menu-drawer';
 
-export function Header() {
-  // <dialog> natif : piège le focus et se ferme avec Échap.
-  const menu = useRef<HTMLDialogElement>(null);
-  const close = () => menu.current?.close();
+export function Header({ menu }: { menu: MenuData | null }) {
+  // <dialog> natif : focus piégé, Échap, et retour du focus sur le bouton.
+  const drawer = useRef<HTMLDialogElement>(null);
+  const close = () => drawer.current?.close();
+
+  /** Tab reste dans le tiroir : de la fin on revient au début, et inversement. */
+  const trapTab = (event: KeyboardEvent<HTMLDialogElement>) => {
+    if (event.key !== 'Tab') {
+      return;
+    }
+    const focusable = [
+      ...event.currentTarget.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled])',
+      ),
+    ];
+    const first = focusable[0];
+    const last = focusable.at(-1);
+    const active = document.activeElement;
+    if (event.shiftKey && active === first) {
+      event.preventDefault();
+      last?.focus();
+    } else if (!event.shiftKey && active === last) {
+      event.preventDefault();
+      first?.focus();
+    }
+  };
+
+  /** Un toucher sur le fond (hors du tiroir) le referme. */
+  const onBackdrop = (event: MouseEvent<HTMLDialogElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const outside =
+      event.clientX < box.left ||
+      event.clientX > box.right ||
+      event.clientY < box.top ||
+      event.clientY > box.bottom;
+    if (event.target === event.currentTarget && outside) {
+      close();
+    }
+  };
 
   return (
     <header className="bg-white">
@@ -19,7 +55,7 @@ export function Header() {
           variant="ghost"
           className="justify-self-start"
           aria-haspopup="dialog"
-          onClick={() => menu.current?.showModal()}
+          onClick={() => drawer.current?.showModal()}
         >
           <svg
             aria-hidden="true"
@@ -31,6 +67,7 @@ export function Header() {
           <span className="sr-only">Menu</span>
         </Button>
         <Link
+          prefetch={false}
           href="/"
           className="flex min-h-11 min-w-11 items-center justify-center rounded-full"
         >
@@ -50,28 +87,16 @@ export function Header() {
       <div aria-hidden="true" className="h-[3px] bg-gradient-brand" />
 
       <dialog
-        ref={menu}
+        ref={drawer}
         aria-label="Menu"
-        className="m-0 h-dvh max-h-dvh w-72 max-w-[85vw] overflow-y-auto bg-white pt-[max(1rem,env(safe-area-inset-top))] pr-4 pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] text-ink backdrop:bg-ink/50"
+        onClick={onBackdrop}
+        onKeyDown={trapTab}
+        className="m-0 h-dvh max-h-dvh w-80 max-w-[88vw] overflow-y-auto overscroll-contain bg-white pt-[max(1rem,env(safe-area-inset-top))] pr-4 pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] text-ink backdrop:bg-ink/50 open:animate-slide-in-left"
       >
         <Button variant="secondary" onClick={close}>
           Fermer
         </Button>
-        <nav aria-label="Menu">
-          <ul className="mt-4 space-y-1">
-            {NAV_ITEMS.map(({ href, label }) => (
-              <li key={href}>
-                <Link
-                  href={href}
-                  onClick={close}
-                  className="flex min-h-11 items-center text-lg font-semibold text-brand-navy"
-                >
-                  {label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        <MenuContent menu={menu} onNavigate={close} />
       </dialog>
     </header>
   );

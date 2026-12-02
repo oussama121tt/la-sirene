@@ -15,9 +15,13 @@ for (const width of CHECKED_WIDTHS) {
 
     test('toutes les pages', async ({ page }) => {
       for (const route of BOUTIQUE_ROUTES) {
-        await page.goto(route.path);
+        await page.goto(route.url ?? route.path);
         await expect(
-          page.getByRole('heading', { name: route.heading }),
+          page.getByRole('heading', {
+            level: 1,
+            name: route.heading,
+            exact: true,
+          }),
         ).toBeVisible();
         await check(page, width, route.path);
       }

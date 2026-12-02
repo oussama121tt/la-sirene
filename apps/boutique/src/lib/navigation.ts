@@ -17,8 +17,16 @@ export const NAV_ITEMS = [
   },
 ] as const;
 
+/** Pages qui dépendent d'un onglet : les catégories mènent aux listes. */
+const SECTIONS: Record<string, string[]> = {
+  '/categories': ['/categories', '/categorie'],
+};
+
 export function isActive(pathname: string, href: string): boolean {
-  return href === '/'
-    ? pathname === '/'
-    : pathname === href || pathname.startsWith(`${href}/`);
+  if (href === '/') {
+    return pathname === '/';
+  }
+  return (SECTIONS[href] ?? [href]).some(
+    (base) => pathname === base || pathname.startsWith(`${base}/`),
+  );
 }

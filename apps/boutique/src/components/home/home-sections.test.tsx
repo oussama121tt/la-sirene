@@ -1,0 +1,143 @@
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { HomeData } from '../../lib/api/types';
+import type { ProductCardData } from '../catalogue/types';
+import { HomeSections } from './home-sections';
+
+afterEach(cleanup);
+
+const IMAGE = {
+  '400': 'http://api/400.webp',
+  '800': 'http://api/800.webp',
+  '1600': 'http://api/1600.webp',
+};
+
+const card = (name: string, extra: Partial<ProductCardData> = {}) =>
+  ({
+    href: `/produit/${name.toLowerCase().replaceAll(' ', '-')}`,
+    name,
+    brand: 'Akami',
+    image: null,
+    price: '100.000',
+    priceMax: null,
+    compareAtPrice: null,
+    stockStatus: 'IN_STOCK',
+    ...extra,
+  }) satisfies ProductCardData;
+
+const DATA: HomeData = {
+  techniques: [
+    { name: 'Spinning', slug: 'spinning', image: IMAGE },
+    { name: 'Jigging', slug: 'jigging', image: null },
+  ],
+  families: [
+    { name: 'Cannes', slug: 'cannes', image: IMAGE },
+    { name: 'Moulinets', slug: 'moulinets', image: null },
+  ],
+  brands: [
+    { name: 'Akami', slug: 'akami', logo: IMAGE },
+    { name: 'DTD', slug: 'dtd', logo: null },
+  ],
+  newProducts: [card('Canne neuve')],
+  promotions: [card('Canne en promo', { compareAtPrice: '150.000' })],
+};
+
+const headings = () =>
+  screen.getAllByRole('heading').map((heading) => heading.textContent);
+
+describe('page d’accueil', () => {
+  it('affiche toutes les sections, dans l’ordre', () => {
+    render(<HomeSections data={DATA} />);
+    expect(headings()).toEqual([
+      'Tout pour la pêche en mer',
+      'Nos techniques',
+      'Promos du moment',
+      'Canne en promo',
+      'Nos familles',
+      'Nouveautés',
+      'Canne neuve',
+      'Nos marques',
+    ]);
+    expect(
+      screen.getByRole('searchbox', { name: 'Rechercher' }),
+    ).toHaveAttribute('placeholder', 'Rechercher une canne, une turlutte…');
+    expect(screen.getByRole('search')).toHaveAttribute('action', '/recherche');
+  });
+
+  it('masque la section des promos sans aucune promotion', () => {
+    render(<HomeSections data={{ ...DATA, promotions: [] }} />);
+    expect(screen.queryByText('Promos du moment')).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Promos du moment' })).toBeNull();
+    // Le reste de la page est intact.
+    expect(screen.getByText('Nouveautés')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Voir les promos' }),
+    ).toHaveAttribute('href', '/promos');
+  });
+
+  it('la bannière est du texte, sans image', () => {
+    render(<HomeSections data={DATA} />);
+    const banner = screen.getByRole('region', {
+      name: 'Tout pour la pêche en mer',
+    });
+    expect(within(banner).queryByRole('img')).toBeNull();
+    expect(banner.querySelector('img')).toBeNull();
+    expect(
+      within(banner).getByRole('link', { name: 'Nos techniques' }),
+    ).toHaveAttribute('href', '#techniques');
+  });
+
+  it('seule la première image visible est prioritaire', () => {
+    const { container } = render(<HomeSections data={DATA} />);
+    const eager = container.querySelectorAll('img[fetchpriority="high"]');
+    expect(eager).toHaveLength(1);
+    expect(eager[0]).toHaveAttribute('src', IMAGE['400']);
+  });
+
+  it('relie techniques, familles, marques et nouveautés', () => {
+    render(<HomeSections data={DATA} />);
+    const href = (name: string | RegExp) =>
+      screen.getByRole('link', { name }).getAttribute('href');
+    expect(href('Spinning')).toBe('/categorie/spinning');
+    expect(href('Cannes')).toBe('/categorie/cannes');
+    expect(href(/^Akami$/)).toBe('/marque/akami');
+    expect(
+      screen
+        .getAllByRole('link', { name: 'Voir tout' })
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['/promos', '/categories', '/recherche?sort=newest']);
+  });
+
+  it('une marque sans logo montre son initiale', () => {
+    render(<HomeSections data={DATA} />);
+    expect(screen.getByRole('link', { name: 'DTD' })).toHaveTextContent('D');
+    expect(
+      screen.getByRole('link', { name: 'DTD' }).querySelector('img'),
+    ).toBeNull();
+  });
+
+  it('rappelle la réassurance, avec le numéro de la boutique', () => {
+    render(<HomeSections data={DATA} />);
+    const promise = screen.getByRole('region', { name: 'Nos engagements' });
+    expect(promise).toHaveTextContent('Livraison partout en Tunisie');
+    expect(promise).toHaveTextContent('Paiement à la livraison');
+    expect(
+      within(promise).getByRole('link', { name: /Conseils par téléphone/ }),
+    ).toHaveAttribute('href', expect.stringMatching(/^tel:\+/));
+  });
+
+  it('se passe des sections vides', () => {
+    render(
+      <HomeSections
+        data={{
+          techniques: [],
+          families: [],
+          brands: [],
+          newProducts: [],
+          promotions: [],
+        }}
+      />,
+    );
+    expect(headings()).toEqual(['Tout pour la pêche en mer']);
+  });
+});

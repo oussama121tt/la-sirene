@@ -20,17 +20,13 @@ export function SectionHeader({
   const Heading = as;
 
   return (
-    <div
-      className={cn(
-        'flex items-center justify-between gap-3',
-        className,
-      )}
-    >
+    <div className={cn('flex items-center justify-between gap-3', className)}>
       <Heading className="font-display text-title font-semibold text-brand-navy">
         {title}
       </Heading>
       {href && (
         <Link
+          prefetch={false}
           href={href}
           className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-ui px-1 text-sm font-semibold text-brand-teal hover:opacity-80 focus-visible:ring-2 focus-visible:ring-brand-teal"
         >
