@@ -114,14 +114,19 @@ describe('db:demo-reset', () => {
       expect(onDisk(image.storageKey)).toBe(true);
     }
     await prisma.product.delete({ where: { id: real.id } });
-  });
+  }, 30_000);
 
-  it('crée six produits publiables et un brouillon incomplet', async () => {
+  it('crée seize produits publiables et un brouillon incomplet', async () => {
     const products = await prisma.product.findMany({
       include: { variants: true },
     });
     const active = products.filter((product) => product.status === 'ACTIVE');
-    expect(active).toHaveLength(6);
+    expect(active.map((product) => product.slug).sort()).toEqual(
+      DEMO_PRODUCTS.filter((product) => product.status === 'ACTIVE')
+        .map((product) => product.slug)
+        .sort(),
+    );
+    expect(active).toHaveLength(16);
     for (const product of active) {
       expect(await missingOf(prisma, product.id)).toEqual([]);
     }
@@ -135,12 +140,19 @@ describe('db:demo-reset', () => {
     expect(
       variants.every((v) => /^DEMO-[A-Z]{3}-\d{4,}-\d+$/.test(v.sku)),
     ).toBe(true);
-    expect(variants.filter((v) => [2, 3].includes(v.stock)).length).toBe(4);
+    // Quelques variantes à 1 ou 2 en stock.
+    expect(variants.filter((v) => v.stock === 1)).toHaveLength(2);
+    expect(variants.filter((v) => v.stock === 2)).toHaveLength(5);
+    // Un prix d'achat partout, sauf une variante publiée.
+    expect(
+      active.flatMap((p) => p.variants).filter((v) => v.costPrice === null),
+    ).toHaveLength(1);
+    expect(variants.filter((v) => v.compareAtPrice !== null)).toHaveLength(2);
     expect(
       active.flatMap((p) => p.variants).filter((v) => v.stock === 0),
     ).toHaveLength(1);
     expect(active.map((p) => p.variants.length).sort((a, b) => a - b)).toEqual([
-      1, 2, 3, 3, 4, 4,
+      1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4,
     ]);
   });
 });

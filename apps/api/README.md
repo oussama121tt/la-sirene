@@ -36,6 +36,8 @@ Vérification : `GET http://127.0.0.1:3001/api/health` renvoie
 | `admin:create`  | Crée un administrateur (`--force` s'il en existe un) |
 | `db:seed`       | Données de démonstration (interdit en production)    |
 | `db:demo-reset` | Recrée les produits de démonstration (base locale)   |
+| `db:dev-reset`  | Efface la base locale, puis seed, démo et index (jamais en production) |
+| `search:reindex` | Reconstruit l'index Meilisearch et l'échange sans interruption |
 
 Après une modification de `prisma/schema.prisma` : `db:migrate`, puis `db:generate`.
 
@@ -258,3 +260,25 @@ retour chariot reçoit une apostrophe (retirée à l'import).
 Un aperçu vaut 30 minutes, pour son auteur et ce fichier seulement. La
 confirmation refait tous les contrôles sous le verrou du catalogue : tout passe
 ou rien.
+
+## Recherche (`/api/search`)
+
+L'index Meilisearch `products` (nom réglable par `MEILI_INDEX`) contient un
+document par produit visible : publié, vendable, famille et marque actives. Les
+tests utilisent `products_test`. Des déclencheurs de la base remplissent la
+table `SearchOutbox` dans la transaction de chaque écriture ; l'API la vide
+toutes les 5 s et réessaie si Meilisearch ne répond pas, sans jamais bloquer
+l'administration. La clé Meilisearch reste dans l'API.
+
+- `GET /api/search` : `q`, `category`, `brand`, `promo`, `inStock`, `priceMin`,
+  `priceMax` (dinars), `f.<clé>`, `sort`, `page`, `limit`. Une catégorie
+  inconnue répond 404 et une marque inconnue ne renvoie rien, comme
+  `/api/products`. Tout autre paramètre est refusé (400).
+- `f.<clé>` : seules les caractéristiques filtrables sont acceptées, lues dans
+  la catégorie demandée (une même clé peut être un nombre dans une famille et
+  un texte dans une autre). Nombres : plage `min-max`, virgule décimale permise.
+  Textes et listes : choix séparés par des virgules. Booléens : `true`. Aucun
+  texte reçu n'entre tel quel dans un filtre.
+- `GET /api/search/suggest?q=` : 2 caractères au moins, 30 appels par minute et
+  par IP.
+- Meilisearch indisponible : 503 en français, jamais mis en cache.

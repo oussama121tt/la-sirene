@@ -255,6 +255,15 @@ model ProductImage {
   @@index([productId, position])
 }
 
+// Boîte d’envoi transactionnelle pour la synchronisation de l’index public.
+model SearchOutbox {
+  productId String   @id
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  version   BigInt   @default(1)
+
+  @@index([createdAt])
+}
+
 // Journal : on ajoute, on ne modifie pas (donc pas de updatedAt).
 model StockMovement {
   id          String                 @id @default(cuid())

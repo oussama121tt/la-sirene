@@ -439,10 +439,10 @@ test('liste : recherche, filtre stock bas et retour arrière', async () => {
     .click();
   await expect(page).toHaveURL('/produits?stockBas=1');
   await expect(page.getByRole('button', { name: 'Filtres (1)' })).toBeVisible();
-  const moulinet = items.getByRole('listitem', { name: 'Moulinet Démo Mer' });
+  const moulinet = items.getByRole('listitem', { name: 'Moulinet Alcedo Sea 4000' });
   await expect(moulinet).toContainText('Rupture');
   await expect(
-    items.getByRole('listitem', { name: 'Pique-canne Démo Alu' }),
+    items.getByRole('listitem', { name: 'Émerillon rapide Sele' }),
   ).toHaveCount(0);
 
   // La fiche se charge en une seule requête.
@@ -457,10 +457,10 @@ test('liste : recherche, filtre stock bas et retour arrière', async () => {
   };
   page.on('request', count);
   await moulinet
-    .getByRole('link', { name: 'Moulinet Démo Mer' })
+    .getByRole('link', { name: 'Moulinet Alcedo Sea 4000' })
     .first()
     .click();
-  await expect(heading('Moulinet Démo Mer')).toBeVisible();
+  await expect(heading('Moulinet Alcedo Sea 4000')).toBeVisible();
   await page.waitForLoadState('networkidle');
   page.off('request', count);
   expect(calls).toEqual([expect.stringMatching(/\/products\/[a-z0-9]+$/)]);
@@ -499,11 +499,11 @@ test.describe('rôles', () => {
 
   async function openFiche(target: Page) {
     await target
-      .getByRole('link', { name: 'Canne surfcasting Démo Horizon' })
+      .getByRole('link', { name: 'Canne surfcasting Alcedo Ocean' })
       .first()
       .click();
     await expect(
-      target.getByRole('heading', { name: 'Canne surfcasting Démo Horizon' }),
+      target.getByRole('heading', { name: 'Canne surfcasting Alcedo Ocean' }),
     ).toBeVisible();
     await target
       .getByRole('button', { name: 'Prix et stock', exact: true })

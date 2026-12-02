@@ -153,7 +153,7 @@ describe('Import et export Excel (e2e)', () => {
   const rod = (code: string, extra: Line = {}): Line => ({
     'Code produit': code,
     Nom: 'Canne import',
-    Marque: 'Démo Marine',
+    Marque: 'Akami',
     'Prix de vente': 100,
     ...extra,
   });
@@ -182,10 +182,11 @@ describe('Import et export Excel (e2e)', () => {
       expect(visible.map((sheet) => sheet.name)).toEqual([
         'Cannes',
         'Moulinets',
-        'Fils et tresses',
         'Leurres',
+        'Hameçons et montages',
+        'Perles et accessoires de montag',
         'Accessoires',
-        'Combinaisons et néoprène',
+        'Bagagerie',
       ]);
 
       const cannes = book.getWorksheet('Cannes')!;
@@ -204,11 +205,11 @@ describe('Import et export Excel (e2e)', () => {
       );
 
       const rows = read(cannes);
-      expect(rows).toHaveLength(4);
+      expect(rows).toHaveLength(10);
       expect(rows[0]).toMatchObject({
-        Nom: 'Canne surfcasting Démo Horizon',
+        Nom: 'Canne surfcasting Alcedo Ocean',
         'Sous-famille': 'Cannes',
-        Marque: 'Démo Marine',
+        Marque: 'Alcedo',
         Techniques: 'Surfcasting',
         Statut: 'Publié',
         'Prix de vente': 189.9,
@@ -261,11 +262,11 @@ describe('Import et export Excel (e2e)', () => {
     it('état du stock : une ligne par variante', async () => {
       const [sheet] = (await workbook(`${EXPORTS}/stock`)).worksheets;
       const rows = read(sheet);
-      expect(rows).toHaveLength(18);
+      expect(rows).toHaveLength(39);
       expect(
         rows.find((r) => String(r.SKU).includes('-CAN-') && r.Stock === 8),
       ).toMatchObject({
-        Produit: 'Canne surfcasting Démo Horizon',
+        Produit: 'Canne surfcasting Alcedo Ocean',
         Variante: '4,20 m · 200 g',
         'Seuil d’alerte': 3,
         État: 'En stock',
@@ -283,7 +284,7 @@ describe('Import et export Excel (e2e)', () => {
         await workbook(`${EXPORTS}/movements?from=2026-03-02&to=2026-03-02`)
       ).worksheets;
       const rows = read(sheet);
-      expect(rows).toHaveLength(16);
+      expect(rows).toHaveLength(37);
       // 23 h 30 UTC : le lendemain à 0 h 30 à Tunis.
       expect((rows[0].Date as Date).toISOString()).toBe(
         '2026-03-02T00:30:00.000Z',
@@ -299,7 +300,7 @@ describe('Import et export Excel (e2e)', () => {
 
     it('neutralise l’injection de formule', async () => {
       await prisma.product.updateMany({
-        where: { slug: 'pique-canne-demo' },
+        where: { slug: 'accessoire-sele-clip' },
         data: {
           name: '=1+1',
           shortDescription: '@SUM(A1)',
@@ -391,23 +392,20 @@ describe('Import et export Excel (e2e)', () => {
       );
     });
 
-    it.each([
-      'cannes',
-      'moulinets',
-      'combinaisons-et-neoprene',
-      'accessoires',
-      'vetements-et-chaussures',
-    ])('la ligne d’exemple de « %s » s’importe sans erreur', async (slug) => {
-      const { content } = await get(
-        `${IMPORTS}/template?familyId=${await family(slug)}`,
-      );
-      const { plan } = await apply(content);
-      expect(plan.counts).toMatchObject({
-        productsToCreate: 1,
-        variantsToCreate: 1,
-        errors: 0,
-      });
-    });
+    it.each(['cannes', 'moulinets', 'turluttes', 'accessoires', 'bagagerie'])(
+      'la ligne d’exemple de « %s » s’importe sans erreur',
+      async (slug) => {
+        const { content } = await get(
+          `${IMPORTS}/template?familyId=${await family(slug)}`,
+        );
+        const { plan } = await apply(content);
+        expect(plan.counts).toMatchObject({
+          productsToCreate: 1,
+          variantsToCreate: 1,
+          errors: 0,
+        });
+      },
+    );
   });
 
   describe('import', () => {
@@ -422,7 +420,7 @@ describe('Import et export Excel (e2e)', () => {
       const { plan, job } = await apply(content, true);
 
       expect(plan.counts).toEqual({
-        rows: 18,
+        rows: 39,
         productsToCreate: 0,
         productsToUpdate: 0,
         variantsToCreate: 0,
@@ -511,7 +509,13 @@ describe('Import et export Excel (e2e)', () => {
     it('regroupe les invalidations pendant un import de plusieurs produits', async () => {
       const content = await filled('cannes', [rod('BATCH-1'), rod('BATCH-2')]);
       const fetchMock = vi.fn(async (_url: URL, _init: RequestInit) => {
-        expect((await prisma.importJob.findFirstOrThrow({ orderBy: { createdAt: 'desc' } })).status).toBe('APPLIED');
+        expect(
+          (
+            await prisma.importJob.findFirstOrThrow({
+              orderBy: { createdAt: 'desc' },
+            })
+          ).status,
+        ).toBe('APPLIED');
         return new Response(null, { status: 200 });
       });
       vi.stubGlobal('fetch', fetchMock);
@@ -519,16 +523,20 @@ describe('Import et export Excel (e2e)', () => {
         const { plan, job } = await apply(content);
         expect(plan.counts.productsToCreate).toBe(2);
         expect(job.status).toBe('APPLIED');
-        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1), { timeout: 1000 });
-        expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string)).toEqual({ tags: ['catalogue'] });
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1), {
+          timeout: 1000,
+        });
+        expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string)).toEqual({
+          tags: ['catalogue'],
+        });
       } finally {
         vi.unstubAllGlobals();
       }
     });
 
     it('met à jour par code et par SKU, sans effacer les cellules vides', async () => {
-      const code = await codeOf('Canne surfcasting Démo Horizon');
-      const before = await product('Canne surfcasting Démo Horizon');
+      const code = await codeOf('Canne surfcasting Alcedo Ocean');
+      const before = await product('Canne surfcasting Alcedo Ocean');
       const content = await filled('cannes', [
         {
           'Code produit': code,
@@ -545,7 +553,7 @@ describe('Import et export Excel (e2e)', () => {
         variantsToUpdate: 1,
         variantsToCreate: 1,
       });
-      const after = await product('Canne surfcasting Démo Horizon');
+      const after = await product('Canne surfcasting Alcedo Ocean');
       expect(after).toMatchObject({
         shortDescription: 'Nouveau texte',
         brandId: before.brandId,
@@ -609,7 +617,7 @@ describe('Import et export Excel (e2e)', () => {
     });
 
     it('liste les erreurs avec la ligne, la colonne et un message', async () => {
-      const existing = await product('Moulinet Démo Mer');
+      const existing = await product('Moulinet Alcedo Sea 4000');
       const content = await filled('cannes', [
         rod('P1', { 'Sous-famille': 'Inconnue' }),
         rod('P2', { Matériau: 'Bois', 'Prix de vente': '1,0001' }),
@@ -650,7 +658,7 @@ describe('Import et export Excel (e2e)', () => {
       );
       expect(plan.counts.errors).toBe(plan.errors.length);
       // Rien n'a été écrit, et l'import est refusé.
-      expect(await prisma.product.count()).toBe(7);
+      expect(await prisma.product.count()).toBe(17);
       const res = await confirm(plan.previewId, content).expect(409);
       expect(res.body.message).toContain('Corrigez les erreurs');
     });
@@ -697,25 +705,25 @@ describe('Import et export Excel (e2e)', () => {
       expect(plan.errors).toEqual([]);
       // Entre-temps, quelqu'un prend le second SKU.
       await prisma.productVariant.updateMany({
-        where: { product: { slug: 'pique-canne-demo' } },
+        where: { product: { slug: 'sac-akami-tackle' } },
         data: { sku: 'ZZ-2' },
       });
 
       const res = await confirm(plan.previewId, content).expect(409);
 
       expect(res.body.message).toContain('rien n’a été importé');
-      expect(await prisma.product.count()).toBe(7);
+      expect(await prisma.product.count()).toBe(17);
       expect((await prisma.importJob.findFirstOrThrow()).status).toBe(
         'PREVIEWED',
       );
     });
 
     it('ne touche au stock qu’avec la case, par un mouvement IMPORT et ses alertes', async () => {
-      const found = await product('Canne surfcasting Démo Horizon');
+      const found = await product('Canne surfcasting Alcedo Ocean');
       const [first] = found.variants;
       const content = await filled('cannes', [
         {
-          'Code produit': await codeOf('Canne surfcasting Démo Horizon'),
+          'Code produit': await codeOf('Canne surfcasting Alcedo Ocean'),
           SKU: first.sku,
           Stock: 2,
         },
@@ -768,7 +776,7 @@ describe('Import et export Excel (e2e)', () => {
       });
       const expired = await confirm(plan.previewId, content).expect(410);
       expect(expired.body.message).toContain('Aperçu expiré');
-      expect(await prisma.product.count()).toBe(7);
+      expect(await prisma.product.count()).toBe(17);
       const history = await admin.get(IMPORTS).expect(200);
       expect(history.body[0].status).toBe('EXPIRED');
     });
@@ -781,7 +789,7 @@ describe('Import et export Excel (e2e)', () => {
         confirm(plan.previewId, content),
       ]);
       expect(results.map((res) => res.status)).toEqual([200, 200]);
-      expect(await prisma.product.count()).toBe(8);
+      expect(await prisma.product.count()).toBe(18);
     });
 
     it('refuse les fichiers qui ne conviennent pas, et le journalise', async () => {
@@ -884,7 +892,7 @@ describe('Import et export Excel (e2e)', () => {
     process.stdout.write(
       `DURÉE 5000 lignes (${content.length} octets) : aperçu ${previewed} ms, import ${applied} ms\n`,
     );
-    expect(await prisma.productVariant.count()).toBe(5018);
+    expect(await prisma.productVariant.count()).toBe(5039);
     expect(previewed).toBeLessThan(60_000);
     expect(applied).toBeLessThan(180_000);
   }, 300_000);

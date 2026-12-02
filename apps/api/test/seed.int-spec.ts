@@ -40,14 +40,14 @@ describe('Seed (intégration)', () => {
 
     expect(await counts()).toEqual(first);
     expect(first).toEqual({
-      categories: 20,
-      brands: 14,
-      products: 7,
-      links: 14,
-      variants: 18,
-      movements: 16,
-      images: 7,
-      attributes: 40,
+      categories: 14,
+      brands: 4,
+      products: 17,
+      links: 29,
+      variants: 39,
+      movements: 37,
+      images: 17,
+      attributes: 28,
     });
   });
 
@@ -77,20 +77,20 @@ describe('Seed (intégration)', () => {
       isActive: false,
       intro: 'Texte saisi',
     });
-    expect(await prisma.category.count()).toBe(20);
+    expect(await prisma.category.count()).toBe(14);
     await resetCatalog(prisma);
     await seed(prisma, storage);
   });
 
   it('conserve une marque renommée et une caractéristique modifiée', async () => {
     const brand = await prisma.brand.update({
-      where: { slug: 'shimano' },
-      data: { name: 'Shimano Tunisie', isActive: false },
+      where: { slug: 'akami' },
+      data: { name: 'Akami Tunisie', isActive: false },
     });
     // Slug changé : reconnue par son nom.
     await prisma.brand.update({
-      where: { slug: 'daiwa' },
-      data: { slug: 'daiwa-japon' },
+      where: { slug: 'sele' },
+      data: { slug: 'sele-tunisie' },
     });
     const attribute = await prisma.attributeDefinition.findFirstOrThrow({
       where: { key: 'materiau' },
@@ -104,9 +104,9 @@ describe('Seed (intégration)', () => {
 
     expect(
       await prisma.brand.findUniqueOrThrow({ where: { id: brand.id } }),
-    ).toMatchObject({ name: 'Shimano Tunisie', isActive: false });
-    expect(await prisma.brand.count()).toBe(14);
-    expect(await prisma.attributeDefinition.count()).toBe(40);
+    ).toMatchObject({ name: 'Akami Tunisie', isActive: false });
+    expect(await prisma.brand.count()).toBe(4);
+    expect(await prisma.attributeDefinition.count()).toBe(28);
     expect(
       (
         await prisma.attributeDefinition.findUniqueOrThrow({
@@ -118,7 +118,7 @@ describe('Seed (intégration)', () => {
     await seed(prisma, storage);
   });
 
-  it.each(['accessoires', 'bagagerie-et-rangement', 'camping-et-loisirs'])(
+  it.each(['accessoires', 'bagagerie'])(
     'donne « Couleur » et « Modèle » à %s',
     async (slug) => {
       const attributes = await prisma.attributeDefinition.findMany({
@@ -145,6 +145,66 @@ describe('Seed (intégration)', () => {
       });
       expect(rows.map((row) => row.name)).toEqual(names);
     }
+  });
+
+  it('crée le catalogue réel : marques, familles et caractéristiques', async () => {
+    const brands = await prisma.brand.findMany({
+      orderBy: { position: 'asc' },
+    });
+    expect(brands.map((b) => b.name)).toEqual([
+      'Akami',
+      'Sele',
+      'DTD',
+      'Alcedo',
+    ]);
+    expect(CATEGORY_NAMES.TECHNIQUE).toEqual([
+      'Spinning',
+      'Jigging',
+      'Surfcasting',
+      'Egging (calamar)',
+    ]);
+    const children = await prisma.category.findMany({
+      where: { parent: { slug: 'leurres' } },
+      orderBy: { position: 'asc' },
+    });
+    expect(children.map((c) => c.name)).toEqual([
+      'Leurres de spinning',
+      'Jigs',
+      'Turluttes',
+    ]);
+
+    const of = async (slug: string) =>
+      (
+        await prisma.attributeDefinition.findMany({
+          where: { category: { slug } },
+          orderBy: { position: 'asc' },
+        })
+      ).map((a) =>
+        [
+          a.key,
+          a.type,
+          a.level,
+          a.decimals,
+          a.filterable ? 'filtre' : '-',
+        ].join(' '),
+      );
+    expect(await of('turluttes')).toEqual(['taille NUMBER VARIANT 1 filtre']);
+    expect(await of('hamecons-et-montages')).toEqual([
+      'taille TEXT VARIANT 0 filtre',
+      'type SELECT VARIANT 0 filtre',
+      'quantite_par_sachet NUMBER VARIANT 0 -',
+    ]);
+    expect(await of('perles-et-accessoires-de-montage')).toEqual([
+      'diametre NUMBER VARIANT 1 filtre',
+      'couleur TEXT VARIANT 0 filtre',
+      'quantite_par_sachet NUMBER VARIANT 0 -',
+    ]);
+    expect(await of('leurres')).toEqual([
+      'nage SELECT PRODUCT 0 filtre',
+      'longueur NUMBER VARIANT 0 -',
+      'poids NUMBER VARIANT 1 filtre',
+      'couleur TEXT VARIANT 0 filtre',
+    ]);
   });
 
   it('donne exactement une famille à chaque produit', async () => {

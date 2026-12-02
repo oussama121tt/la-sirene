@@ -81,8 +81,8 @@ const unread = async () =>
     /(\d+) non lue/.exec((await bell().getAttribute('aria-label'))!)?.[1] ?? 0,
   );
 
-const SPOOL = 'Tresse Démo Courant 300 m · 0,160 mm · 9,5 kg · 300 m';
-const SINGLE = 'Pique-canne Démo Alu';
+const SPOOL = 'Turlutte Sele Eging Pro · Rose · 2,5';
+const SINGLE = 'Sac Akami Tackle Bag · Bleu · Moyen';
 
 async function add(search: string, name: string) {
   await page.getByLabel(/^Ajouter un produit/).fill(search);
@@ -94,8 +94,8 @@ test('réception de deux produits trouvés par la recherche', async () => {
     page.getByText(/^Valeur du stock : .+ DT \(achat\)/),
   ).toBeVisible();
   await tab('Réception').click();
-  await add('pique', SINGLE);
-  await add('tresse 0,160', SPOOL);
+  await add('sac akami', SINGLE);
+  await add('turlutte sele', SPOOL);
 
   const single = lines().getByRole('listitem', { name: SINGLE });
   await expect(single).toContainText('Stock : 15 → 16');
@@ -147,7 +147,7 @@ test('réception de deux produits trouvés par la recherche', async () => {
 
   // Une seule réception, malgré les deux envois.
   await tab('État du stock').click();
-  await page.getByLabel(/^Rechercher/).fill('pique');
+  await page.getByLabel(/^Rechercher/).fill('sac akami');
   await expect(
     page.getByRole('list', { name: 'Stock' }).getByRole('listitem', {
       name: SINGLE,
@@ -168,7 +168,7 @@ test('scanner : le même code augmente la quantité', async () => {
 
   const sku = await page.evaluate(async () => {
     const response = await fetch(
-      'http://localhost:3001/api/admin/stock/variants?search=pique',
+      'http://localhost:3001/api/admin/stock/variants?search=sac%20akami',
       { credentials: 'include' },
     );
     return ((await response.json()) as { items: { sku: string }[] }).items[0]
@@ -199,7 +199,7 @@ test('correction par comptage sous le seuil, puis la cloche', async () => {
   await tab('État du stock').click();
   const sheet = page.getByRole('dialog', { name: 'Corriger le stock' });
   // Une première alerte, sur la tresse.
-  await page.getByLabel(/^Rechercher/).fill('tresse 0,160');
+  await page.getByLabel(/^Rechercher/).fill('turlutte sele');
   await page.getByRole('button', { name: `Corriger ${SPOOL}` }).click();
   await sheet.getByLabel('Quantité comptée').fill('1');
   await sheet
@@ -208,7 +208,7 @@ test('correction par comptage sous le seuil, puis la cloche', async () => {
   await sheet.getByRole('button', { name: 'Confirmer la correction' }).click();
   await expect.poll(unread).toBe(before + 1);
 
-  await page.getByLabel(/^Rechercher/).fill('pique');
+  await page.getByLabel(/^Rechercher/).fill('sac akami');
   await page.getByRole('button', { name: `Corriger ${SINGLE}` }).click();
   await sheet.getByLabel('Quantité comptée').fill('2');
   await expect(sheet).toContainText('17 → 2 (−15)');
@@ -237,7 +237,7 @@ test('historique de la réception et de la correction', async () => {
   await expect(list.getByRole('listitem')).toHaveCount(2);
   await expect(list).toContainText('Réf. BL-E2E');
 
-  await page.getByLabel('Produit', { exact: true }).fill('pique');
+  await page.getByLabel('Produit', { exact: true }).fill('sac akami');
   await page.getByRole('button', { name: `Filtrer sur ${SINGLE}` }).click();
   await expect(list.getByRole('listitem')).toHaveCount(1);
   await expect(list).toContainText('+2');
@@ -263,7 +263,7 @@ test('notification : lien vers la fiche, puis « marquer comme lu »', async () 
 
   await item.getByRole('link', { name: 'Voir le produit' }).click();
   await expect(
-    page.getByRole('heading', { level: 1, name: SINGLE }),
+    page.getByRole('heading', { level: 1, name: 'Sac Akami Tackle Bag' }),
   ).toBeVisible();
 });
 

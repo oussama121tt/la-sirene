@@ -33,11 +33,11 @@ export const ADMIN_ROUTES: PageRoute[] = [
   { path: '/notifications', heading: 'Notifications', auth: true },
   {
     path: '/produits/[id]',
-    heading: 'Canne surfcasting Démo Horizon',
+    heading: 'Canne surfcasting Alcedo Ocean',
     auth: true,
     from: {
       page: '/produits',
-      link: 'Modifier Canne surfcasting Démo Horizon',
+      link: 'Modifier Canne surfcasting Alcedo Ocean',
     },
   },
   { path: '/page-inexistante', heading: 'Page introuvable', auth: true },

@@ -3,6 +3,12 @@ import { Prisma } from '../generated/prisma/client.js';
 import { ImagesService } from '../media/images.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PublicProductsQuery } from './public-catalog.dto.js';
+import {
+  money as price,
+  productCard,
+  publicStatus as status,
+  bestStatus,
+} from './card.js';
 
 const variantSelect = {
   id: true,
@@ -43,25 +49,6 @@ const cardInclude = {
   },
 } satisfies Prisma.ProductInclude;
 type PublicProduct = Prisma.ProductGetPayload<{ include: typeof cardInclude }>;
-const price = (value: Prisma.Decimal | null) => value?.toFixed(3) ?? null;
-
-function status(v: {
-  stock: number;
-  lowStockThreshold: number;
-  availability: string;
-}): 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK' | 'INCOMING' | 'ON_ORDER' {
-  if (v.stock > v.lowStockThreshold) return 'IN_STOCK';
-  if (v.stock > 0) return 'LOW_STOCK';
-  return v.availability as 'OUT_OF_STOCK' | 'INCOMING' | 'ON_ORDER';
-}
-const rank = {
-  IN_STOCK: 0,
-  LOW_STOCK: 1,
-  INCOMING: 2,
-  ON_ORDER: 3,
-  OUT_OF_STOCK: 4,
-};
-
 @Injectable()
 export class PublicCatalogService {
   constructor(
@@ -69,49 +56,8 @@ export class PublicCatalogService {
     private readonly images: ImagesService,
   ) {}
 
-  private image(
-    row: {
-      storageKey: string;
-      alt: string;
-      width: number;
-      height: number;
-    } | null,
-  ) {
-    return row
-      ? {
-          urls: this.images.publicUrls(row.storageKey),
-          alt: row.alt,
-          width: row.width,
-          height: row.height,
-        }
-      : null;
-  }
-
   private card(row: PublicProduct) {
-    const variants = row.variants.filter((v) => v.price !== null);
-    const ordered = [...variants].sort(
-      (a, b) => a.price!.comparedTo(b.price!) || a.position - b.position,
-    );
-    const cheapest = ordered[0];
-    const states = variants.map(status).sort((a, b) => rank[a] - rank[b]);
-    const validBrand = row.brand?.isActive ? row.brand.name : null;
-    return {
-      href: `/produit/${row.slug}`,
-      name: row.name,
-      brand: validBrand,
-      image: this.image(row.images[0] ?? null),
-      price: price(cheapest?.price ?? null) ?? '0.000',
-      priceMax:
-        ordered.length > 1 && !ordered.at(-1)!.price!.equals(cheapest!.price!)
-          ? price(ordered.at(-1)!.price)
-          : null,
-      compareAtPrice:
-        cheapest?.compareAtPrice &&
-        cheapest.compareAtPrice.greaterThan(cheapest.price!)
-          ? price(cheapest.compareAtPrice)
-          : null,
-      stockStatus: states[0] ?? 'OUT_OF_STOCK',
-    };
+    return productCard(this.images, row);
   }
 
   async home() {
@@ -433,18 +379,27 @@ export class PublicCatalogService {
         const present: unknown[] = [];
         for (const variant of variants) {
           const attributes = variant.attributes;
-          if (!attributes || typeof attributes !== 'object' || Array.isArray(attributes)) continue;
+          if (
+            !attributes ||
+            typeof attributes !== 'object' ||
+            Array.isArray(attributes)
+          )
+            continue;
           if (!Object.hasOwn(attributes, definition.key)) continue;
           const raw = (attributes as Record<string, unknown>)[definition.key];
           for (const value of Array.isArray(raw) ? raw : [raw]) {
             if (value === null || value === undefined) continue;
-            if (!present.some((candidate) => Object.is(candidate, value))) present.push(value);
+            if (!present.some((candidate) => Object.is(candidate, value)))
+              present.push(value);
           }
         }
         if (present.length === 0) return [];
         if (definition.type === 'NUMBER') {
           present.sort((a, b) => Number(a) - Number(b));
-        } else if (definition.type === 'SELECT' || definition.type === 'MULTISELECT') {
+        } else if (
+          definition.type === 'SELECT' ||
+          definition.type === 'MULTISELECT'
+        ) {
           const options = Array.isArray(definition.options)
             ? (definition.options as { id: string; label: string }[])
             : [];
@@ -452,7 +407,8 @@ export class PublicCatalogService {
             .map((option) => present.find((value) => value === option.id))
             .filter((value) => value !== undefined);
           for (const value of present) {
-            if (!ordered.some((candidate) => Object.is(candidate, value))) ordered.push(value);
+            if (!ordered.some((candidate) => Object.is(candidate, value)))
+              ordered.push(value);
           }
           present.splice(0, present.length, ...ordered);
         }
@@ -461,24 +417,35 @@ export class PublicCatalogService {
             return `${Number(value).toFixed(definition.decimals).replace('.', ',')}${definition.unit ? ` ${definition.unit}` : ''}`;
           }
           if (definition.type === 'BOOLEAN') return value ? 'Oui' : 'Non';
-          if (definition.type === 'SELECT' || definition.type === 'MULTISELECT') {
+          if (
+            definition.type === 'SELECT' ||
+            definition.type === 'MULTISELECT'
+          ) {
             const options = Array.isArray(definition.options)
               ? (definition.options as { id: string; label: string }[])
               : [];
-            return options.find((option) => option.id === value)?.label ?? String(value);
+            return (
+              options.find((option) => option.id === value)?.label ??
+              String(value)
+            );
           }
           return String(value);
         };
-        return [{
-          key: definition.key,
-          label: definition.label,
-          options: present.map((value) => ({ value, label: optionLabel(value) })),
-        }];
+        return [
+          {
+            key: definition.key,
+            label: definition.label,
+            options: present.map((value) => ({
+              value,
+              label: optionLabel(value),
+            })),
+          },
+        ];
       });
     const cheapest = [...variants].sort((a, b) =>
       a.price!.comparedTo(b.price!),
     )[0]!;
-    const statuses = variants.map(status).sort((a, b) => rank[a] - rank[b]);
+    const overall = bestStatus(variants);
     const title = [
       p.name,
       p.brand?.isActive ? p.brand.name : null,
@@ -534,7 +501,7 @@ export class PublicCatalogService {
         [...variants].sort((a, b) => a.price!.comparedTo(b.price!)).at(-1)!
           .price,
       ),
-      stockStatus: statuses[0],
+      stockStatus: overall,
       seo: { title, description: seoDescription },
     };
   }

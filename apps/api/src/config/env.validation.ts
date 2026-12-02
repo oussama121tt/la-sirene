@@ -2,6 +2,7 @@ import { plainToInstance, Type } from 'class-transformer';
 import {
   IsIn,
   IsInt,
+  IsOptional,
   IsString,
   Matches,
   Max,
@@ -70,6 +71,13 @@ export class Env {
   @IsString({ message: 'est obligatoire' })
   @MinLength(16, { message: 'doit contenir au moins 16 caractères' })
   MEILI_API_KEY: string;
+
+  /** Nom de l'index de recherche (défaut « products »). */
+  @IsOptional()
+  @Matches(/^[A-Za-z0-9_-]{1,100}$/, {
+    message: 'ne doit contenir que des lettres, chiffres, « _ » et « - »',
+  })
+  MEILI_INDEX?: string;
 
   @Check(
     'origins',

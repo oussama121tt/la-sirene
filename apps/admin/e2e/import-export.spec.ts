@@ -47,7 +47,8 @@ test('télécharger les exports', async () => {
       new RegExp(`^la-sirene-${file}-\\d{4}-\\d{2}-\\d{2}\\.xlsx$`),
     );
     expect((await openWorkbook(result.content)).worksheets.length).toBe(
-      file === 'catalogue' ? 7 : 1,
+      // Sept familles avec des produits, et la feuille cachée.
+      file === 'catalogue' ? 8 : 1,
     );
   }
 });
