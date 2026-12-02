@@ -281,16 +281,14 @@ test.describe('catégories', () => {
     ).toBeVisible();
   });
 
-  test('une catégorie ou une marque inconnue est introuvable', async ({
-    page,
-  }) => {
+  test('une catégorie ou une marque inconnue répond 404', async ({ page }) => {
     for (const path of ['/categorie/n-existe-pas', '/marque/n-existe-pas']) {
-      await page.goto(path);
+      const response = await page.goto(path);
+      // Le code HTTP est le bon : la page ne se diffuse pas avant la vérification.
+      expect(response?.status()).toBe(404);
       await expect(
         page.getByRole('heading', { name: 'Page introuvable' }),
       ).toBeVisible();
-      // La page se diffuse par morceaux (écran de chargement) : le code HTTP est
-      // déjà parti, elle s'annonce donc en « noindex ».
       await expect(page.locator('meta[name="robots"]').first()).toHaveAttribute(
         'content',
         /noindex/,
