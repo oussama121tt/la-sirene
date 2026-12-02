@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { Meilisearch } from 'meilisearch';
 import pg from 'pg';
+import { seedDemo } from '../prisma/demo-data.js';
 import { seed } from '../prisma/seed-data.js';
 import { sha256 } from '../src/auth/crypto.js';
 import { hashPassword } from '../src/auth/password.js';
@@ -74,7 +75,8 @@ const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: env.DATABASE_URL }),
 });
 const storage = new LocalStorageService(uploads);
-await seed(prisma, storage);
+await seed(prisma);
+await seedDemo(prisma, storage);
 // Pire cas de mise en page : un nom long sans espace.
 await prisma.category.create({
   data: {

@@ -1,6 +1,5 @@
 import { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { CATEGORY_NAMES, seed } from '../prisma/seed-data.js';
-import { StorageService } from '../src/media/storage.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { resetCatalog } from './catalog-reset.js';
 import { createTestApp } from './create-test-app.js';
@@ -8,12 +7,10 @@ import { createTestApp } from './create-test-app.js';
 describe('Seed (intégration)', () => {
   let app: NestFastifyApplication;
   let prisma: PrismaService;
-  let storage: StorageService;
 
   beforeAll(async () => {
     app = await createTestApp();
     prisma = app.get(PrismaService);
-    storage = app.get(StorageService);
     await resetCatalog(prisma);
   });
 
@@ -34,19 +31,19 @@ describe('Seed (intégration)', () => {
   });
 
   it('relancé deux fois, ne crée aucun doublon', async () => {
-    await seed(prisma, storage);
+    await seed(prisma);
     const first = await counts();
-    await seed(prisma, storage);
+    await seed(prisma);
 
     expect(await counts()).toEqual(first);
     expect(first).toEqual({
       categories: 14,
       brands: 4,
-      products: 17,
-      links: 29,
-      variants: 39,
-      movements: 37,
-      images: 17,
+      products: 0,
+      links: 0,
+      variants: 0,
+      movements: 0,
+      images: 0,
       attributes: 28,
     });
   });
@@ -67,7 +64,7 @@ describe('Seed (intégration)', () => {
       data: { slug: 'moulinets-de-peche' },
     });
 
-    await seed(prisma, storage);
+    await seed(prisma);
 
     expect(
       await prisma.category.findUniqueOrThrow({ where: { id: renamed.id } }),
@@ -79,7 +76,7 @@ describe('Seed (intégration)', () => {
     });
     expect(await prisma.category.count()).toBe(14);
     await resetCatalog(prisma);
-    await seed(prisma, storage);
+    await seed(prisma);
   });
 
   it('conserve une marque renommée et une caractéristique modifiée', async () => {
@@ -100,7 +97,7 @@ describe('Seed (intégration)', () => {
       data: { label: 'Matière' },
     });
 
-    await seed(prisma, storage);
+    await seed(prisma);
 
     expect(
       await prisma.brand.findUniqueOrThrow({ where: { id: brand.id } }),
@@ -115,7 +112,7 @@ describe('Seed (intégration)', () => {
       ).label,
     ).toBe('Matière');
     await resetCatalog(prisma);
-    await seed(prisma, storage);
+    await seed(prisma);
   });
 
   it.each(['accessoires', 'bagagerie'])(
@@ -207,14 +204,13 @@ describe('Seed (intégration)', () => {
     ]);
   });
 
-  it('donne exactement une famille à chaque produit', async () => {
-    const products = await prisma.product.findMany({
-      include: { categories: { include: { category: true } } },
-    });
-    for (const product of products) {
-      expect(
-        product.categories.filter((link) => link.category.type === 'FAMILY'),
-      ).toHaveLength(1);
-    }
+  it('ne crée aucune image ni aucun produit', async () => {
+    expect(await prisma.product.count()).toBe(0);
+    expect(await prisma.productImage.count()).toBe(0);
+    const categories = await prisma.category.findMany();
+    expect(categories).toHaveLength(14);
+    expect(categories.every((category) => category.imageKey === null)).toBe(
+      true,
+    );
   });
 });

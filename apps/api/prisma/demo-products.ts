@@ -5,11 +5,10 @@ import {
   type Prisma,
   type PrismaClient,
 } from '../src/generated/prisma/client.js';
-import { processImage } from '../src/media/image-processor.js';
 import type { ImagesService } from '../src/media/images.service.js';
 import { searchText, skuBase, variantLabel } from '../src/products/rules.js';
 import { StockService } from '../src/stock/stock.service.js';
-import { demoImage } from './demo-images.js';
+import { demoPhoto } from './demo-images.js';
 
 interface DemoVariant {
   attributes?: Record<string, string | number>;
@@ -528,7 +527,7 @@ export async function seedDemoProducts(
     const photos: Prisma.ProductImageCreateWithoutProductInput[] = [];
     try {
       for (const [position, [from, to]] of item.colors.entries()) {
-        const photo = await processImage(await demoImage(from, to));
+        const photo = await demoPhoto(from, to);
         photos.push({
           storageKey: await images.store('products', photo),
           alt: `${item.name} (photo ${position + 1})`,
