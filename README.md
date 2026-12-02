@@ -24,7 +24,7 @@ cp .env.example .env                                  # puis adapter
 cp apps/api/.env.example apps/api/.env                # puis adapter
 cp apps/admin/.env.example apps/admin/.env.local
 cp apps/boutique/.env.example apps/boutique/.env.local
-docker compose up -d
+docker compose up -d                                  # base, recherche et Mailpit (e-mails de test : http://localhost:8025)
 pnpm --filter api db:migrate
 pnpm --filter api admin:create                        # premier administrateur
 pnpm dev                                              # API, worker, boutique et admin

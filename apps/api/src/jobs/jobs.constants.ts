@@ -9,6 +9,7 @@ export const JOB = {
   purgeKeys: 'purge.cles-d-idempotence',
   purgeImages: 'purge.images-orphelines',
   purgePreviews: 'purge.apercus-d-import',
+  email: 'email.envoi',
 } as const;
 
 export type JobName = (typeof JOB)[keyof typeof JOB];
@@ -29,6 +30,8 @@ export interface JobDefinition {
   retryDelayMax: number;
   /** Au-delà, la tâche est considérée comme perdue (secondes). */
   expireInSeconds: number;
+  /** Durée de conservation des tâches terminées ou échouées (7 jours par défaut). */
+  retentionSeconds?: number;
 }
 
 const HOUR = 3600;
@@ -82,6 +85,16 @@ export const JOBS: JobDefinition[] = [
     retryDelay: 60,
     retryDelayMax: HOUR,
     expireInSeconds: 600,
+  },
+  {
+    name: JOB.email,
+    // Déposée par l'API à chaque e-mail ; les réessais couvrent une panne SMTP.
+    retryLimit: 6,
+    retryDelay: 30,
+    retryDelayMax: HOUR,
+    expireInSeconds: 120,
+    // La tâche porte l'adresse du destinataire : un jour suffit.
+    retentionSeconds: 24 * HOUR,
   },
 ];
 

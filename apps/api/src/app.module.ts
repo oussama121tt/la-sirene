@@ -13,6 +13,7 @@ import { CacheInvalidationModule } from './cache-invalidation/cache-invalidation
 import { AllExceptionsFilter } from './common/all-exceptions.filter.js';
 import { IpThrottleGuard, UserThrottleGuard } from './common/throttle.js';
 import { Env, validateEnv } from './config/env.validation.js';
+import { EmailModule } from './email/email.module.js';
 import { ExcelModule } from './excel/excel.module.js';
 import { JobsModule } from './jobs/jobs.module.js';
 import { HealthModule } from './health/health.module.js';
@@ -45,6 +46,7 @@ import { SearchModule } from './search/search.module.js';
     PrismaModule,
     CacheInvalidationModule,
     JobsModule,
+    EmailModule,
     HealthModule,
     AuthModule,
     CategoriesModule,

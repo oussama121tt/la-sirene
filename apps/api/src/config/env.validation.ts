@@ -1,4 +1,4 @@
-import { plainToInstance, Type } from 'class-transformer';
+import { plainToInstance, Transform, Type } from 'class-transformer';
 import {
   IsIn,
   IsInt,
@@ -159,6 +159,43 @@ export class Env {
   @IsInt({ message: 'doit être un entier' })
   @Min(1000, { message: 'doit être supérieur ou égal à 1000' })
   THROTTLE_TTL_MS: number = 60_000;
+
+  // E-mails (nodemailer). En développement : Mailpit (docker compose), sans
+  // identifiants. En production : le serveur SMTP réel (identifiants en .env).
+  @IsString({ message: 'doit être une adresse de serveur' })
+  SMTP_HOST: string = '127.0.0.1';
+
+  @Type(() => Number)
+  @IsInt({ message: 'doit être un entier' })
+  @Min(1, { message: 'doit être entre 1 et 65535' })
+  @Max(65535, { message: 'doit être entre 1 et 65535' })
+  SMTP_PORT: number = 1025;
+
+  // « true » : TLS dès la connexion (port 465).
+  @Transform(({ value }) => value === true || value === 'true')
+  SMTP_SECURE: boolean = false;
+
+  @IsOptional()
+  @IsString()
+  SMTP_USER?: string;
+
+  @IsOptional()
+  @IsString()
+  SMTP_PASSWORD?: string;
+
+  @IsString({ message: 'doit être une adresse d’expéditeur' })
+  MAIL_FROM: string = 'La Sirène <no-reply@la-sirene.tn>';
+
+  // Plafonds d'envoi : au plus N e-mails par heure en tout, et par adresse et par jour.
+  @Type(() => Number)
+  @IsInt({ message: 'doit être un entier' })
+  @Min(1, { message: 'doit être supérieur ou égal à 1' })
+  EMAIL_LIMIT_PER_HOUR: number = 200;
+
+  @Type(() => Number)
+  @IsInt({ message: 'doit être un entier' })
+  @Min(1, { message: 'doit être supérieur ou égal à 1' })
+  EMAIL_LIMIT_PER_ADDRESS_PER_DAY: number = 10;
 
   // Administration : par utilisateur connecté, toutes routes confondues.
   @Type(() => Number)
