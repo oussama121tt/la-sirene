@@ -14,35 +14,25 @@ import { seedDemoProducts } from './demo-products.js';
 /** Dans l'ordre d'affichage. */
 export const CATEGORY_NAMES = {
   [CategoryType.TECHNIQUE]: [
-    'Surfcasting',
     'Spinning',
     'Jigging',
-    'Pêche en bateau',
-    "Pêche à l'anglaise",
-    'Pêche au flotteur (bolognaise)',
-    'Chasse sous-marine',
+    'Surfcasting',
+    'Egging (calamar)',
   ],
   [CategoryType.FAMILY]: [
     'Cannes',
     'Moulinets',
-    'Fils et tresses',
     'Leurres',
+    'Leurres de spinning',
+    'Jigs',
+    'Turluttes',
     'Hameçons et montages',
-    'Plombs et accessoires de montage',
+    'Perles et accessoires de montage',
     'Accessoires',
-    'Bagagerie et rangement',
-    'Vêtements et chaussures',
-    'Fusils de chasse sous-marine',
-    'Combinaisons et néoprène',
-    'Palmes, masques et tubas',
-    'Camping et loisirs',
+    'Bagagerie',
   ],
 };
-
-const demoBrands = [
-  { slug: 'demo-marine', name: 'Démo Marine' },
-  { slug: 'demo-rivage', name: 'Démo Rivage' },
-];
+const LEURRES_CHILDREN = ['leurres-de-spinning', 'jigs', 'turluttes'];
 
 async function seedAttributes(prisma: PrismaClient) {
   for (const [slug, attributes] of Object.entries(FAMILY_ATTRIBUTES)) {
@@ -87,24 +77,33 @@ export async function seed(prisma: PrismaClient, storage: StorageService) {
   const images = new ImagesService(storage);
   for (const [type, names] of Object.entries(CATEGORY_NAMES)) {
     for (const [position, name] of names.entries()) {
-      const data = { name, type: type as CategoryType, position };
       const slug = slugify(name);
+      const parentSlug =
+        type === CategoryType.FAMILY && LEURRES_CHILDREN.includes(slug)
+          ? 'leurres'
+          : null;
+      const parent = parentSlug
+        ? await prisma.category.findUnique({ where: { slug: parentSlug } })
+        : null;
+      const data = { name, type: type as CategoryType, position };
       // Présente par son slug, ou par son nom au premier niveau.
       const existing = await prisma.category.findFirst({
         where: {
-          OR: [{ slug }, { name, type: data.type, parentId: null }],
+          OR: [
+            { slug },
+            { name, type: data.type, parentId: parent?.id ?? null },
+          ],
         },
       });
       if (!existing) {
-        await prisma.category.create({ data: { ...data, slug } });
+        await prisma.category.create({
+          data: { ...data, slug, parentId: parent?.id ?? null },
+        });
       }
     }
   }
 
-  const brands = [
-    ...BRANDS.map((name) => ({ name, slug: slugify(name) })),
-    ...demoBrands,
-  ];
+  const brands = BRANDS.map((name) => ({ name, slug: slugify(name) }));
   for (const [position, brand] of brands.entries()) {
     // Présente par son slug ou son nom : renommée ou non, on n'y touche pas.
     const existing = await prisma.brand.findFirst({

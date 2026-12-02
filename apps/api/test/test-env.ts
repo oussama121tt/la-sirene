@@ -31,5 +31,6 @@ export function loadTestEnv(): Record<string, string> {
       'Tests refusés : UPLOAD_DIR de .env.test doit finir par « -test ».',
     );
   }
-  return { ...env, NODE_ENV: 'test' };
+  // Un index à part : les tests ne touchent jamais celui du développement.
+  return { ...env, NODE_ENV: 'test', MEILI_INDEX: 'products_test' };
 }

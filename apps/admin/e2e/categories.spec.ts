@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Locator } from '@playwright/test';
 import { SESSION_FILE } from './admin';
 
 // Une seule page pour le fichier, avec la session partagée.
@@ -82,13 +82,13 @@ test('créer, renommer, désactiver et réordonner', async () => {
   }
 
   expect((await names()).slice(-2)).toEqual([
-    'Chasse sous-marine',
+    'Egging (calamar)',
     'Pêche nocturne',
   ]);
   await page.getByRole('button', { name: 'Monter Pêche nocturne' }).click();
   await expect
     .poll(async () => (await names()).slice(-2))
-    .toEqual(['Pêche nocturne', 'Chasse sous-marine']);
+    .toEqual(['Pêche nocturne', 'Egging (calamar)']);
 });
 
 test('supprimer une catégorie qui a des produits affiche le refus', async () => {
@@ -107,7 +107,7 @@ test('supprimer une catégorie qui a des produits affiche le refus', async () =>
   await expect(row('Surfcasting')).toContainText('Active');
 
   await page.getByRole('tab', { name: 'Familles' }).click();
-  await expect(row('Cannes')).toContainText('2 produits');
+  await expect(row('Cannes')).toContainText('5 produits');
   // Pas de défilement horizontal sur téléphone.
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     390,
@@ -291,6 +291,45 @@ test('caractéristiques de Cannes : ajout, ordre et refus', async () => {
   await edit.getByLabel('Type').selectOption('TEXT');
   await edit.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(edit.getByRole('alert')).toContainText(
-    'Impossible de changer le type de « Matériau » : 2 produits l’utilisent.',
+    'Impossible de changer le type de « Matériau » : 4 produits l’utilisent.',
+  );
+});
+
+test('avertit sur téléphone avant de masquer une marque ou une famille', async () => {
+  await page.keyboard.press('Escape');
+  const messages: string[] = [];
+  /** Bascule, répond à la confirmation et renvoie son texte. */
+  async function toggle(control: Locator, accept: boolean) {
+    page.once('dialog', async (dialog) => {
+      messages.push(dialog.message());
+      await (accept ? dialog.accept() : dialog.dismiss());
+    });
+    await control.click();
+  }
+
+  await menu('Marques');
+  // Les produits publiés d'Akami dans le catalogue de démonstration.
+  const brand = page.getByRole('switch', { name: 'Marque Akami active' });
+  await toggle(brand, false);
+  await expect(brand).toBeChecked();
+  await toggle(brand, true);
+  await expect(brand).not.toBeChecked();
+  // La réactivation ne demande rien, et rend l'état de départ.
+  await brand.click();
+  await expect(brand).toBeChecked();
+
+  await menu('Catégories');
+  await page.getByRole('tab', { name: 'Familles' }).click();
+  const family = page.getByRole('switch', { name: 'Catégorie Leurres active' });
+  await toggle(family, false);
+  await expect(family).toBeChecked();
+
+  expect(messages).toEqual([
+    '9 produits publiés de cette marque seront masqués de la boutique. Continuer ?',
+    '9 produits publiés de cette marque seront masqués de la boutique. Continuer ?',
+    '5 produits publiés de cette catégorie seront masqués de la boutique. Continuer ?',
+  ]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
   );
 });

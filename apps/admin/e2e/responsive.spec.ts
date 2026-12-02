@@ -52,7 +52,7 @@ for (const width of CHECKED_WIDTHS) {
 
       test('formulaires de marque et de caractéristique', async ({ page }) => {
         await open(page, '/marques', 'Marques');
-        await page.getByRole('button', { name: 'Modifier Shimano' }).click();
+        await page.getByRole('button', { name: 'Modifier Akami' }).click();
         await check(page, width, 'formulaire de marque');
         await page.keyboard.press('Escape');
 
@@ -82,12 +82,12 @@ for (const width of CHECKED_WIDTHS) {
 
         await page
           .getByRole('link', {
-            name: 'Modifier Canne surfcasting Démo Horizon',
+            name: 'Modifier Canne surfcasting Alcedo Ocean',
           })
           .click();
         await expect(
           page.getByRole('heading', {
-            name: 'Canne surfcasting Démo Horizon',
+            name: 'Canne surfcasting Alcedo Ocean',
           }),
         ).toBeVisible();
         if (width < 1024) {
@@ -120,16 +120,16 @@ for (const width of CHECKED_WIDTHS) {
         await expect(page.getByText(/^Valeur du stock/)).toBeVisible();
         await check(page, width, 'état du stock');
         await page
-          .getByRole('button', { name: /^Corriger Moulinet Démo Mer/ })
+          .getByRole('button', { name: /^Corriger Moulinet Alcedo Sea 4000/ })
           .first()
           .click();
         await check(page, width, 'panneau de correction');
         await page.keyboard.press('Escape');
 
         await page.getByRole('tab', { name: 'Réception' }).click();
-        await page.getByLabel(/^Ajouter un produit/).fill('combinaison');
+        await page.getByLabel(/^Ajouter un produit/).fill('turlutte');
         await page
-          .getByRole('button', { name: /^Ajouter Combinaison/ })
+          .getByRole('button', { name: /^Ajouter Turlutte/ })
           .first()
           .click();
         await check(page, width, 'réception');

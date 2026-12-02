@@ -34,8 +34,13 @@ export class PublicCacheInterceptor implements NestInterceptor {
         return body;
       }),
       catchError((error) => {
-        if (error instanceof NotFoundException)
-          reply.header('Cache-Control', 'public, max-age=30');
+        // Une panne ou un refus ne doit rester dans aucun cache.
+        reply.header(
+          'Cache-Control',
+          error instanceof NotFoundException
+            ? 'public, max-age=30'
+            : 'no-store',
+        );
         return throwError(() => error);
       }),
     );

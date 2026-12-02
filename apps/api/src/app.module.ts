@@ -20,6 +20,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { ProductsModule } from './products/products.module.js';
 import { PublicCatalogModule } from './public-catalog/public-catalog.module.js';
 import { StockModule } from './stock/stock.module.js';
+import { SearchModule } from './search/search.module.js';
 
 @Module({
   imports: [
@@ -52,6 +53,7 @@ import { StockModule } from './stock/stock.module.js';
     AttributesModule,
     StockModule,
     ExcelModule,
+    SearchModule,
   ],
   providers: [
     // L'ordre compte : débit par IP, CSRF, authentification, débit par
