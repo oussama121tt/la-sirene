@@ -93,8 +93,8 @@ export interface AdjustmentInput {
   variantId: string;
   motif: Motif;
   note?: string;
-  delta?: number;
-  counted?: number;
+  /** La quantité réellement présente : l'API calcule l'écart. */
+  counted: number;
 }
 
 const ROOT = '/api/admin/stock';
@@ -108,6 +108,8 @@ const send = (path: string, key: string, body: unknown) =>
 export const stockApi = {
   variants: (query: URLSearchParams) =>
     api<Page<StockItem>>(`${ROOT}/variants?${query}`),
+  variant: (id: string) =>
+    api<StockItem>(`${ROOT}/variants/${encodeURIComponent(id)}`),
   lookup: (code: string) =>
     api<StockItem>(`${ROOT}/lookup?code=${encodeURIComponent(code)}`),
   movements: (query: URLSearchParams) =>
@@ -127,8 +129,10 @@ export const stockApi = {
 const NOTIFICATIONS = '/api/admin/notifications';
 
 export const notificationsApi = {
-  list: (page: number) =>
-    api<Page<Notification>>(`${NOTIFICATIONS}?page=${page}`),
+  list: (page: number, pageSize?: number) =>
+    api<Page<Notification>>(
+      `${NOTIFICATIONS}?page=${page}${pageSize ? `&pageSize=${pageSize}` : ''}`,
+    ),
   unreadCount: () => api<{ count: number }>(`${NOTIFICATIONS}/unread-count`),
   read: (id: string) =>
     api(`${NOTIFICATIONS}/${encodeURIComponent(id)}/read`, { method: 'PATCH' }),

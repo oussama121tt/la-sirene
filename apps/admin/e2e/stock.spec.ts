@@ -73,7 +73,7 @@ test.afterAll(async () => {
 });
 
 const tab = (name: string) => page.getByRole('tab', { name, exact: true });
-const bell = () => page.getByRole('link', { name: /^Notifications/ });
+const bell = () => page.getByRole('button', { name: /^Notifications/ });
 const lines = () => page.getByRole('list', { name: 'Lignes de la réception' });
 
 const unread = async () =>
@@ -201,7 +201,7 @@ test('correction par comptage sous le seuil, puis la cloche', async () => {
   // Une première alerte, sur la tresse.
   await page.getByLabel(/^Rechercher/).fill('turlutte sele');
   await page.getByRole('button', { name: `Corriger ${SPOOL}` }).click();
-  await sheet.getByLabel('Quantité comptée').fill('1');
+  await sheet.getByLabel('Stock réel').fill('1');
   await sheet
     .getByRole('button', { name: 'Enregistrer la correction' })
     .click();
@@ -210,7 +210,7 @@ test('correction par comptage sous le seuil, puis la cloche', async () => {
 
   await page.getByLabel(/^Rechercher/).fill('sac akami');
   await page.getByRole('button', { name: `Corriger ${SINGLE}` }).click();
-  await sheet.getByLabel('Quantité comptée').fill('2');
+  await sheet.getByLabel('Stock réel').fill('2');
   await expect(sheet).toContainText('17 → 2 (−15)');
 
   // Plus de 10 unités d'écart : confirmation demandée.
@@ -243,25 +243,100 @@ test('historique de la réception et de la correction', async () => {
   await expect(list).toContainText('+2');
 });
 
-test('notification : lien vers la fiche, puis « marquer comme lu »', async () => {
+test('cloche : un panneau des dernières notifications, sans rien marquer comme lu', async () => {
+  const before = await unread();
+  expect(before).toBeGreaterThanOrEqual(2);
+  await bell().click();
+  await expect(bell()).toHaveAttribute('aria-expanded', 'true');
+  const panel = page.getByRole('dialog', { name: 'Notifications' });
+  await expect(panel).toBeVisible();
+  const items = panel
+    .getByRole('list', { name: 'Dernières notifications' })
+    .getByRole('listitem');
+  // Cinq au plus, les non lues en tête et mises en valeur.
+  expect(await items.count()).toBeLessThanOrEqual(5);
+  await expect(items.first()).toContainText(`Stock bas : ${SINGLE}`);
+  await expect(items.first()).toContainText('Nouvelle');
+  await expect(items.first()).toContainText('à l’instant');
+  // Chaque notification propose « Ajuster le stock » puis la fiche.
+  await expect(
+    items.first().getByRole('link', { name: 'Ajuster le stock' }),
+  ).toBeVisible();
+  await expect(
+    items.first().getByRole('link', { name: 'Voir la fiche produit' }),
+  ).toBeVisible();
+  // Ouvrir le panneau n'a rien marqué comme lu.
+  await expect.poll(unread).toBe(before);
+  // Pas de défilement horizontal du panneau, boutons de 44 px.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+  const link = (await items
+    .first()
+    .getByRole('link', { name: 'Ajuster le stock' })
+    .boundingBox())!;
+  expect(Math.round(link.height)).toBeGreaterThanOrEqual(44);
+
+  // Échap ferme et rend le focus à la cloche.
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(bell()).toHaveAttribute('aria-expanded', 'false');
+  await expect(bell()).toBeFocused();
+  // Un toucher sur le fond ferme aussi.
+  await bell().click();
+  await expect(panel).toBeVisible();
+  await page.mouse.click(195, 40);
+  await expect(panel).toBeHidden();
+  await expect.poll(unread).toBe(before);
+});
+
+test('alerte de stock : « Ajuster le stock » ouvre la correction de la variante', async () => {
   const before = await unread();
   await bell().click();
+  const panel = page.getByRole('dialog', { name: 'Notifications' });
+  const item = panel
+    .getByRole('listitem')
+    .filter({ hasText: `Stock bas : ${SINGLE}` });
+  await item.getByRole('link', { name: 'Ajuster le stock' }).click();
+  await expect(page).toHaveURL(/\/stock\?variante=/);
+  const sheet = page.getByRole('dialog', { name: 'Corriger le stock' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet).toContainText(SINGLE);
+  await expect(sheet).toContainText('Stock actuel : 2');
+  await expect(sheet.getByLabel('Stock réel')).toBeVisible();
+  // Le clic a marqué la notification comme lue ; la ligne est mise en évidence.
+  await expect.poll(unread).toBe(before - 1);
+  await sheet.getByRole('button', { name: 'Fermer' }).click();
+  await expect(page.getByRole('listitem', { name: SINGLE })).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+});
+
+test('notifications : tout marquer comme lu, puis la fiche produit', async () => {
+  await bell().click();
+  await page
+    .getByRole('dialog', { name: 'Notifications' })
+    .getByRole('link', { name: 'Voir toutes les notifications' })
+    .click();
   await expect(page).toHaveURL('/notifications');
+  const before = await unread();
   const items = page
     .getByRole('list', { name: 'Notifications' })
     .getByRole('listitem');
-  // Non lues d'abord, la plus récente en tête.
-  await expect(items.first()).toContainText(`Stock bas : ${SINGLE}`);
-  // Une fois lue, elle descend : on la suit par son texte.
-  const item = items.filter({ hasText: `Stock bas : ${SINGLE}` });
-  await item.getByRole('button', { name: 'Marquer comme lu' }).click();
-  await expect(item).toContainText('lue');
-  await expect.poll(unread).toBe(before - 1);
-
+  const unreadOnes = items.filter({ hasText: 'Nouvelle' });
+  if (before > 0) {
+    await unreadOnes
+      .first()
+      .getByRole('button', { name: 'Marquer comme lu' })
+      .click();
+    await expect.poll(unread).toBe(before - 1);
+  }
   await page.getByRole('button', { name: 'Tout marquer comme lu' }).click();
   await expect.poll(unread).toBe(0);
 
-  await item.getByRole('link', { name: 'Voir le produit' }).click();
+  const item = items.filter({ hasText: `Stock bas : ${SINGLE}` });
+  await item.getByRole('link', { name: 'Voir la fiche produit' }).click();
   await expect(
     page.getByRole('heading', { level: 1, name: 'Sac Akami Tackle Bag' }),
   ).toBeVisible();
@@ -273,8 +348,7 @@ test('depuis la fiche : corriger et voir l’historique', async () => {
     .click();
   await page.getByRole('button', { name: /^Corriger le stock de/ }).click();
   const sheet = page.getByRole('dialog', { name: 'Corriger le stock' });
-  await sheet.getByLabel('Ajouter / retirer').check();
-  await sheet.getByLabel(/^Quantité à ajouter/).fill('-1');
+  await sheet.getByLabel('Stock réel').fill('1');
   await sheet.getByLabel('Motif', { exact: true }).selectOption('BREAKAGE');
   await expect(sheet).toContainText('2 → 1 (−1)');
   await sheet

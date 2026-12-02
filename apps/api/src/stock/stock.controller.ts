@@ -5,6 +5,7 @@ import {
   Headers,
   HttpCode,
   HttpStatus,
+  Param,
   Post,
   Query,
   Req,
@@ -43,6 +44,11 @@ export class StockController {
   @Get('variants')
   variants(@Query() query: StockQueryDto, @Req() request: AdminRequest) {
     return this.reads.variants(query, request.auth!.user.role);
+  }
+
+  @Get('variants/:id')
+  variant(@Param('id') id: string, @Req() request: AdminRequest) {
+    return this.reads.variant(id, request.auth!.user.role);
   }
 
   @Get('lookup')

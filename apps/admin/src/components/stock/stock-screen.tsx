@@ -4,7 +4,7 @@
 // réception en cours n'est pas perdue en consultant l'historique).
 import { cn } from '@la-sirene/ui/cn';
 import { useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAdmin } from '../auth-gate';
 import { History, type HistoryTarget } from './history';
 import { Reception } from './reception';
@@ -33,9 +33,22 @@ export function StockScreen() {
   const [visited, setVisited] = useState<Tab[]>([tab]);
   const [version, setVersion] = useState(0);
   const variantId = params.get('variante');
-  const initial: HistoryTarget | null = variantId
-    ? { variantId, name: params.get('nom') ?? 'Variante choisie' }
-    : null;
+  // « variante » désigne l'historique d'une variante (onglet Historique) ou,
+  // pour une alerte, la variante à corriger (onglet État du stock).
+  const history = requested === 'historique';
+  const initial: HistoryTarget | null =
+    variantId && history
+      ? { variantId, name: params.get('nom') ?? 'Variante choisie' }
+      : null;
+
+  // Un lien d'alerte (/stock?variante=…) ramène à l'état du stock, même si
+  // l'écran était déjà ouvert sur un autre onglet.
+  useEffect(() => {
+    if (variantId && !history) {
+      setTab('etat');
+      setVisited((list) => (list.includes('etat') ? list : [...list, 'etat']));
+    }
+  }, [variantId, history]);
 
   function open(next: Tab) {
     setTab(next);
@@ -97,6 +110,7 @@ export function StockScreen() {
                 canOperate={canOperate}
                 admin={admin}
                 version={version}
+                focusId={history ? null : variantId}
               />
             ) : value === 'reception' ? (
               <Reception

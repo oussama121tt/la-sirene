@@ -742,6 +742,15 @@ describe('Stock (e2e)', () => {
       expect(found.body).toMatchObject({ variantId: low.id, stock: 2 });
       await admin.get(`${STOCK}/lookup?code=sku-${count}`).expect(200);
       await admin.get(`${STOCK}/lookup?code=SKU-`).expect(404);
+
+      // Le lien d'une alerte : une variante par son identifiant.
+      const byId = await admin.get(`${STOCK}/variants/${low.id}`).expect(200);
+      expect(byId.body).toMatchObject({ variantId: low.id, stock: 2 });
+      await admin.get(`${STOCK}/variants/inconnue`).expect(404);
+      const prep = await others.PREPARATION.get(
+        `${STOCK}/variants/${low.id}`,
+      ).expect(200);
+      expect(prep.body.costPrice).toBeUndefined();
     });
 
     it('filtre et pagine l’historique', async () => {

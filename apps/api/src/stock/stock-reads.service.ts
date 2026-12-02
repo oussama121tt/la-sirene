@@ -89,6 +89,15 @@ export class StockReadsService {
     return { items: await this.items(ids, role), total, page, pageSize };
   }
 
+  /** Une variante par son identifiant : le lien d'une alerte de stock. */
+  async variant(id: string, role: AdminRole) {
+    const [item] = await this.items([id], role);
+    if (!item) {
+      throw new NotFoundException('Variante introuvable.');
+    }
+    return item;
+  }
+
   /** Code-barres ou SKU exact : le scanner. */
   async lookup(code: string, role: AdminRole) {
     const variant = await this.prisma.productVariant.findFirst({

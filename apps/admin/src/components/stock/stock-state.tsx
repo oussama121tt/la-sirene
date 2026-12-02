@@ -2,6 +2,7 @@
 
 // Onglet « État du stock ».
 import { Button } from '@la-sirene/ui/button';
+import { cn } from '@la-sirene/ui/cn';
 import { Input } from '@la-sirene/ui/input';
 import { Skeleton } from '@la-sirene/ui/skeleton';
 import Link from 'next/link';
@@ -47,10 +48,13 @@ export function StockState({
   admin,
   /** Change après une opération faite ailleurs : la liste est relue. */
   version,
+  /** Une alerte de stock : la variante est mise en évidence et corrigeable. */
+  focusId = null,
 }: {
   canOperate: boolean;
   admin: boolean;
   version: number;
+  focusId?: string | null;
 }) {
   const desktop = useIsDesktop();
   const [search, setSearch] = useState('');
@@ -71,7 +75,39 @@ export function StockState({
   const [success, setSuccess] = useState<string | null>(null);
   const [target, setTarget] = useState<AdjustTarget | null>(null);
   const [reload, setReload] = useState(0);
+  const [highlight, setHighlight] = useState<string | null>(null);
   const sequence = useRef(0);
+
+  // Depuis une alerte : la liste se limite à la variante, qui s'ouvre en
+  // correction.
+  useEffect(() => {
+    if (!focusId) {
+      return;
+    }
+    stockApi.variant(focusId).then(
+      (item) => {
+        setSearch(item.sku);
+        setApplied(item.sku);
+        setHighlight(item.variantId);
+        if (canOperate) {
+          setTarget({
+            variantId: item.variantId,
+            name: variantName(item),
+            stock: item.stock,
+          });
+        }
+      },
+      (cause: unknown) => setError(errorMessage(cause)),
+    );
+  }, [focusId, canOperate]);
+
+  useEffect(() => {
+    if (highlight && items) {
+      document
+        .getElementById(`variante-${highlight}`)
+        ?.scrollIntoView?.({ block: 'center' });
+    }
+  }, [highlight, items]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -276,8 +312,15 @@ export function StockState({
           {items.map((item) => (
             <li
               key={item.variantId}
+              id={`variante-${item.variantId}`}
               aria-label={variantName(item)}
-              className="min-w-0 space-y-2 rounded-ui border border-line bg-white p-3"
+              aria-current={item.variantId === highlight ? 'true' : undefined}
+              className={cn(
+                'min-w-0 space-y-2 rounded-ui border bg-white p-3',
+                item.variantId === highlight
+                  ? 'border-2 border-brand-orange-dark bg-brand-orange-dark/5'
+                  : 'border-line',
+              )}
             >
               <div className="flex gap-3">
                 <Photo item={item} />
@@ -312,8 +355,13 @@ export function StockState({
             {items.map((item) => (
               <tr
                 key={item.variantId}
+                id={`variante-${item.variantId}`}
                 aria-label={variantName(item)}
-                className="border-b border-line align-top"
+                aria-current={item.variantId === highlight ? 'true' : undefined}
+                className={cn(
+                  'border-b border-line align-top',
+                  item.variantId === highlight && 'bg-brand-orange-dark/10',
+                )}
               >
                 <td className="p-2">
                   <div className="flex gap-2">
