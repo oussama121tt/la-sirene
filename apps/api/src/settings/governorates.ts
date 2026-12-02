@@ -1,0 +1,28 @@
+// Les 24 gouvernorats de Tunisie, par ordre alphabétique français (la boutique
+// en garde la même liste pour son formulaire de livraison).
+export const GOVERNORATES: readonly string[] = [
+  'Ariana',
+  'Béja',
+  'Ben Arous',
+  'Bizerte',
+  'Gabès',
+  'Gafsa',
+  'Jendouba',
+  'Kairouan',
+  'Kasserine',
+  'Kébili',
+  'Le Kef',
+  'La Manouba',
+  'Mahdia',
+  'Médenine',
+  'Monastir',
+  'Nabeul',
+  'Sfax',
+  'Sidi Bouzid',
+  'Siliana',
+  'Sousse',
+  'Tataouine',
+  'Tozeur',
+  'Tunis',
+  'Zaghouan',
+].sort((a, b) => a.localeCompare(b, 'fr'));
