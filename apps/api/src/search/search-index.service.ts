@@ -1,13 +1,7 @@
 // L'index Meilisearch : réglages, boîte d'envoi et reconstruction. La boîte
 // d'envoi (table SearchOutbox) est remplie par des déclencheurs de la base,
 // dans la même transaction que l'écriture.
-import {
-  Injectable,
-  Logger,
-  OnModuleDestroy,
-  OnModuleInit,
-  Optional,
-} from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Meilisearch, type Index } from 'meilisearch';
 import { CacheInvalidationService } from '../cache-invalidation/cache-invalidation.service.js';
@@ -17,18 +11,16 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { buildDocuments, type SearchDocument } from './search.documents.js';
 import { indexSettings } from './search.settings.js';
 
-const EVERY_MS = 5_000;
 const BATCH = 200;
 /** Pour qu'une panne ne laisse pas les visiteurs attendre. */
 const REQUEST_TIMEOUT_MS = 5_000;
 const TASK_TIMEOUT_MS = 60_000;
 
 @Injectable()
-export class SearchIndexService implements OnModuleInit, OnModuleDestroy {
+export class SearchIndexService {
   private readonly logger = new Logger(SearchIndexService.name);
   private readonly client: Meilisearch;
   private readonly uid: string;
-  private timer: ReturnType<typeof setInterval> | undefined;
   /** Caractéristiques déjà déclarées à l'index ; null : à (re)faire. */
   private applied: string[] | null = null;
   private flushing: Promise<boolean> | null = null;
@@ -46,24 +38,6 @@ export class SearchIndexService implements OnModuleInit, OnModuleDestroy {
       timeout: REQUEST_TIMEOUT_MS,
     });
     this.uid = config.get('MEILI_INDEX', { infer: true }) ?? 'products';
-  }
-
-  onModuleInit() {
-    // Les tests appellent flush() eux-mêmes ; la reconstruction aussi. Le
-    // serveur des tests de bout en bout (SEARCH_AUTORUN=1) tourne comme en vrai.
-    if (
-      (process.env.NODE_ENV === 'test' && process.env.SEARCH_AUTORUN !== '1') ||
-      process.env.SEARCH_REINDEX_MODE === '1'
-    ) {
-      return;
-    }
-    this.timer = setInterval(() => void this.flush(), EVERY_MS);
-    this.timer.unref();
-    void this.flush();
-  }
-
-  onModuleDestroy() {
-    clearInterval(this.timer);
   }
 
   index(): Index<SearchDocument> {

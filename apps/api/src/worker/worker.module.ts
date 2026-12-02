@@ -1,0 +1,30 @@
+// Le processus de tâches de fond : le même code que l'API, sans serveur HTTP.
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { CacheInvalidationModule } from '../cache-invalidation/cache-invalidation.module.js';
+import { validateEnv } from '../config/env.validation.js';
+import { JobsModule } from '../jobs/jobs.module.js';
+import { JobsWorker } from '../jobs/jobs.worker.js';
+import { PurgeService } from '../jobs/purge.service.js';
+import { MediaModule } from '../media/media.module.js';
+import { PrismaModule } from '../prisma/prisma.module.js';
+import { SearchModule } from '../search/search.module.js';
+import { StockModule } from '../stock/stock.module.js';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      validate: validateEnv,
+      envFilePath: process.env.NODE_ENV === 'test' ? '.env.test' : '.env',
+    }),
+    PrismaModule,
+    CacheInvalidationModule,
+    MediaModule,
+    JobsModule,
+    SearchModule,
+    StockModule,
+  ],
+  providers: [PurgeService, JobsWorker],
+})
+export class WorkerModule {}

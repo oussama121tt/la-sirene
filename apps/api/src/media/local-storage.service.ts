@@ -1,4 +1,11 @@
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
 import { StorageService } from './storage.service.js';
 
@@ -25,6 +32,34 @@ export class LocalStorageService extends StorageService {
 
   async delete(key: string) {
     await rm(this.path(key), { force: true });
+  }
+
+  async list() {
+    const found: { key: string; modifiedAt: Date }[] = [];
+    const walk = async (directory: string) => {
+      let entries;
+      try {
+        entries = await readdir(directory, { withFileTypes: true });
+      } catch {
+        return; // Dossier absent : rien n'est rangé.
+      }
+      for (const entry of entries) {
+        const path = resolve(directory, entry.name);
+        if (entry.isDirectory()) {
+          await walk(path);
+        } else if (entry.isFile()) {
+          found.push({
+            key: path
+              .slice(this.root.length + 1)
+              .split(sep)
+              .join('/'),
+            modifiedAt: (await stat(path)).mtime,
+          });
+        }
+      }
+    };
+    await walk(this.root);
+    return found;
   }
 
   url(key: string) {

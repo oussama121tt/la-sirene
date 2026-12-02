@@ -27,7 +27,7 @@ cp apps/boutique/.env.example apps/boutique/.env.local
 docker compose up -d
 pnpm --filter api db:migrate
 pnpm --filter api admin:create                        # premier administrateur
-pnpm dev                                              # les trois applications
+pnpm dev                                              # API, worker, boutique et admin
 ```
 
 Ouvrir les adresses avec `localhost`, pas `127.0.0.1` : l'API n'autorise que ces
