@@ -27,6 +27,35 @@ for (const width of CHECKED_WIDTHS) {
       }
     });
 
+    test('listes avec filtres actifs et panneau ouvert', async ({ page }) => {
+      for (const path of [
+        '/categorie/leurres?subfamily=turluttes&brand=sele&f.taille=2.5-3',
+        '/categorie/nom-tres-long',
+        '/marque/akami?inStock=true',
+        '/promos?sort=price_asc',
+      ]) {
+        await page.goto(path);
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        await check(page, width, path);
+      }
+      await page.goto('/categorie/leurres');
+      if (width < 1024) {
+        await page.getByRole('button', { name: /^Filtres/ }).click();
+        const panel = page.getByRole('dialog', { name: 'Filtres' });
+        await expect(panel).toBeVisible();
+        for (const group of ['Sous-famille', 'Marque', 'Prix', 'Taille']) {
+          await panel.locator('summary', { hasText: group }).click();
+        }
+        await check(page, width, 'panneau de filtres');
+      } else {
+        const aside = page.getByRole('complementary', { name: 'Filtres' });
+        for (const group of ['Sous-famille', 'Marque', 'Prix', 'Taille']) {
+          await aside.locator('summary', { hasText: group }).click();
+        }
+        await check(page, width, 'colonne de filtres');
+      }
+    });
+
     test('menu et chat', async ({ page }) => {
       await page.goto('/');
       for (const [button, dialog] of [

@@ -96,9 +96,37 @@ export type BrandsData = {
   slug: string;
   logoUrl: Record<string, string> | null;
 }[];
+export interface FacetEntry {
+  slug: string;
+  name: string;
+  count: number;
+}
+export interface AttributeFacet {
+  key: string;
+  label: string;
+  /** NUMBER, BOOLEAN, SELECT, MULTISELECT ou TEXT. */
+  type: string;
+  unit: string | null;
+  decimals: number;
+  /** Pour les nombres : l'étendue réelle. */
+  min?: number | null;
+  max?: number | null;
+  /** Pour le reste : les choix présents, comptés. */
+  options?: { value: string; count: number }[];
+}
+export interface Facets {
+  brands: FacetEntry[];
+  techniques: FacetEntry[];
+  subfamilies: FacetEntry[];
+  priceMin: string | null;
+  priceMax: string | null;
+  attributes: AttributeFacet[];
+}
 export interface SearchData {
   items: ProductCardData[];
   total: number;
   page: number;
   limit: number;
+  /** Absentes quand la demande porte facets=false. */
+  facets?: Facets | null;
 }
