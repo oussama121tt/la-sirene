@@ -10,6 +10,7 @@ export const JOB = {
   purgeImages: 'purge.images-orphelines',
   purgePreviews: 'purge.apercus-d-import',
   email: 'email.envoi',
+  notificationEmails: 'notifications.e-mails',
 } as const;
 
 export type JobName = (typeof JOB)[keyof typeof JOB];
@@ -85,6 +86,15 @@ export const JOBS: JobDefinition[] = [
     retryDelay: 60,
     retryDelayMax: HOUR,
     expireInSeconds: 600,
+  },
+  {
+    name: JOB.notificationEmails,
+    // Chaque minute : une alerte part au plus une minute après sa création.
+    cron: '* * * * *',
+    retryLimit: 3,
+    retryDelay: 30,
+    retryDelayMax: HOUR,
+    expireInSeconds: 120,
   },
   {
     name: JOB.email,

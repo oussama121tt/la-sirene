@@ -14,6 +14,7 @@ import {
 } from './jobs.constants.js';
 import { EmailDeliveryService } from '../email/email-delivery.service.js';
 import type { EmailJob } from '../email/email.service.js';
+import { NotificationEmailsService } from '../stock/notification-emails.service.js';
 import { PurgeService } from './purge.service.js';
 
 @Injectable()
@@ -27,6 +28,7 @@ export class JobsWorker implements OnApplicationBootstrap {
     private readonly alerts: StockAlertsService,
     private readonly purge: PurgeService,
     private readonly email: EmailDeliveryService,
+    private readonly notificationEmails: NotificationEmailsService,
   ) {}
 
   async onApplicationBootstrap() {
@@ -59,6 +61,7 @@ export class JobsWorker implements OnApplicationBootstrap {
       [JOB.purgeImages]: () => this.purge.orphanImages(),
       [JOB.purgePreviews]: () => this.purge.importPreviews(),
       [JOB.email]: (data: EmailJob) => this.email.deliver(data),
+      [JOB.notificationEmails]: () => this.notificationEmails.run(),
     };
   }
 

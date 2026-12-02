@@ -1,0 +1,184 @@
+// Réglages de la boutique : API publique en cache, écriture réservée à ADMIN.
+import { NestFastifyApplication } from '@nestjs/platform-fastify';
+import request from 'supertest';
+import { CacheInvalidationService } from '../src/cache-invalidation/cache-invalidation.service.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { createClient, createUser, ORIGIN } from './admin-helpers.js';
+import { createTestApp } from './create-test-app.js';
+
+const valid = (updatedAt: string, extra: object = {}) => ({
+  name: 'La Sirène',
+  phone: '22 345 678',
+  address: 'Rue du Port, Sfax',
+  hours: 'Lun–Sam, 9 h – 18 h',
+  deliveryTimes: 'Livraison en 2 à 4 jours.',
+  returnsPolicy: 'Retour sous 7 jours.',
+  about: 'Boutique de pêche.',
+  defaultFee: '7.000',
+  freeAbove: '150.000',
+  feePerGovernorate: { Tunis: '5.000', Sfax: '9.000' },
+  emailOrderReceived: true,
+  emailOrderShipped: true,
+  emailOrderCancelled: false,
+  adminAlertEmail: 'Alertes@Example.com',
+  updatedAt,
+  ...extra,
+});
+
+describe('Réglages de la boutique', () => {
+  let app: NestFastifyApplication;
+  let prisma: PrismaService;
+  let admin: Awaited<ReturnType<typeof createClient>>;
+
+  const put = (client: typeof admin, body: object) =>
+    client.agent
+      .put('/api/admin/settings')
+      .set('Origin', ORIGIN)
+      .set('X-CSRF-Token', client.csrfToken)
+      .send(body);
+
+  const stamp = async () =>
+    (await admin.get('/api/admin/settings').expect(200)).body
+      .updatedAt as string;
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    prisma = app.get(PrismaService);
+    await prisma.shopSettings.deleteMany();
+    admin = await createClient(app);
+    await admin.login((await createUser(prisma)).email).expect(200);
+  });
+
+  afterAll(async () => {
+    await prisma.shopSettings.deleteMany();
+    await app.close();
+  });
+
+  it('publie des réglages par défaut, sans rien d’interne', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/api/settings')
+      .expect(200);
+    expect(res.body).toEqual({
+      name: 'La Sirène',
+      phone: null,
+      address: null,
+      hours: null,
+      deliveryTimes: null,
+      returnsPolicy: null,
+      about: null,
+      shipping: { defaultFee: null, freeAbove: null, perGovernorate: {} },
+    });
+    expect(res.headers['cache-control']).toMatch(/max-age|s-maxage/);
+  });
+
+  it('l’administrateur modifie, la boutique lit, le cache est prévenu', async () => {
+    const invalidate = vi.spyOn(
+      app.get(CacheInvalidationService),
+      'invalidate',
+    );
+    const res = await put(admin, valid(await stamp())).expect(200);
+    expect(res.body).toMatchObject({
+      phone: '+21622345678',
+      defaultFee: '7.000',
+      freeAbove: '150.000',
+      feePerGovernorate: { Sfax: '9.000', Tunis: '5.000' },
+      emailOrderCancelled: false,
+      adminAlertEmail: 'alertes@example.com',
+    });
+    expect(invalidate).toHaveBeenCalledWith('settings');
+
+    const publicView = (
+      await request(app.getHttpServer()).get('/api/settings').expect(200)
+    ).body;
+    expect(publicView).toMatchObject({
+      phone: '+21622345678',
+      address: 'Rue du Port, Sfax',
+      shipping: {
+        defaultFee: '7.000',
+        freeAbove: '150.000',
+        perGovernorate: { Sfax: '9.000', Tunis: '5.000' },
+      },
+    });
+    // Rien d'interne dans la réponse publique.
+    expect(JSON.stringify(publicView)).not.toMatch(/alertes@|email|updatedAt/i);
+    invalidate.mockRestore();
+  });
+
+  it('refuse une modification périmée (409)', async () => {
+    const old = await stamp();
+    await put(admin, valid(old, { about: 'Nouvelle version' })).expect(200);
+    const res = await put(admin, valid(old, { about: 'Écrasement' })).expect(
+      409,
+    );
+    expect(res.body.code).toBe('STALE');
+  });
+
+  it('un champ vide est absent : il n’est pas affiché', async () => {
+    await put(
+      admin,
+      valid(await stamp(), {
+        address: '  ',
+        hours: '',
+        phone: '',
+        defaultFee: '',
+        freeAbove: null,
+        feePerGovernorate: null,
+        adminAlertEmail: '',
+      }),
+    ).expect(200);
+    const view = (await request(app.getHttpServer()).get('/api/settings')).body;
+    expect(view).toMatchObject({
+      address: null,
+      hours: null,
+      phone: null,
+      shipping: { defaultFee: null, freeAbove: null, perGovernorate: {} },
+    });
+  });
+
+  it.each([
+    ['numéro non tunisien', { phone: '+33 6 12 34 56 78' }],
+    ['frais avec une virgule', { defaultFee: '7,000' }],
+    ['frais négatifs', { defaultFee: '-1' }],
+    ['frais trop précis', { defaultFee: '7.0001' }],
+    ['gouvernorat inconnu', { feePerGovernorate: { Atlantide: '5.000' } }],
+    ['frais de gouvernorat invalide', { feePerGovernorate: { Tunis: 'cinq' } }],
+    ['e-mail invalide', { adminAlertEmail: 'pas un e-mail' }],
+    ['nom absent', { name: '' }],
+    ['texte démesuré', { about: 'a'.repeat(4001) }],
+    ['booléen invalide', { emailOrderShipped: 'oui' }],
+    ['champ inconnu', { role: 'ADMIN' }],
+  ])('refuse : %s', async (_, extra) => {
+    await put(admin, valid(await stamp(), extra)).expect(400);
+  });
+
+  it('garde le texte brut : le HTML n’est jamais interprété, les contrôles sont retirés', async () => {
+    await put(
+      admin,
+      valid(await stamp(), {
+        about: '  <b>Gras</b>\u0000\r\n<script>x</script> ',
+      }),
+    ).expect(200);
+    const { about } = (await request(app.getHttpServer()).get('/api/settings'))
+      .body;
+    expect(about).toBe('<b>Gras</b>\n<script>x</script>');
+  });
+
+  it('le journal ne garde pas l’e-mail de l’équipe', async () => {
+    const log = await prisma.auditLog.findFirstOrThrow({
+      where: { action: 'settings.update' },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(JSON.stringify(log)).not.toContain('@example.com');
+    expect(log).toMatchObject({ entity: 'ShopSettings', entityId: 'shop' });
+  });
+
+  it('seul ADMIN lit et modifie (les autres rôles : 403, sans session : 401)', async () => {
+    for (const role of ['CATALOG', 'PREPARATION', 'SUPPORT'] as const) {
+      const client = await createClient(app);
+      await client.login((await createUser(prisma, role)).email).expect(200);
+      await client.get('/api/admin/settings').expect(403);
+      await put(client, valid(await stamp())).expect(403);
+    }
+    await request(app.getHttpServer()).get('/api/admin/settings').expect(401);
+  });
+});
