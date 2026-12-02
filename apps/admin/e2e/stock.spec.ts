@@ -336,6 +336,13 @@ test('notifications : tout marquer comme lu, puis la fiche produit', async () =>
   await expect.poll(unread).toBe(0);
 
   const item = items.filter({ hasText: `Stock bas : ${SINGLE}` });
+  // Les alertes du catalogue de démonstration remplissent plusieurs pages.
+  await expect(async () => {
+    if (!(await item.count())) {
+      await page.getByRole('button', { name: 'Afficher plus' }).click();
+    }
+    expect(await item.count()).toBeGreaterThan(0);
+  }).toPass();
   await item.getByRole('link', { name: 'Voir la fiche produit' }).click();
   await expect(
     page.getByRole('heading', { level: 1, name: 'Sac Akami Tackle Bag' }),
