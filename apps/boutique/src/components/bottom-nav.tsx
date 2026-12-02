@@ -19,6 +19,7 @@ export function BottomNav() {
           return (
             <li key={href}>
               <Link
+                prefetch={false}
                 href={href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(

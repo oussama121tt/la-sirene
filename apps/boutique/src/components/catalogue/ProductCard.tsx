@@ -77,7 +77,8 @@ export function ProductCard({
         {badge && (
           <span
             aria-hidden="true"
-            className="absolute top-2 left-2 rounded-ui bg-brand-orange-dark px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap text-white">
+            className="absolute top-2 left-2 rounded-ui bg-brand-orange-dark px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap text-white"
+          >
             {badge}
           </span>
         )}
@@ -91,6 +92,7 @@ export function ProductCard({
         )}
         <h3 className="line-clamp-2 text-base font-semibold text-ink">
           <Link
+            prefetch={false}
             href={href}
             className="after:absolute after:inset-0 focus-visible:outline-none"
           >

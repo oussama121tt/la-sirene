@@ -10,7 +10,17 @@ import { ImagesService } from '../src/media/images.service.js';
 import { StockService } from '../src/stock/stock.service.js';
 import type { StorageService } from '../src/media/storage.service.js';
 import { BRANDS, FAMILY_ATTRIBUTES } from './catalog-data.js';
+import { processImage } from '../src/media/image-processor.js';
+import { demoImage } from './demo-images.js';
 import { seedDemoProducts } from './demo-products.js';
+
+/** Dégradés des photos de catégories de démonstration. */
+const DEMO_COLORS: [string, string][] = [
+  ['#144e76', '#0d7b95'],
+  ['#0d7b95', '#01d0ce'],
+  ['#4b5563', '#0d7b95'],
+  ['#f59e0b', '#144e76'],
+];
 
 /** Dans l'ordre d'affichage. */
 export const CATEGORY_NAMES = {
@@ -76,6 +86,7 @@ async function seedAttributes(prisma: PrismaClient) {
  */
 export async function seed(prisma: PrismaClient, storage: StorageService) {
   const images = new ImagesService(storage);
+  let created = 0;
   for (const [type, names] of Object.entries(CATEGORY_NAMES)) {
     for (const [position, name] of names.entries()) {
       const slug = slugify(name);
@@ -97,8 +108,16 @@ export async function seed(prisma: PrismaClient, storage: StorageService) {
         },
       });
       if (!existing) {
+        // Une photo de démonstration, seulement à la création.
+        const [from, to] = DEMO_COLORS[created++ % DEMO_COLORS.length];
+        const photo = await processImage(await demoImage(from, to));
         await prisma.category.create({
-          data: { ...data, slug, parentId: parent?.id ?? null },
+          data: {
+            ...data,
+            slug,
+            parentId: parent?.id ?? null,
+            imageKey: await images.store('categories', photo),
+          },
         });
       }
     }

@@ -1,5 +1,11 @@
 // Les tests de bout en bout ne peuvent viser que leur base et leur index.
-import { assertE2eEnv, E2E_INDEX, loadE2eEnv } from './e2e-env.js';
+import { readFileSync } from 'node:fs';
+import {
+  assertE2eEnv,
+  E2E_INDEX,
+  E2E_REVALIDATE_SECRET,
+  loadE2eEnv,
+} from './e2e-env.js';
 
 const GOOD = {
   NODE_ENV: 'test',
@@ -16,6 +22,14 @@ describe('configuration des tests de bout en bout', () => {
     expect(env.DATABASE_URL).not.toMatch(/_test$/);
     expect(env.MEILI_INDEX).toBe('products_e2e');
     expect(env.UPLOAD_DIR).toMatch(/-e2e$/);
+  });
+
+  it('partage son secret avec la boutique de test', () => {
+    const shared = readFileSync(
+      new URL('../../../packages/config/e2e-env.ts', import.meta.url),
+      'utf8',
+    );
+    expect(shared).toContain(`'${E2E_REVALIDATE_SECRET}'`);
   });
 
   it('accepte une base locale « _e2e »', () => {

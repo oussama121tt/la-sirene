@@ -1,14 +1,8 @@
-export default function Home() {
-  return (
-    <section className="rounded-ui bg-brand-navy px-4 py-16 text-center text-white">
-      <h1 className="text-hero font-semibold">Bientôt en ligne</h1>
-      <p className="mt-4 text-lg">
-        Votre matériel de pêche en Tunisie, très bientôt ici.
-      </p>
-      <div
-        aria-hidden="true"
-        className="mx-auto mt-6 h-1 w-24 rounded-ui bg-brand-cyan"
-      />
-    </section>
-  );
+import { HomeSections } from '../components/home/home-sections';
+import { getHome } from '../lib/api';
+
+// Une seule requête au catalogue (mise en cache) ; rien n'est demandé de plus
+// par le navigateur au chargement.
+export default async function Home() {
+  return <HomeSections data={await getHome()} />;
 }

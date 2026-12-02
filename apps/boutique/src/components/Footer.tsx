@@ -27,6 +27,7 @@ export function Footer({ className }: FooterProps) {
         <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-3">
             <Link
+              prefetch={false}
               href="/"
               className="inline-flex min-h-11 items-center rounded-ui bg-white px-3 py-1 focus-visible:outline-white"
             >
@@ -42,6 +43,7 @@ export function Footer({ className }: FooterProps) {
               {FOOTER_LINKS.map(({ href, label }) => (
                 <li key={href}>
                   <Link
+                    prefetch={false}
                     href={href}
                     className="inline-flex min-h-11 items-center text-sm font-semibold text-white hover:opacity-80 focus-visible:outline-white"
                   >

@@ -8,10 +8,13 @@ export function CategoryCircle({
   src,
   alt = '',
   className,
+  priority = false,
 }: {
   src: string;
   alt?: string;
   className?: string;
+  /** La première image visible : chargée sans attendre. */
+  priority?: boolean;
 }) {
   return (
     <span
@@ -25,7 +28,8 @@ export function CategoryCircle({
         alt={alt}
         width={96}
         height={96}
-        loading="lazy"
+        loading={priority ? 'eager' : 'lazy'}
+        fetchPriority={priority ? 'high' : undefined}
         className="size-full rounded-full border-2 border-white object-cover"
       />
     </span>

@@ -1,24 +1,63 @@
-import type { CategoryData, CategoriesData, HomeData, ProductData, ProductsData } from './types';
+import type {
+  BrandsData,
+  CategoryData,
+  CategoriesData,
+  HomeData,
+  ProductData,
+  ProductsData,
+  SearchData,
+} from './types';
 
 if (typeof window !== 'undefined') {
   throw new Error('Les données du catalogue sont réservées au serveur.');
 }
 
-const base = process.env.API_INTERNAL_URL;
-if (!base) throw new Error('API_INTERNAL_URL manquante dans la configuration serveur de la boutique.');
+/** Le catalogue a répondu par une erreur ; une page 404 devient « introuvable ». */
+export class CatalogError extends Error {
+  constructor(readonly status: number) {
+    super(`Le catalogue a répondu avec une erreur (${status}).`);
+  }
+}
+
+/** Lue à la demande : la compilation n'a pas besoin de l'API. */
+function apiBase() {
+  const base = process.env.API_INTERNAL_URL;
+  if (!base)
+    throw new Error(
+      'API_INTERNAL_URL manquante dans la configuration serveur de la boutique.',
+    );
+  return base;
+}
 
 async function api<T>(path: string, tags: string[]): Promise<T> {
+  const base = apiBase();
   let response: Response;
   try {
-    response = await fetch(new URL(path, base), { signal: AbortSignal.timeout(5000), next: { revalidate: 300, tags: ['catalogue', ...tags] } });
+    response = await fetch(new URL(path, base), {
+      signal: AbortSignal.timeout(5000),
+      next: { revalidate: 300, tags: ['catalogue', ...tags] },
+    });
   } catch {
-    throw new Error('La boutique ne parvient pas à joindre le catalogue. Réessayez dans quelques instants.');
+    throw new Error(
+      'La boutique ne parvient pas à joindre le catalogue. Réessayez dans quelques instants.',
+    );
   }
-  if (!response.ok) throw new Error(`Le catalogue a répondu avec une erreur (${response.status}).`);
+  if (!response.ok) throw new CatalogError(response.status);
   return response.json() as Promise<T>;
 }
 export const getHome = () => api<HomeData>('/api/home', []);
 export const getCategories = () => api<CategoriesData>('/api/categories', []);
-export const getCategory = (slug: string) => api<CategoryData>(`/api/categories/${encodeURIComponent(slug)}`, [`category:${slug}`]);
-export const getProducts = (query: URLSearchParams | string = '') => api<ProductsData>(`/api/products${query ? `?${query.toString()}` : ''}`, []);
-export const getProduct = (slug: string) => api<ProductData>(`/api/products/${encodeURIComponent(slug)}`, [`product:${slug}`]);
+export const getCategory = (slug: string) =>
+  api<CategoryData>(`/api/categories/${encodeURIComponent(slug)}`, [
+    `category:${slug}`,
+  ]);
+export const getProducts = (query: URLSearchParams | string = '') =>
+  api<ProductsData>(`/api/products${query ? `?${query.toString()}` : ''}`, []);
+export const getProduct = (slug: string) =>
+  api<ProductData>(`/api/products/${encodeURIComponent(slug)}`, [
+    `product:${slug}`,
+  ]);
+
+export const getBrands = () => api<BrandsData>('/api/brands', []);
+export const getSearch = (query: URLSearchParams | string = '') =>
+  api<SearchData>(`/api/search${query ? `?${query.toString()}` : ''}`, []);
