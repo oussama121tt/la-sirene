@@ -125,6 +125,14 @@ test.describe('page d’accueil', () => {
   });
 
   test('une seule image est prioritaire', async ({ page }) => {
+    // La page se diffuse par morceaux : on attend le contenu avant de compter.
+    await expect(
+      page.getByRole('heading', {
+        level: 1,
+        name: 'Tout pour la pêche en mer',
+      }),
+    ).toBeVisible();
+    await expect(page.locator('main img').first()).toBeVisible();
     const priority = await page.locator('img[fetchpriority="high"]').count();
     // Le logo de l'en-tête exclu : l'unique image du contenu.
     const inMain = await page.locator('main img[fetchpriority="high"]').count();
