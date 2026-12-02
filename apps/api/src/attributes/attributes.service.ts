@@ -160,7 +160,20 @@ export class AttributesService {
   }
 
   create(categoryId: string, dto: CreateAttributeDto, actor: Actor) {
-    return this.locked(async (tx) => {
+    return this.locked((tx) => this.createIn(tx, categoryId, dto, actor));
+  }
+
+  /**
+   * Dans la transaction de l'appelant, qui tient le verrou « categories » :
+   * la création d'une famille ajoute ainsi ses caractéristiques d'un coup.
+   */
+  async createIn(
+    tx: Tx,
+    categoryId: string,
+    dto: CreateAttributeDto,
+    actor: Actor,
+  ) {
+    {
       const { category, parent } = await this.family(tx, categoryId);
       await this.checkLabel(tx, category.id, parent, dto.label);
       if (!toKey(dto.label)) {
@@ -201,7 +214,7 @@ export class AttributesService {
         after: view(row, null),
       });
       return view(row, null);
-    });
+    }
   }
 
   update(

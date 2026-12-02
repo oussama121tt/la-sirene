@@ -11,7 +11,7 @@ function firstMessage(error: ValidationError): string {
     : 'Valeur invalide.';
 }
 
-const NESTED = ['variants', 'defaultVariant'];
+const NESTED = ['variants', 'defaultVariant', 'attributes'];
 
 /** « variants.0.price » : le détail d'un objet ou d'une liste d'objets. */
 function leaves(error: ValidationError, path: string): [string, string][] {
