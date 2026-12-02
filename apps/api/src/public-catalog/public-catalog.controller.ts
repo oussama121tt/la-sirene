@@ -12,6 +12,9 @@ export class PublicCatalogController {
   @Get('home') home() {
     return this.catalog.home();
   }
+  @Get('sitemap') sitemap() {
+    return this.catalog.sitemap();
+  }
   @Get('products') products(@Query() query: PublicProductsQuery) {
     return this.catalog.products(query);
   }

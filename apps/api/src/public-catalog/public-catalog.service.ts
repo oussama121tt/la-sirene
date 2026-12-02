@@ -131,6 +131,58 @@ export class PublicCatalogService {
     };
   }
 
+  /**
+   * Le plan du site : seulement les adresses publiques (produits visibles,
+   * catégories et marques actives), avec leur date de dernière modification.
+   */
+  async sitemap() {
+    const MAX = 50_000;
+    const [products, categories, brands] = await Promise.all([
+      this.prisma.product.findMany({
+        where: this.publicWhere(),
+        orderBy: { slug: 'asc' },
+        take: MAX,
+        select: {
+          slug: true,
+          updatedAt: true,
+          // Un prix modifié change la fiche : la date suit les variantes.
+          variants: {
+            where: { isActive: true, price: { not: null } },
+            select: { updatedAt: true },
+          },
+        },
+      }),
+      this.prisma.category.findMany({
+        where: {
+          isActive: true,
+          OR: [{ parentId: null }, { parent: { isActive: true } }],
+        },
+        orderBy: { slug: 'asc' },
+        take: MAX,
+        select: { slug: true, updatedAt: true },
+      }),
+      this.prisma.brand.findMany({
+        where: { isActive: true },
+        orderBy: { slug: 'asc' },
+        take: MAX,
+        select: { slug: true, updatedAt: true },
+      }),
+    ]);
+    return {
+      products: products.map((product) => ({
+        slug: product.slug,
+        updatedAt: new Date(
+          Math.max(
+            product.updatedAt.getTime(),
+            ...product.variants.map((variant) => variant.updatedAt.getTime()),
+          ),
+        ),
+      })),
+      categories,
+      brands,
+    };
+  }
+
   private publicWhere(): Prisma.ProductWhereInput {
     return {
       status: 'ACTIVE',
