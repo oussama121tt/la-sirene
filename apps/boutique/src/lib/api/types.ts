@@ -125,3 +125,15 @@ export interface SearchData {
   /** Absentes quand la demande porte facets=false. */
   facets?: Facets | null;
 }
+
+/** Réponse de /api/search/suggest (appelée depuis le navigateur). */
+export interface SuggestData {
+  products: {
+    name: string;
+    href: string;
+    image: ProductImage | null;
+    price: string;
+  }[];
+  categories: { name: string; href: string }[];
+  brands: { name: string; href: string }[];
+}

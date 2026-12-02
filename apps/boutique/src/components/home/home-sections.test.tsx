@@ -59,9 +59,8 @@ describe('page d’accueil', () => {
       'Nos marques',
     ]);
     expect(
-      screen.getByRole('searchbox', { name: 'Rechercher' }),
-    ).toHaveAttribute('placeholder', 'Rechercher une canne, une turlutte…');
-    expect(screen.getByRole('search')).toHaveAttribute('action', '/recherche');
+      screen.getByRole('button', { name: 'Rechercher' }),
+    ).toHaveTextContent('Rechercher une canne, une turlutte…');
   });
 
   it('masque la section des promos sans aucune promotion', () => {

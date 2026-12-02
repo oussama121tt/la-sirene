@@ -149,7 +149,9 @@ export function toQueryString(filters: ListFilters): string {
 export type ListBase =
   | { kind: 'category'; slug: string }
   | { kind: 'brand'; slug: string }
-  | { kind: 'promo' };
+  | { kind: 'promo' }
+  /** La recherche : tout vient de « q » et des filtres. */
+  | { kind: 'search' };
 
 /** La demande envoyée à /api/search (page 1 = avec les facettes). */
 export function toApiParams(
