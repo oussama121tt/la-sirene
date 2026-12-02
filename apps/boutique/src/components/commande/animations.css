@@ -1,0 +1,18 @@
+/* Apparition de la coche : uniquement transform et opacity, courbe de la charte.
+   Les préférences de mouvement réduit sont déjà neutralisées globalement. */
+@keyframes commande-check-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+.commande-check-pop {
+  animation: commande-check-pop 200ms var(--ease-brand) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .commande-check-pop {
+    animation: none;
+  }
+}
