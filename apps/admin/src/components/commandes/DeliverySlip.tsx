@@ -2,8 +2,8 @@
 
 import { Button } from '@la-sirene/ui/button';
 import { formatPrice } from '../../lib/money';
-import { formatOrderDate } from '../../lib/commandes/dates';
-import { formatOrderPhone } from '../../lib/commandes/phone';
+import { formatDateFr } from '@la-sirene/format/dates';
+import { formatTunisianPhone } from '@la-sirene/format/phone';
 import { ORDER_STATUS_LABELS } from '../../lib/commandes/transitions';
 import { cn } from '@la-sirene/ui/cn';
 import type { AdminOrderDetail } from './types';
@@ -44,7 +44,7 @@ export function DeliverySlip({ order, className }: DeliverySlipProps) {
         </p>
         <p>
           <span className="font-semibold">Téléphone :</span>{' '}
-          {formatOrderPhone(order.phone)}
+          {formatTunisianPhone(order.phone)}
         </p>
         <p>
           <span className="font-semibold">Livraison :</span>{' '}
@@ -52,7 +52,7 @@ export function DeliverySlip({ order, className }: DeliverySlipProps) {
         </p>
         <p>
           <span className="font-semibold">Commande passée le :</span>{' '}
-          {formatOrderDate(order.createdAt)}
+          {formatDateFr(order.createdAt)}
         </p>
       </div>
 
@@ -109,7 +109,7 @@ export function DeliverySlip({ order, className }: DeliverySlipProps) {
         </span>
         <p className="text-xs text-stock-order">
           Mise à jour :{' '}
-          {formatOrderDate(order.events[0]?.at ?? order.createdAt, true)}
+          {formatDateFr(order.events[0]?.at ?? order.createdAt, true)}
         </p>
       </footer>
     </article>

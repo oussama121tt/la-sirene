@@ -3,7 +3,7 @@
 import { Input } from '@la-sirene/ui/input';
 import { cn } from '@la-sirene/ui/cn';
 import { useId, useRef, useState, type FormEvent } from 'react';
-import { formatTunisianPhone } from '../../lib/commande/phone';
+import { formatTunisianPhone } from '@la-sirene/format/phone';
 import type { CustomerProfile } from './types';
 
 export interface ProfileValues {

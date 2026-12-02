@@ -1,7 +1,7 @@
 import { buttonVariants } from '@la-sirene/ui/button';
 import { cn } from '@la-sirene/ui/cn';
 import Link from 'next/link';
-import { formatTunisianPhone } from '../../lib/commande/phone';
+import { formatTunisianPhone } from '@la-sirene/format/phone';
 import { CheckIcon } from './icons';
 import './animations.css';
 

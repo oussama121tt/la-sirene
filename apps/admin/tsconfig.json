@@ -1,7 +1,7 @@
 {
   "extends": "@la-sirene/config/tsconfig.next.json",
   "compilerOptions": {
-    "types": ["node", "vitest/globals"]
+    "types": ["node", "vitest/globals", "@testing-library/jest-dom"]
   },
   "include": [
     "next-env.d.ts",

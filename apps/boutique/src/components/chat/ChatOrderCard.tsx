@@ -1,6 +1,6 @@
 import { cn } from '@la-sirene/ui/cn';
 import Link from 'next/link';
-import { formatDateFr } from '../../lib/commande/dates';
+import { formatDateFr } from '@la-sirene/format/dates';
 import { OrderStatusBadge } from '../commande/OrderStatusBadge';
 import type { ChatMessage } from './types';
 

@@ -5,7 +5,7 @@ import { Input } from '@la-sirene/ui/input';
 import { cn } from '@la-sirene/ui/cn';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { GOVERNORATES } from '../../lib/commande/governorates';
-import { normalizeTunisianPhone } from '../../lib/commande/phone';
+import { normalizeTunisianPhone } from '@la-sirene/format/phone';
 import {
   validateDelivery,
   type DeliveryErrors,

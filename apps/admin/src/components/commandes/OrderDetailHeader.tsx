@@ -1,5 +1,5 @@
 import { cn } from '@la-sirene/ui/cn';
-import { formatOrderDate } from '../../lib/commandes/dates';
+import { formatDateFr } from '@la-sirene/format/dates';
 import {
   allowedTransitions,
   type OrderTransition,
@@ -45,7 +45,7 @@ export function OrderDetailHeader({
             Commande {number}
           </h1>
           <p className="text-sm text-stock-order">
-            Créée le {formatOrderDate(createdAt, true)}
+            Créée le {formatDateFr(createdAt, true)}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

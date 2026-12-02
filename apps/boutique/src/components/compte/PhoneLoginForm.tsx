@@ -3,7 +3,7 @@
 import { Input } from '@la-sirene/ui/input';
 import { cn } from '@la-sirene/ui/cn';
 import { useId, useState, type FormEvent } from 'react';
-import { normalizeTunisianPhone } from '../../lib/commande/phone';
+import { normalizeTunisianPhone } from '@la-sirene/format/phone';
 
 export type PhoneLoginResult =
   | { ok: true }

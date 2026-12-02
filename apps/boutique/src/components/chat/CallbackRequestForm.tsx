@@ -7,7 +7,7 @@ import { useId, useState, type FormEvent } from 'react';
 import {
   formatTunisianPhone,
   normalizeTunisianPhone,
-} from '../../lib/commande/phone';
+} from '@la-sirene/format/phone';
 
 export type CallbackSlot = 'asap' | 'morning' | 'afternoon';
 

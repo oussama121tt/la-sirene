@@ -25,7 +25,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // En haut : en bas, l'indicateur de développement masquerait la navigation.
   devIndicators: { position: 'top-right' },
-  transpilePackages: ['@la-sirene/ui'],
+  transpilePackages: ['@la-sirene/ui', '@la-sirene/format'],
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },
