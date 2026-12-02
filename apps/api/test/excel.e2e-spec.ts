@@ -84,7 +84,8 @@ describe('Import et export Excel (e2e)', () => {
     await prisma.auditLog.deleteMany();
     // Catégories, marques, caractéristiques et produits de démonstration.
     await seed(prisma, app.get(StorageService));
-  });
+    // 17 produits et leurs photos : plus de 10 s sur une machine lente.
+  }, 60_000);
 
   afterAll(async () => {
     await resetCatalog(prisma);
