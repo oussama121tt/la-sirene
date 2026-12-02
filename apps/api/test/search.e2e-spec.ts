@@ -25,7 +25,7 @@ describe('Recherche publique', () => {
     const prisma = app.get(PrismaService);
     await seedSearchCatalog(prisma);
     await app.get(SearchIndexService).reindex();
-  }, 60_000);
+  });
 
   afterAll(async () => {
     const prisma = app.get(PrismaService);
@@ -365,5 +365,5 @@ describe('Recherche publique', () => {
     } finally {
       await limited.close();
     }
-  }, 60_000);
+  });
 });
