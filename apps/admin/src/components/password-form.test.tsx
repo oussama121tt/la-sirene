@@ -55,4 +55,55 @@ describe('PasswordForm', () => {
     );
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  const submit = () =>
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Changer le mot de passe' }),
+    );
+
+  it('refuse deux saisies différentes, sans rien envoyer', () => {
+    render(<PasswordForm />);
+    type('Mot de passe actuel', 'Ancien2026');
+    type('Nouveau mot de passe', 'Nouveau2026');
+    type('Confirmer le nouveau mot de passe', 'Nouveau2027');
+    submit();
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Les deux mots de passe ne correspondent pas.',
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('refuse un mot de passe identique à l’actuel', () => {
+    render(<PasswordForm />);
+    type('Mot de passe actuel', 'Sirene2026');
+    type('Nouveau mot de passe', 'Sirene2026');
+    type('Confirmer le nouveau mot de passe', 'Sirene2026');
+    submit();
+    expect(screen.getByRole('alert').textContent).toContain(
+      'doit être différent de l’actuel',
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('envoie les trois champs puis annonce la déconnexion des autres appareils', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ csrfToken: 'jeton' }), { status: 200 }),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    render(<PasswordForm />);
+    type('Mot de passe actuel', 'Ancien2026');
+    type('Nouveau mot de passe', 'Nouveau2026');
+    type('Confirmer le nouveau mot de passe', 'Nouveau2026');
+    submit();
+    await screen.findByText(
+      'Mot de passe modifié. Vos autres appareils ont été déconnectés.',
+    );
+    const body = JSON.parse(fetchMock.mock.calls.at(-1)![1].body as string);
+    expect(body).toEqual({
+      currentPassword: 'Ancien2026',
+      newPassword: 'Nouveau2026',
+      confirmPassword: 'Nouveau2026',
+    });
+  });
 });

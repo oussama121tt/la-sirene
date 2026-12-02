@@ -8,6 +8,8 @@ export const SESSION_FILE = 'e2e/.auth/admin.json';
 export const E2E_SESSIONS = {
   CATALOG: 'e2e-session-fictive-catalogue',
   PREPARATION: 'e2e-session-fictive-preparation',
+  // Réservée au test du changement de mot de passe.
+  SUPPORT: 'e2e-session-fictive-support',
 };
 
 export const E2E_ADMIN = {

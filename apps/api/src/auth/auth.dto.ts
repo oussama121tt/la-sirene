@@ -27,4 +27,9 @@ export class ChangePasswordDto {
   @IsString()
   @MaxLength(1024)
   newPassword: string;
+
+  // Comparé au nouveau mot de passe par le service.
+  @IsString()
+  @MaxLength(1024)
+  confirmPassword: string;
 }

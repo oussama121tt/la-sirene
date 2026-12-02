@@ -4,6 +4,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { AuthEvents } from './auth-events.js';
 import type { ChangePasswordDto, LoginDto } from './auth.dto.js';
 import type { AdminProfile, AuthContext, ClientInfo } from './http.js';
 import {
@@ -23,6 +24,7 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly sessions: SessionService,
+    private readonly events: AuthEvents,
   ) {}
 
   async login(
@@ -68,9 +70,14 @@ export class AuthService {
 
   async changePassword(
     { sessionId, user }: AuthContext,
-    { currentPassword, newPassword }: ChangePasswordDto,
+    { currentPassword, newPassword, confirmPassword }: ChangePasswordDto,
     client: ClientInfo,
   ) {
+    if (newPassword !== confirmPassword) {
+      throw new BadRequestException(
+        'Les deux mots de passe ne correspondent pas.',
+      );
+    }
     const error = passwordError(newPassword);
     if (error) {
       throw new BadRequestException(error);
@@ -86,9 +93,15 @@ export class AuthService {
       await this.lockIfNeeded(user.id, client);
       throw new BadRequestException('Mot de passe actuel incorrect');
     }
+    // Après la vérification : cela ne renseigne que le titulaire du compte.
+    if (newPassword === currentPassword) {
+      throw new BadRequestException(
+        'Le nouveau mot de passe doit être différent de l’actuel.',
+      );
+    }
 
     const newHash = await hashPassword(newPassword);
-    await this.prisma.$transaction([
+    const [, revoked] = await this.prisma.$transaction([
       this.prisma.adminUser.update({
         where: { id: user.id },
         data: {
@@ -109,6 +122,13 @@ export class AuthService {
         data: this.audit(user.id, 'PASSWORD_CHANGED', client),
       }),
     ]);
+    await this.events.emitPasswordChanged({
+      userId: user.id,
+      email: user.email,
+      name: user.name,
+      at: new Date(),
+      revokedSessions: revoked.count,
+    });
   }
 
   async logoutAll({ user }: AuthContext, client: ClientInfo) {

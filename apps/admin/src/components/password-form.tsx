@@ -14,6 +14,7 @@ export function PasswordForm() {
   const hydrated = useHydrated();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -28,15 +29,24 @@ export function PasswordForm() {
       setError('Le nouveau mot de passe ne respecte pas toutes les règles.');
       return;
     }
+    if (newPassword !== confirmPassword) {
+      setError('Les deux mots de passe ne correspondent pas.');
+      return;
+    }
+    if (newPassword === currentPassword) {
+      setError('Le nouveau mot de passe doit être différent de l’actuel.');
+      return;
+    }
     setPending(true);
     setError(null);
     try {
       await api('/api/admin/auth/password', {
         method: 'POST',
-        body: { currentPassword, newPassword },
+        body: { currentPassword, newPassword, confirmPassword },
       });
       setCurrentPassword('');
       setNewPassword('');
+      setConfirmPassword('');
       setDone(true);
     } catch (cause) {
       // Les messages 400 de l'API sont rédigés pour l'utilisateur.
@@ -55,7 +65,7 @@ export function PasswordForm() {
       {error && <Alert>{error}</Alert>}
       {done && (
         <Alert tone="success">
-          Mot de passe modifié. Les autres appareils ont été déconnectés.
+          Mot de passe modifié. Vos autres appareils ont été déconnectés.
         </Alert>
       )}
       <PasswordInput
@@ -99,6 +109,14 @@ export function PasswordForm() {
           ))}
         </ul>
       </div>
+      <PasswordInput
+        id="confirm-password"
+        label="Confirmer le nouveau mot de passe"
+        autoComplete="new-password"
+        aria-invalid={confirmPassword !== '' && confirmPassword !== newPassword}
+        value={confirmPassword}
+        onChange={(event) => setConfirmPassword(event.target.value)}
+      />
       <Button
         type="submit"
         size="lg"
