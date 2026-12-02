@@ -6,9 +6,11 @@ import {
   Logger,
   OnModuleDestroy,
   OnModuleInit,
+  Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Meilisearch, type Index } from 'meilisearch';
+import { CacheInvalidationService } from '../cache-invalidation/cache-invalidation.service.js';
 import type { Env } from '../config/env.validation.js';
 import { ImagesService } from '../media/images.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -35,6 +37,8 @@ export class SearchIndexService implements OnModuleInit, OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly images: ImagesService,
     config: ConfigService<Env, true>,
+    // Absent dans les scripts : la boutique n'est alors pas prévenue.
+    @Optional() private readonly cache?: CacheInvalidationService,
   ) {
     this.client = new Meilisearch({
       host: config.get('MEILI_HOST', { infer: true }),
@@ -45,9 +49,10 @@ export class SearchIndexService implements OnModuleInit, OnModuleDestroy {
   }
 
   onModuleInit() {
-    // Les tests appellent flush() eux-mêmes ; la reconstruction aussi.
+    // Les tests appellent flush() eux-mêmes ; la reconstruction aussi. Le
+    // serveur des tests de bout en bout (SEARCH_AUTORUN=1) tourne comme en vrai.
     if (
-      process.env.NODE_ENV === 'test' ||
+      (process.env.NODE_ENV === 'test' && process.env.SEARCH_AUTORUN !== '1') ||
       process.env.SEARCH_REINDEX_MODE === '1'
     ) {
       return;
@@ -99,12 +104,16 @@ export class SearchIndexService implements OnModuleInit, OnModuleDestroy {
   private async drain(): Promise<boolean> {
     try {
       await this.ensureSettings();
+      let changed = false;
       for (;;) {
         const rows = await this.prisma.searchOutbox.findMany({
           orderBy: { createdAt: 'asc' },
           take: BATCH,
         });
         if (!rows.length) {
+          // La boutique garde les listes en cache : elle n'est prévenue qu'une
+          // fois l'index à jour, sinon elle remettrait en cache l'ancien état.
+          if (changed) this.cache?.invalidate();
           return true;
         }
         const ids = rows.map((row) => row.productId);
@@ -126,7 +135,9 @@ export class SearchIndexService implements OnModuleInit, OnModuleDestroy {
             OR: rows.map(({ productId, version }) => ({ productId, version })),
           },
         });
+        changed = true;
         if (rows.length < BATCH) {
+          this.cache?.invalidate();
           return true;
         }
       }

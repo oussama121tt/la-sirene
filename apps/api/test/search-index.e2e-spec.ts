@@ -122,6 +122,38 @@ describe('Index de recherche', () => {
     expect((await cards()).has('turlutte-brouillon')).toBe(false);
   });
 
+  it('prévient la boutique une fois l’index à jour, pas avant, pas pour rien', async () => {
+    const { CacheInvalidationService } =
+      await import('../src/cache-invalidation/cache-invalidation.service.js');
+    const invalidate = vi
+      .spyOn(app.get(CacheInvalidationService), 'invalidate')
+      .mockImplementation(() => undefined);
+    try {
+      await flush();
+      invalidate.mockClear();
+
+      // Rien à envoyer : la boutique n'est pas dérangée.
+      await flush();
+      expect(invalidate).not.toHaveBeenCalled();
+
+      // Un prix modifié : la boutique est prévenue, et l'index est déjà à jour.
+      await prisma.productVariant.updateMany({
+        where: { product: { slug: 'turlutte-akami' } },
+        data: { price: '7.777' },
+      });
+      let priceAtCall: string | undefined;
+      invalidate.mockImplementation(() => {
+        priceAtCall = 'appelé';
+      });
+      await flush();
+      expect(invalidate).toHaveBeenCalledTimes(1);
+      expect(priceAtCall).toBe('appelé');
+      expect((await cards()).get('turlutte-akami')?.price).toBe('7.777');
+    } finally {
+      invalidate.mockRestore();
+    }
+  });
+
   it('retire les produits d’une famille ou d’une marque désactivée', async () => {
     await prisma.category.update({
       where: { slug: 'leurres' },
