@@ -6,6 +6,7 @@ import {
   screen,
 } from '@testing-library/react';
 import type { ProductData } from '../../lib/api/types';
+import { ShopProvider } from '../shop-provider';
 import { Description, ProductView } from './product-view';
 
 const replace = vi.fn();
@@ -139,18 +140,26 @@ describe('ProductView', () => {
 
   it('propose d’appeler pour la date de retour en cas de rupture', () => {
     render(
-      <ProductView
-        product={product([
-          variant('A', { taille: 2.5 }, '20.000', 'OUT_OF_STOCK'),
-        ])}
-        initialSku={null}
-      />,
+      <ShopProvider value={{ name: 'La Sirène', phone: '+21622345678' }}>
+        <ProductView
+          product={product([
+            variant('A', { taille: 2.5 }, '20.000', 'OUT_OF_STOCK'),
+          ])}
+          initialSku={null}
+        />
+      </ShopProvider>,
     );
     expect(
       screen.getAllByRole('link', {
         name: 'Appelez-nous pour connaître la date de retour',
       }).length,
     ).toBeGreaterThan(0);
+    expect(screen.queryByText(/Indiquez la référence/)).toBeNull();
+  });
+
+  it('sans numéro dans les réglages, aucune action d’appel', () => {
+    render(<ProductView product={product(two)} initialSku={null} />);
+    expect(screen.queryByRole('link', { name: /Commander/ })).toBeNull();
     expect(screen.queryByText(/Indiquez la référence/)).toBeNull();
   });
 

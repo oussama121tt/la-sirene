@@ -20,4 +20,9 @@ describe('route de rafraîchissement du cache', () => {
     expect(response.status).toBe(200);
     expect(revalidateTag).toHaveBeenCalledTimes(2);
   });
+  it('accepte le tag des réglages de la boutique', async () => {
+    const response = await send('secret-test-securise-0123456789', { tags: ['catalogue', 'settings'] });
+    expect(response.status).toBe(200);
+    expect(revalidateTag).toHaveBeenCalledWith('settings', 'max');
+  });
 });

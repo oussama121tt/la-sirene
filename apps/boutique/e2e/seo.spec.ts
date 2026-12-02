@@ -144,7 +144,9 @@ test.describe('données structurées', () => {
     expect(crumbs.at(-1).position).toBe(crumbs.length);
   });
 
-  test('accueil : Organization, sans adresse inventée', async ({ page }) => {
+  test('accueil : Organization avec les réglages de la boutique', async ({
+    page,
+  }) => {
     await page.goto('/');
     const org = (await jsonLd(page)).find(
       (b) => b.data['@type'] === 'Organization',
@@ -153,7 +155,8 @@ test.describe('données structurées', () => {
     expect(org.url).toBe(`${SITE}/`);
     expect(org.logo).toBe(`${SITE}/logo/logo-256.png`);
     expect(org.telephone).toMatch(/^\+216/);
-    expect(org.address).toBeUndefined();
+    // Ni invention : l'adresse est celle saisie dans les réglages.
+    expect(org.address.streetAddress).toBe('Rue du Port, Sfax');
   });
 
   test('aucun « < » dans une balise JSON-LD', async ({ page }) => {

@@ -6,6 +6,7 @@ import type {
   ProductData,
   ProductsData,
   SearchData,
+  SettingsData,
   SitemapData,
 } from './types';
 
@@ -64,3 +65,7 @@ export const getSearch = (query: URLSearchParams | string = '') =>
   api<SearchData>(`/api/search${query ? `?${query.toString()}` : ''}`, []);
 
 export const getSitemap = () => api<SitemapData>('/api/sitemap', []);
+
+/** Réglages de la boutique : rafraîchis dès que l'administrateur les modifie. */
+export const getSettings = () =>
+  api<SettingsData>('/api/settings', ['settings']);

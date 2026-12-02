@@ -1,5 +1,5 @@
 import type { DeliveryAddress } from '../../components/commande/types';
-import { GOVERNORATES } from './governorates';
+import { GOVERNORATES } from '@la-sirene/format/governorates';
 import { normalizeTunisianPhone } from '@la-sirene/format/phone';
 
 export type DeliveryErrors = Partial<Record<keyof DeliveryAddress, string>>;

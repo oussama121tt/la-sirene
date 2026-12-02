@@ -104,6 +104,27 @@ for (let index = 1; index <= 30; index += 1) {
   });
 }
 await seedDemo(prisma, storage);
+// Réglages de la boutique : ce que l'administrateur saisirait (numéro fictif).
+await prisma.shopSettings.upsert({
+  where: { id: 'shop' },
+  create: { id: 'shop' },
+  update: {},
+});
+await prisma.shopSettings.update({
+  where: { id: 'shop' },
+  data: {
+    phone: '+21622345678',
+    address: 'Rue du Port, Sfax',
+    hours: 'Lun–Sam : 9 h – 18 h',
+    deliveryTimes: 'Livraison en 2 à 4 jours ouvrés.',
+    returnsPolicy: 'Retour sous 7 jours, produit non utilisé.',
+    about: 'Boutique de pêche créée par des passionnés.',
+    defaultFee: '7.000',
+    freeAbove: '150.000',
+    feePerGovernorate: { Tunis: '5.000' },
+    adminAlertEmail: 'equipe@example.com',
+  },
+});
 // Pire cas de mise en page : un nom long sans espace.
 await prisma.category.create({
   data: {

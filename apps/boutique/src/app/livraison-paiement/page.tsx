@@ -1,7 +1,13 @@
 import type { Metadata } from 'next';
-import { Accordion } from '../../components/catalogue/Accordion';
+import {
+  Accordion,
+  type AccordionItem,
+} from '../../components/catalogue/Accordion';
 import { Breadcrumb } from '../../components/catalogue/Breadcrumb';
 import { SpecsTable } from '../../components/catalogue/SpecsTable';
+import { PlainText } from '../../components/plain-text';
+import { formatPrice } from '../../lib/price';
+import { getShop } from '../../lib/shop-data';
 import { pageMetadata } from '../../lib/seo';
 
 export const metadata: Metadata = pageMetadata({
@@ -11,7 +17,50 @@ export const metadata: Metadata = pageMetadata({
   path: '/livraison-paiement',
 });
 
-export default function Page() {
+export default async function Page() {
+  const { deliveryTimes, returnsPolicy, shipping } = await getShop();
+  const governorates = Object.entries(shipping.perGovernorate);
+
+  // Chaque ligne n'existe que si l'administrateur l'a renseignée.
+  const fees = [
+    ...(shipping.defaultFee ? [formatPrice(shipping.defaultFee)] : []),
+    ...(shipping.freeAbove
+      ? [`gratuite à partir de ${formatPrice(shipping.freeAbove)}`]
+      : []),
+  ].join(', ');
+  const rows = [
+    { label: 'Zones livrées', value: 'Toute la Tunisie' },
+    ...(fees ? [{ label: 'Frais', value: fees }] : []),
+  ];
+
+  const delivery: AccordionItem[] = [
+    ...(deliveryTimes
+      ? [
+          {
+            id: 'delais',
+            title: 'Quels sont les délais de livraison ?',
+            content: <PlainText text={deliveryTimes} />,
+          },
+        ]
+      : []),
+    ...(governorates.length
+      ? [
+          {
+            id: 'frais-gouvernorats',
+            title: 'Frais par gouvernorat',
+            content: (
+              <SpecsTable
+                rows={governorates.map(([name, fee]) => ({
+                  label: name,
+                  value: formatPrice(fee),
+                }))}
+              />
+            ),
+          },
+        ]
+      : []),
+  ];
+
   return (
     <div className="mx-auto w-full max-w-2xl space-y-8">
       <Breadcrumb
@@ -30,22 +79,8 @@ export default function Page() {
           Livraison
         </h2>
         <p>Nous livrons dans toute la Tunisie.</p>
-        <SpecsTable
-          rows={[
-            { label: 'Zones livrées', value: 'Toute la Tunisie' },
-            { label: 'Délais', value: '[À COMPLÉTER]' },
-            { label: 'Frais', value: '[À COMPLÉTER]' },
-          ]}
-        />
-        <Accordion
-          items={[
-            {
-              id: 'delais',
-              title: 'Quels sont les délais de livraison ?',
-              content: <p>[À COMPLÉTER]</p>,
-            },
-          ]}
-        />
+        <SpecsTable rows={rows} />
+        {delivery.length > 0 && <Accordion items={delivery} />}
       </section>
 
       <section className="space-y-4">
@@ -66,21 +101,14 @@ export default function Page() {
         />
       </section>
 
-      <section className="space-y-4">
-        <h2 className="text-heading font-semibold text-brand-navy">
-          Retours et échanges
-        </h2>
-        <p>[À COMPLÉTER]</p>
-        <Accordion
-          items={[
-            {
-              id: 'retours',
-              title: 'Puis-je retourner un article ?',
-              content: <p>[À COMPLÉTER]</p>,
-            },
-          ]}
-        />
-      </section>
+      {returnsPolicy && (
+        <section className="space-y-4">
+          <h2 className="text-heading font-semibold text-brand-navy">
+            Retours et échanges
+          </h2>
+          <PlainText text={returnsPolicy} />
+        </section>
+      )}
     </div>
   );
 }

@@ -7,6 +7,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MenuData } from '../lib/menu';
+import { ShopProvider } from './shop-provider';
 import { MenuContent } from './menu-drawer';
 
 afterEach(cleanup);
@@ -31,9 +32,15 @@ const MENU: MenuData = {
   brands: [{ name: 'Akami', slug: 'akami' }],
 };
 
+const withShop = (node: React.ReactNode) => (
+  <ShopProvider value={{ name: 'La Sirène', phone: '+21622345678' }}>
+    {node}
+  </ShopProvider>
+);
+
 describe('contenu du tiroir', () => {
   it('liste techniques, familles, marques, promos, pages et appel', () => {
-    render(<MenuContent menu={MENU} onNavigate={() => {}} />);
+    render(withShop(<MenuContent menu={MENU} onNavigate={() => {}} />));
     const menu = screen.getByRole('navigation', { name: 'Menu' });
     expect(
       within(menu)
@@ -49,11 +56,11 @@ describe('contenu du tiroir', () => {
     expect(href('Livraison et paiement')).toBe('/livraison-paiement');
     expect(href('Contact')).toBe('/contact');
     expect(href('À propos')).toBe('/a-propos');
-    expect(href('Appeler')).toMatch(/^tel:\+/);
+    expect(href('Appeler')).toBe('tel:+21622345678');
   });
 
   it('déplie les sous-familles d’une famille, et seulement elle', () => {
-    render(<MenuContent menu={MENU} onNavigate={() => {}} />);
+    render(withShop(<MenuContent menu={MENU} onNavigate={() => {}} />));
     expect(
       screen.queryByRole('button', { name: 'Sous-familles de Cannes' }),
     ).toBeNull();
@@ -75,16 +82,21 @@ describe('contenu du tiroir', () => {
 
   it('referme le tiroir quand on suit un lien', () => {
     const onNavigate = vi.fn();
-    render(<MenuContent menu={MENU} onNavigate={onNavigate} />);
+    render(withShop(<MenuContent menu={MENU} onNavigate={onNavigate} />));
     fireEvent.click(screen.getByRole('link', { name: 'Contact' }));
     expect(onNavigate).toHaveBeenCalledTimes(1);
   });
 
   it('sans catalogue, garde les liens fixes', () => {
-    render(<MenuContent menu={null} onNavigate={() => {}} />);
+    render(withShop(<MenuContent menu={null} onNavigate={() => {}} />));
     expect(screen.queryByRole('heading')).toBeNull();
     for (const name of ['Promos', 'Contact', 'Appeler']) {
       expect(screen.getByRole('link', { name })).toBeInTheDocument();
     }
+  });
+
+  it('masque « Appeler » sans numéro dans les réglages', () => {
+    render(<MenuContent menu={MENU} onNavigate={() => {}} />);
+    expect(screen.queryByRole('link', { name: 'Appeler' })).toBeNull();
   });
 });

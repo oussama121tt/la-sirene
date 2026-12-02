@@ -34,6 +34,7 @@ export const ADMIN_ROUTES: PageRoute[] = [
   { path: '/stock', heading: 'Stock', auth: true },
   { path: '/import-export', heading: 'Import / Export', auth: true },
   { path: '/notifications', heading: 'Notifications', auth: true },
+  { path: '/reglages', heading: 'Réglages', auth: true },
   {
     path: '/produits/[id]',
     heading: 'Canne surfcasting Alcedo Ocean',

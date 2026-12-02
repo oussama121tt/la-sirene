@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { revalidateTag } from 'next/cache';
 
 export const runtime = 'nodejs';
-const TAG = /^(catalogue|product:[a-z0-9]+(?:-[a-z0-9]+)*|category:[a-z0-9]+(?:-[a-z0-9]+)*)$/;
+const TAG = /^(catalogue|settings|product:[a-z0-9]+(?:-[a-z0-9]+)*|category:[a-z0-9]+(?:-[a-z0-9]+)*)$/;
 function validSecret(received: string | null, expected: string | undefined) {
   if (!received || !expected) return false;
   const a = createHash('sha256').update(received).digest();

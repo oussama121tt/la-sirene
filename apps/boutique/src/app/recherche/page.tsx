@@ -7,6 +7,7 @@ import { NoResults, TechniqueLinks } from '../../components/search/search-help';
 import { loadList } from '../../lib/list-data';
 import { parseListQuery, toURLSearchParams } from '../../lib/list-query';
 import { getMenu } from '../../lib/menu';
+import { getShop } from '../../lib/shop-data';
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
 
 export default async function Page({ searchParams }: Props) {
   const filters = parseListQuery(toURLSearchParams(await searchParams));
-  const menu = await getMenu();
+  const [menu, shop] = await Promise.all([getMenu(), getShop()]);
   const techniques = menu?.techniques ?? [];
   const q = filters.q;
 
@@ -70,7 +71,9 @@ export default async function Page({ searchParams }: Props) {
         page={data.page}
         facets={data.facets}
         hidden={[]}
-        empty={<NoResults query={q} techniques={techniques} />}
+        empty={
+          <NoResults query={q} techniques={techniques} phone={shop.phone} />
+        }
       />
     </div>
   );

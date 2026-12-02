@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import { Breadcrumb } from '../../components/catalogue/Breadcrumb';
+import { PlainText } from '../../components/plain-text';
+import { getShop } from '../../lib/shop-data';
 import { pageMetadata } from '../../lib/seo';
 
 export const metadata: Metadata = pageMetadata({
@@ -9,7 +11,8 @@ export const metadata: Metadata = pageMetadata({
   path: '/a-propos',
 });
 
-export default function Page() {
+export default async function Page() {
+  const shop = await getShop();
   return (
     <div className="mx-auto w-full max-w-2xl space-y-8">
       <Breadcrumb
@@ -21,7 +24,7 @@ export default function Page() {
       </h1>
 
       <p>
-        La Sirène est une boutique de matériel de pêche en Tunisie : cannes,
+        {shop.name} est une boutique de matériel de pêche en Tunisie : cannes,
         moulinets, lignes, hameçons et accessoires pour la mer comme pour l’eau
         douce.
       </p>
@@ -32,9 +35,8 @@ export default function Page() {
         à la livraison.
       </p>
 
-      <p className="rounded-ui border border-line bg-white p-4">
-        [À COMPLÉTER] Histoire de la boutique, équipe et engagement.
-      </p>
+      {/* Le texte de l'administrateur (Réglages) : absent s'il est vide. */}
+      <PlainText text={shop.about} />
     </div>
   );
 }
