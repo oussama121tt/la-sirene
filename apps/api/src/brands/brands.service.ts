@@ -209,6 +209,30 @@ export class BrandsService {
     });
   }
 
+  /** Le nouvel ordre d'affichage : toutes les marques, une fois chacune. */
+  reorder(ids: string[], actor: Actor) {
+    return this.locked(async (tx) => {
+      const current = (
+        await tx.brand.findMany({ orderBy: ORDER, select: { id: true } })
+      ).map((brand) => brand.id);
+      if (
+        current.length !== ids.length ||
+        !current.every((id) => ids.includes(id))
+      ) {
+        throw new BadRequestException(
+          'La liste doit contenir exactement toutes les marques. Rechargez la page.',
+        );
+      }
+      for (const [position, id] of ids.entries()) {
+        await tx.brand.update({ where: { id }, data: { position } });
+      }
+      await writeAudit(tx, actor, 'BRAND_REORDERED', 'Brand', 'all', {
+        before: { ids: current },
+        after: { ids },
+      });
+    });
+  }
+
   private locked<T>(work: (tx: Tx) => Promise<T>) {
     return locked(this.prisma, 'brands', work);
   }

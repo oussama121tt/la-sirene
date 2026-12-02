@@ -19,6 +19,7 @@ import { errorMessage } from '../lib/error-message';
 import { confirmHide, hiddenByCategory } from '../lib/confirm-hide';
 import { mediaUrl } from '../lib/images';
 import { Alert } from './alert';
+import { OrderControls, OrderHint } from './order-controls';
 import { CategoryForm } from './category-form';
 import { DeleteCategory } from './delete-category';
 
@@ -153,6 +154,11 @@ export function CategoriesManager() {
 
       {error && <Alert>{error}</Alert>}
 
+      <OrderHint>
+        Ordre d’affichage dans la boutique : utilisez les flèches pour monter ou
+        descendre un élément.
+      </OrderHint>
+
       <div
         id="categories-panel"
         role="tabpanel"
@@ -205,24 +211,12 @@ export function CategoriesManager() {
                     {category.publishedProductCount > 1 ? 's' : ''} en boutique
                   </span>
                 </p>
-                <Button
-                  variant="secondary"
-                  className="px-2"
-                  aria-label={`Monter ${category.name}`}
-                  disabled={index === 0}
-                  onClick={() => move(siblings, index, -1)}
-                >
-                  <span aria-hidden="true">↑</span>
-                </Button>
-                <Button
-                  variant="secondary"
-                  className="px-2"
-                  aria-label={`Descendre ${category.name}`}
-                  disabled={index === siblings.length - 1}
-                  onClick={() => move(siblings, index, 1)}
-                >
-                  <span aria-hidden="true">↓</span>
-                </Button>
+                <OrderControls
+                  name={category.name}
+                  position={index + 1}
+                  count={siblings.length}
+                  onMove={(step) => move(siblings, index, step)}
+                />
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <span className="mr-auto flex items-center gap-1">

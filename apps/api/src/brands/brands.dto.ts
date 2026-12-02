@@ -1,6 +1,11 @@
 import { Transform } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayNotEmpty,
+  ArrayUnique,
+  IsArray,
   IsBoolean,
+  IsString,
   Length,
   Matches,
   MaxLength,
@@ -40,4 +45,15 @@ export class UpdateBrandDto extends BrandFields {
   @Transform(trim)
   @Length(2, 60, { message: NAME })
   name?: string;
+}
+
+/** Toutes les marques, dans le nouvel ordre d'affichage. */
+export class ReorderBrandsDto {
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(200)
+  @ArrayUnique()
+  @IsString({ each: true })
+  @MaxLength(40, { each: true })
+  ids: string[];
 }
