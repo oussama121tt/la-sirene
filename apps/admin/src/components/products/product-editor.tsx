@@ -31,6 +31,7 @@ import {
 import { useLeaveGuard } from '../../lib/use-leave-guard';
 import { useIsDesktop } from '../../lib/use-media';
 import { Alert } from '../alert';
+import { BackLink } from '../back-link';
 import { AttributeFields } from '../attribute-fields';
 import { useAdmin } from '../auth-gate';
 import { CategoryPicker, type PickerCategory } from '../category-picker';
@@ -308,12 +309,7 @@ export function ProductEditor({ productId }: { productId: string }) {
     return loadError ? (
       <div className="space-y-3">
         <Alert>{loadError}</Alert>
-        <Link
-          href="/produits"
-          className={buttonVariants({ variant: 'secondary' })}
-        >
-          ← Produits
-        </Link>
+        <BackLink fallback="/produits" />
       </div>
     ) : (
       <div role="status" className="space-y-3">
@@ -474,9 +470,7 @@ export function ProductEditor({ productId }: { productId: string }) {
 
   return (
     <div data-wide className={readOnly ? 'space-y-3' : 'space-y-3 pb-28'}>
-      <Link href="/produits" className={buttonVariants({ variant: 'ghost' })}>
-        ← Produits
-      </Link>
+      <BackLink fallback="/produits" />
       <header className="space-y-2">
         <h1 className="text-title font-semibold">{product.name}</h1>
         <p>

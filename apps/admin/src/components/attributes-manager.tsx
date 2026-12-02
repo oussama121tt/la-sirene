@@ -1,10 +1,9 @@
 'use client';
 
 import { Badge } from '@la-sirene/ui/badge';
-import { Button, buttonVariants } from '@la-sirene/ui/button';
+import { Button } from '@la-sirene/ui/button';
 import { Sheet } from '@la-sirene/ui/sheet';
 import { Skeleton } from '@la-sirene/ui/skeleton';
-import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../lib/api';
 import {
@@ -15,6 +14,8 @@ import {
 } from '../lib/attributes';
 import { errorMessage } from '../lib/error-message';
 import { Alert } from './alert';
+import { BackLink } from './back-link';
+import { OrderControls, OrderHint } from './order-controls';
 import { AttributeForm } from './attribute-form';
 import { ConfirmDelete } from './confirm-delete';
 
@@ -94,9 +95,7 @@ export function AttributesManager({ categoryId }: { categoryId: string }) {
 
   return (
     <div className="space-y-4">
-      <Link href="/categories" className={buttonVariants({ variant: 'ghost' })}>
-        ← Catégories
-      </Link>
+      <BackLink fallback="/categories" />
       <div>
         <h1 className="text-title font-semibold">Caractéristiques</h1>
         {list && <p className="text-stock-order">{list.category.name}</p>}
@@ -116,6 +115,12 @@ export function AttributesManager({ categoryId }: { categoryId: string }) {
         <p>Aucune caractéristique pour le moment.</p>
       )}
 
+      {own.length > 1 && (
+        <OrderHint>
+          Ordre d’affichage sur la fiche produit et dans les filtres : utilisez
+          les flèches pour monter ou descendre un élément.
+        </OrderHint>
+      )}
       <ul className="space-y-2">
         {inherited.map((attribute) => (
           <li
@@ -137,26 +142,12 @@ export function AttributesManager({ categoryId }: { categoryId: string }) {
           >
             <div className="flex items-start justify-between gap-2">
               <Summary attribute={attribute} />
-              <div className="flex shrink-0 gap-2">
-                <Button
-                  variant="secondary"
-                  className="px-2"
-                  aria-label={`Monter ${attribute.label}`}
-                  disabled={index === 0}
-                  onClick={() => void move(index, index - 1)}
-                >
-                  <span aria-hidden="true">↑</span>
-                </Button>
-                <Button
-                  variant="secondary"
-                  className="px-2"
-                  aria-label={`Descendre ${attribute.label}`}
-                  disabled={index === own.length - 1}
-                  onClick={() => void move(index, index + 1)}
-                >
-                  <span aria-hidden="true">↓</span>
-                </Button>
-              </div>
+              <OrderControls
+                name={attribute.label}
+                position={index + 1}
+                count={own.length}
+                onMove={(step) => void move(index, index + step)}
+              />
             </div>
             <div className="mt-2 flex justify-end gap-2">
               <Button

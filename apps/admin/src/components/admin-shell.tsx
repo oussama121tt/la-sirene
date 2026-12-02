@@ -6,6 +6,7 @@ import { cn } from '@la-sirene/ui/cn';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useRef, type ReactNode } from 'react';
+import { useTrackNavigation } from '../lib/nav-history';
 import { useAdmin, type Admin } from './auth-gate';
 import { Logo } from './logo';
 import { NotificationBell } from './notification-bell';
@@ -65,6 +66,7 @@ function Navigation({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 export function AdminShell({ children }: { children: ReactNode }) {
+  useTrackNavigation();
   const drawer = useRef<HTMLDialogElement>(null);
   const close = () => drawer.current?.close();
 

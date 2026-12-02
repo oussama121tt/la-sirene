@@ -9,6 +9,7 @@ import { errorMessage } from '../lib/error-message';
 import { formatDate, notificationsApi, type Notification } from '../lib/stock';
 import { Alert } from './alert';
 import { useAdmin } from './auth-gate';
+import { BackLink } from './back-link';
 
 export function NotificationsList() {
   const { role } = useAdmin();
@@ -47,6 +48,7 @@ export function NotificationsList() {
 
   return (
     <div className="space-y-3">
+      <BackLink fallback="/tableau-de-bord" />
       <h1 className="text-title font-semibold">Notifications</h1>
       {canMark && (
         <Button
