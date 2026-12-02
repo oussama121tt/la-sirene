@@ -1,8 +1,8 @@
 'use client';
 
-// « Corriger le stock » : quantité comptée, ou ajout / retrait.
+// « Corriger le stock » : un seul champ, le stock réel (la quantité présente).
+// Les arrivages passent par l'onglet « Réception ».
 import { Button } from '@la-sirene/ui/button';
-import { cn } from '@la-sirene/ui/cn';
 import { Input } from '@la-sirene/ui/input';
 import { Sheet } from '@la-sirene/ui/sheet';
 import { useState, type FormEvent } from 'react';
@@ -28,10 +28,10 @@ export interface AdjustTarget {
   stock: number;
 }
 
-export function parseQuantity(text: string, signedValue: boolean) {
-  const clean = text.trim().replace('−', '-').replace(/^\+/, '');
-  const pattern = signedValue ? /^-?\d{1,6}$/ : /^\d{1,6}$/;
-  return pattern.test(clean) ? Number(clean) : null;
+/** Un entier positif ou nul, sans signe. */
+export function parseQuantity(text: string) {
+  const clean = text.trim();
+  return /^\d{1,6}$/.test(clean) ? Number(clean) : null;
 }
 
 export function AdjustForm({
@@ -41,7 +41,6 @@ export function AdjustForm({
   target: AdjustTarget;
   onDone: (message: string) => void;
 }) {
-  const [mode, setMode] = useState<'counted' | 'delta'>('counted');
   const [quantity, setQuantity] = useState('');
   const [motif, setMotif] = useState<Motif>('INVENTORY');
   const [note, setNote] = useState('');
@@ -51,17 +50,15 @@ export function AdjustForm({
   const [pending, setPending] = useState(false);
   const { keyFor, done } = useOperationKey();
 
-  const value = parseQuantity(quantity, mode === 'delta');
-  const after =
-    value === null ? null : mode === 'counted' ? value : target.stock + value;
-  const delta = after === null ? null : after - target.stock;
+  const counted = parseQuantity(quantity);
+  const delta = counted === null ? null : counted - target.stock;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     setErrors({});
     setError(null);
-    if (value === null) {
-      setErrors({ quantity: 'Saisissez un nombre entier.' });
+    if (counted === null) {
+      setErrors({ counted: 'Saisissez un nombre entier, 0 ou plus.' });
       return;
     }
     if (delta !== null && Math.abs(delta) > CONFIRM_ABOVE && !confirming) {
@@ -72,7 +69,7 @@ export function AdjustForm({
       variantId: target.variantId,
       motif,
       note: note.trim() || undefined,
-      ...(mode === 'counted' ? { counted: value } : { delta: value }),
+      counted,
     };
     setPending(true);
     try {
@@ -104,57 +101,19 @@ export function AdjustForm({
   return (
     <form method="post" noValidate onSubmit={submit} className="space-y-3">
       <p className="font-semibold">{target.name}</p>
-      <div role="radiogroup" aria-label="Mode" className="grid gap-2">
-        {(
-          [
-            ['counted', 'J’ai compté'],
-            ['delta', 'Ajouter / retirer'],
-          ] as const
-        ).map(([key, label]) => (
-          <label
-            key={key}
-            className={cn(
-              'flex min-h-11 items-center gap-3 rounded-ui border px-3',
-              mode === key ? 'border-brand-navy' : 'border-line',
-            )}
-          >
-            <input
-              type="radio"
-              name="mode"
-              className="size-5 accent-brand-navy"
-              checked={mode === key}
-              onChange={() => {
-                setMode(key);
-                setQuantity('');
-                setConfirming(false);
-              }}
-            />
-            {label}
-          </label>
-        ))}
-      </div>
       <Field
         id="adjust-quantity"
-        name={mode === 'counted' ? 'counted' : 'delta'}
-        label={
-          mode === 'counted'
-            ? 'Quantité comptée'
-            : 'Quantité à ajouter (ou −2 pour retirer)'
-        }
-        errors={{
-          ...errors,
-          ...(errors.quantity
-            ? { counted: errors.quantity, delta: errors.quantity }
-            : {}),
-        }}
+        name="counted"
+        label="Stock réel"
+        hint="La quantité réellement présente, après comptage."
+        errors={errors}
       >
         {(props) => (
           <Input
             {...props}
             value={quantity}
-            // Le clavier numérique n'a pas toujours le signe moins.
-            inputMode={mode === 'counted' ? 'numeric' : 'text'}
-            maxLength={7}
+            inputMode="numeric"
+            maxLength={6}
             onChange={(event) => {
               setQuantity(event.target.value);
               setConfirming(false);
@@ -163,11 +122,11 @@ export function AdjustForm({
         )}
       </Field>
       <p aria-live="polite" className="text-lg font-semibold">
-        {after === null
+        {counted === null
           ? `Stock actuel : ${target.stock}`
           : delta === 0
-            ? `${target.stock} → ${after} (aucun écart)`
-            : `${target.stock} → ${after} (${signed(delta!)})`}
+            ? `${target.stock} → ${counted} (aucun écart)`
+            : `${target.stock} → ${counted} (${signed(delta!)})`}
       </p>
       <Field name="motif" label="Motif" errors={errors}>
         {(props) => (
