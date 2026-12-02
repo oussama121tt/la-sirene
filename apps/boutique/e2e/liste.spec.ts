@@ -230,6 +230,29 @@ test.describe('marque et promos', () => {
   });
 });
 
+test.describe('route /api/liste', () => {
+  test('ne transmet que les paramètres de liste et refuse les valeurs invalides', async ({
+    request,
+  }) => {
+    const ok = await request.get(
+      '/api/liste?category=leurres&facets=false&limit=1&filter=status%3DDRAFT',
+    );
+    expect(ok.status()).toBe(200);
+    const body = await ok.json();
+    expect(Object.keys(body).sort()).toEqual(['items', 'total']);
+    expect(body.items).toHaveLength(1);
+    // Un paramètre inconnu est ignoré, pas transmis (l'API répondrait 400).
+    const ignored = await request.get('/api/liste?admin=1&limit=1');
+    expect(ignored.status()).toBe(200);
+    const bad = await request.get('/api/liste?brand=%22%20OR%20x');
+    expect(bad.status()).toBe(400);
+    const unknown = await request.get('/api/liste?category=n-existe-pas');
+    expect(unknown.status()).toBe(404);
+    const long = await request.get(`/api/liste?q=${'a'.repeat(2100)}`);
+    expect(long.status()).toBe(414);
+  });
+});
+
 test.describe('référencement', () => {
   const robots = (page: Page) =>
     page.locator('meta[name="robots"]').first().getAttribute('content');

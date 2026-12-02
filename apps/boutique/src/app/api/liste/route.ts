@@ -1,7 +1,9 @@
 // Les listes du navigateur (« Afficher plus », compteur des filtres) passent par
 // la boutique : seule l'API parle à la base, et le navigateur n'a pas à la
-// connaître. Les paramètres sont validés par l'API (liste blanche).
+// connaître. Seuls les paramètres de liste connus sont transmis (liste
+// blanche, voir list-proxy) ; l'API les valide à son tour.
 import { CatalogError, getSearch } from '../../../lib/api';
+import { allowedParams } from '../../../lib/list-proxy';
 
 export const runtime = 'nodejs';
 const MAX_URL = 2000;
@@ -15,7 +17,9 @@ export async function GET(request: Request) {
     );
   }
   try {
-    const { items, total } = await getSearch(new URL(request.url).searchParams);
+    const { items, total } = await getSearch(
+      allowedParams(new URL(request.url).searchParams),
+    );
     return Response.json({ items, total }, { headers: NO_STORE });
   } catch (error) {
     const status =
