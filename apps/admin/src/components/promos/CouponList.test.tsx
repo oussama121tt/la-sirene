@@ -1,4 +1,3 @@
-import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { CouponList } from './CouponList';
 import type { Coupon } from '../../lib/promos/discount';

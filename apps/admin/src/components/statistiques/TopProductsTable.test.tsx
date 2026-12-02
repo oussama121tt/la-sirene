@@ -1,4 +1,3 @@
-import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { TopProductsTable } from './TopProductsTable';
 import type { RankedItem } from './types';

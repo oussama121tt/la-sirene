@@ -1,6 +1,5 @@
 'use client';
 
-import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ModerationFilters } from './ModerationFilters';
 import type { ModerationFiltersValue } from './ModerationFilters';

@@ -1,5 +1,3 @@
-import '@testing-library/jest-dom/vitest';
-import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ReviewModerationCard } from './ReviewModerationCard';
 import type { ModerationReview } from './types';

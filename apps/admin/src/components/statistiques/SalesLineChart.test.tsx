@@ -1,4 +1,3 @@
-import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { SalesLineChart } from './SalesLineChart';
 import type { SeriesPoint } from './types';

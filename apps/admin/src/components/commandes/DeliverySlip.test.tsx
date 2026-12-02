@@ -1,4 +1,3 @@
-import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { DeliverySlip } from './DeliverySlip';
 import type { AdminOrderDetail } from './types';
