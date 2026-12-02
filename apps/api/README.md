@@ -38,6 +38,7 @@ Vérification : `GET http://127.0.0.1:3001/api/health` renvoie
 | `db:demo-reset` | Recrée les produits de démonstration (base locale)   |
 | `db:dev-reset`  | Efface la base locale, puis seed, démo et index (jamais en production) |
 | `search:reindex` | Reconstruit l'index Meilisearch et l'échange sans interruption |
+| `stock:reconcile` | Remet les alertes de stock d'accord avec le stock (idempotent) |
 
 Après une modification de `prisma/schema.prisma` : `db:migrate`, puis `db:generate`.
 

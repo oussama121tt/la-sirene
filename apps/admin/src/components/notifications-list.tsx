@@ -1,14 +1,14 @@
 'use client';
 
-import { Badge } from '@la-sirene/ui/badge';
-import { Button, buttonVariants } from '@la-sirene/ui/button';
+import { Button } from '@la-sirene/ui/button';
 import { Skeleton } from '@la-sirene/ui/skeleton';
-import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { errorMessage } from '../lib/error-message';
-import { formatDate, notificationsApi, type Notification } from '../lib/stock';
+import { notificationsApi, type Notification } from '../lib/stock';
 import { Alert } from './alert';
 import { useAdmin } from './auth-gate';
+import { BackLink } from './back-link';
+import { NotificationItem } from './notification-item';
 
 export function NotificationsList() {
   const { role } = useAdmin();
@@ -47,6 +47,7 @@ export function NotificationsList() {
 
   return (
     <div className="space-y-3">
+      <BackLink fallback="/tableau-de-bord" />
       <h1 className="text-title font-semibold">Notifications</h1>
       {canMark && (
         <Button
@@ -68,47 +69,20 @@ export function NotificationsList() {
       {items?.length === 0 && <p>Aucune notification.</p>}
       <ul aria-label="Notifications" className="space-y-2">
         {items?.map((item) => (
-          <li
+          <NotificationItem
             key={item.id}
-            className={`min-w-0 space-y-2 rounded-ui border p-3 ${
-              item.read
-                ? 'border-line bg-surface'
-                : 'border-brand-navy bg-white'
-            }`}
-          >
-            <p className="flex flex-wrap items-center gap-2">
-              <Badge
-                tone={item.type === 'OUT_OF_STOCK' ? 'onOrder' : 'incoming'}
-              >
-                {item.type === 'OUT_OF_STOCK' ? 'Rupture' : 'Stock bas'}
-              </Badge>
-              <span className="text-sm text-stock-order">
-                {formatDate(item.createdAt)}
-                {item.read ? ' · lue' : ''}
-              </span>
-            </p>
-            <p data-name className={item.read ? '' : 'font-semibold'}>
-              {item.message}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <Link
-                href={`/produits/${item.productId}`}
-                className={buttonVariants({ variant: 'secondary' })}
-              >
-                Voir le produit
-              </Link>
-              {!item.read && canMark && (
-                <Button
-                  variant="ghost"
-                  onClick={() =>
-                    void mark(() => notificationsApi.read(item.id))
-                  }
-                >
-                  Marquer comme lu
-                </Button>
-              )}
-            </div>
-          </li>
+            item={item}
+            canMark={canMark}
+            onOpen={(opened) => {
+              // Un clic sur une action vaut lecture ; la navigation n'attend pas.
+              if (canMark && !opened.read) {
+                void notificationsApi.read(opened.id).catch(() => {});
+              }
+            }}
+            onMarkRead={(marked) =>
+              void mark(() => notificationsApi.read(marked.id))
+            }
+          />
         ))}
       </ul>
       {items && items.length < total && (

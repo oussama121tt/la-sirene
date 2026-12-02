@@ -704,6 +704,80 @@ describe('Produits (e2e)', () => {
     });
   });
 
+  it('crée un produit complet à trois variantes en un seul appel', async () => {
+    const res = await post({
+      shortDescription: 'Courte',
+      brandId: brand,
+      attributes: { materiau: 'carbone' },
+      variants: [
+        {
+          price: '120.000',
+          costPrice: '70.000',
+          initialStock: 5,
+          attributes: { longueur: '4,20' },
+        },
+        { price: '130.000', initialStock: 2, attributes: { longueur: '4,50' } },
+        { price: '140.000', initialStock: 0, attributes: { longueur: '4,80' } },
+      ],
+    }).expect(201);
+    const product = res.body as Detail;
+    expect(product).toMatchObject({
+      status: 'DRAFT',
+      attributes: { materiau: 'carbone' },
+      family: { id: cannes },
+      techniques: [{ id: surfcasting }],
+    });
+    expect(product.variants.map((v) => [v.label, v.price, v.stock])).toEqual([
+      ['4,20 m', '120.000', 5],
+      ['4,50 m', '130.000', 2],
+      ['4,80 m', '140.000', 0],
+    ]);
+    // Le stock initial est tracé, une fois par variante en stock.
+    const movements = await prisma.stockMovement.findMany({
+      where: { variantId: { in: product.variants.map((v) => v.id) } },
+    });
+    expect(movements.map((m) => m.delta).sort((a, b) => a - b)).toEqual([2, 5]);
+  });
+
+  it('refuse tout, champ par champ, si une variante est fausse', async () => {
+    const before = await prisma.product.count();
+    const res = await post({
+      variants: [
+        { price: '120.000', initialStock: 5, attributes: { longueur: '4,20' } },
+        { price: 'abc', attributes: { longueur: '4,50' } },
+        {
+          price: '130.000',
+          compareAtPrice: '100.000',
+          attributes: { longueur: '4,80' },
+        },
+        { price: '130.000', attributes: { longueur: '4,20' } },
+      ],
+    }).expect(400);
+    expect(Object.keys(res.body.errors)).toEqual(
+      expect.arrayContaining(['variants.1.price']),
+    );
+    expect(await prisma.product.count()).toBe(before);
+
+    // Erreurs de service : prix barré et déclinaison en double, par variante.
+    const second = await post({
+      variants: [
+        { price: '120.000', attributes: { longueur: '4,20' } },
+        {
+          price: '130.000',
+          compareAtPrice: '100.000',
+          attributes: { longueur: '4,50' },
+        },
+      ],
+    }).expect(400);
+    expect(second.body.errors).toHaveProperty('variants.1.compareAtPrice');
+    const third = await post({
+      variants: [{ attributes: { longueur: 'x' } }],
+    }).expect(400);
+    expect(third.body.errors).toHaveProperty('variants.0.attributes.longueur');
+    expect(await prisma.product.count()).toBe(before);
+    expect(await prisma.stockMovement.count()).toBe(0);
+  });
+
   it('duplique en brouillon, avec de nouveaux fichiers et SKU', async () => {
     const source = await publish({
       brandId: brand,

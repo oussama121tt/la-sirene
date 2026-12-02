@@ -23,7 +23,11 @@ import { actorOf } from '../common/audit.js';
 import { readImages } from '../media/read-uploads.js';
 import type { UploadRequest } from '../media/read-uploads.js';
 import { UploadThrottle } from '../common/throttle.js';
-import { CreateBrandDto, UpdateBrandDto } from './brands.dto.js';
+import {
+  CreateBrandDto,
+  ReorderBrandsDto,
+  UpdateBrandDto,
+} from './brands.dto.js';
 import { BrandsService } from './brands.service.js';
 
 @Controller('brands')
@@ -60,6 +64,13 @@ export class AdminBrandsController {
     const result = await this.brands.create(body, actorOf(request));
     this.cache.invalidate();
     return result;
+  }
+
+  @Patch('reorder')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async reorder(@Body() body: ReorderBrandsDto, @Req() request: AdminRequest) {
+    await this.brands.reorder(body.ids, actorOf(request));
+    this.cache.invalidate();
   }
 
   @Patch(':id')

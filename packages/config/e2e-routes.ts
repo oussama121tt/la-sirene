@@ -28,6 +28,7 @@ export const ADMIN_ROUTES: PageRoute[] = [
     },
   },
   { path: '/produits', heading: 'Produits', auth: true },
+  { path: '/produits/nouveau', heading: 'Nouveau produit', auth: true },
   { path: '/stock', heading: 'Stock', auth: true },
   { path: '/import-export', heading: 'Import / Export', auth: true },
   { path: '/notifications', heading: 'Notifications', auth: true },

@@ -3,6 +3,7 @@ import { NestFastifyApplication } from '@nestjs/platform-fastify';
 import request from 'supertest';
 import { sha256 } from '../src/auth/crypto.js';
 import { Roles } from '../src/auth/decorators.js';
+import { AuthEvents } from '../src/auth/auth-events.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
   createClient,
@@ -251,7 +252,11 @@ describe('Authentification admin (e2e)', () => {
 
     await current
       .post(PASSWORD_URL)
-      .send({ currentPassword: PASSWORD, newPassword: 'Nouveau2026' })
+      .send({
+        currentPassword: PASSWORD,
+        newPassword: 'Nouveau2026',
+        confirmPassword: 'Nouveau2026',
+      })
       .expect(204);
 
     await current.get(ME).expect(200);
@@ -271,17 +276,96 @@ describe('Authentification admin (e2e)', () => {
     const client = await loggedIn((await createUser(prisma)).email);
     const res = await client
       .post(PASSWORD_URL)
-      .send({ currentPassword: PASSWORD, newPassword })
+      .send({
+        currentPassword: PASSWORD,
+        newPassword,
+        confirmPassword: newPassword,
+      })
       .expect(400);
     expect(res.body.message).toBe(`Le mot de passe doit contenir ${rule}.`);
+  });
+
+  it('refuse deux mots de passe différents, sans rien changer', async () => {
+    const user = await createUser(prisma);
+    const client = await loggedIn(user.email);
+    const other = await loggedIn(user.email);
+    const res = await client
+      .post(PASSWORD_URL)
+      .send({
+        currentPassword: PASSWORD,
+        newPassword: 'Nouveau2026',
+        confirmPassword: 'Nouveau2027',
+      })
+      .expect(400);
+    expect(res.body.message).toBe(
+      'Les deux mots de passe ne correspondent pas.',
+    );
+    await client
+      .post(PASSWORD_URL)
+      .send({ currentPassword: PASSWORD, newPassword: 'Nouveau2026' })
+      .expect(400);
+    await other.get(ME).expect(200);
+    await other.login(user.email).expect(200);
+    expect(await prisma.auditLog.count()).toBe(0);
+  });
+
+  it('exige un mot de passe différent de l’actuel', async () => {
+    const client = await loggedIn((await createUser(prisma)).email);
+    const res = await client
+      .post(PASSWORD_URL)
+      .send({
+        currentPassword: PASSWORD,
+        newPassword: PASSWORD,
+        confirmPassword: PASSWORD,
+      })
+      .expect(400);
+    expect(res.body.message).toBe(
+      'Le nouveau mot de passe doit être différent de l’actuel.',
+    );
+    // Un mauvais mot de passe actuel ne révèle rien de plus.
+    const wrong = await client
+      .post(PASSWORD_URL)
+      .send({
+        currentPassword: 'Mauvais2026',
+        newPassword: 'Mauvais2026',
+        confirmPassword: 'Mauvais2026',
+      })
+      .expect(400);
+    expect(wrong.body.message).toBe('Mot de passe actuel incorrect');
+  });
+
+  it('prévient les abonnés une fois le mot de passe changé', async () => {
+    const user = await createUser(prisma);
+    const client = await loggedIn(user.email);
+    await loggedIn(user.email);
+    const events: { userId: string; revokedSessions: number }[] = [];
+    app.get(AuthEvents).onPasswordChanged((event) => {
+      events.push(event);
+    });
+    app.get(AuthEvents).onPasswordChanged(() => {
+      throw new Error('abonné défaillant');
+    });
+    await client
+      .post(PASSWORD_URL)
+      .send({
+        currentPassword: PASSWORD,
+        newPassword: 'Nouveau2026',
+        confirmPassword: 'Nouveau2026',
+      })
+      .expect(204);
+    expect(events).toEqual([
+      expect.objectContaining({ userId: user.id, revokedSessions: 1 }),
+    ]);
   });
 
   it('bloque aussi les essais répétés sur le mot de passe actuel', async () => {
     const client = await loggedIn((await createUser(prisma)).email);
     const attempt = (currentPassword: string) =>
-      client
-        .post(PASSWORD_URL)
-        .send({ currentPassword, newPassword: 'Nouveau2026' });
+      client.post(PASSWORD_URL).send({
+        currentPassword,
+        newPassword: 'Nouveau2026',
+        confirmPassword: 'Nouveau2026',
+      });
 
     for (let i = 0; i < 5; i++) {
       await attempt('Mauvais2026').expect(400);

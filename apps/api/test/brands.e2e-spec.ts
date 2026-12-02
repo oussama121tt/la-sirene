@@ -96,13 +96,22 @@ describe('Marques (e2e)', () => {
   it('compte les produits réellement publiés pour l’avertissement admin', async () => {
     const brand = await add('Marque visible');
     const family = await prisma.category.create({
-      data: { name: 'Famille visible', slug: 'famille-visible', type: 'FAMILY' },
+      data: {
+        name: 'Famille visible',
+        slug: 'famille-visible',
+        type: 'FAMILY',
+      },
     });
     await prisma.product.create({
       data: {
-        name: 'Produit publié', slug: 'produit-publie', brandId: brand.id,
-        status: 'ACTIVE', categories: { create: { categoryId: family.id } },
-        variants: { create: { sku: 'PUBLI-1', label: 'Unique', price: '10.000' } },
+        name: 'Produit publié',
+        slug: 'produit-publie',
+        brandId: brand.id,
+        status: 'ACTIVE',
+        categories: { create: { categoryId: family.id } },
+        variants: {
+          create: { sku: 'PUBLI-1', label: 'Unique', price: '10.000' },
+        },
       },
     });
     await prisma.product.create({
@@ -112,6 +121,43 @@ describe('Marques (e2e)', () => {
     expect(await list()).toMatchObject([
       { id: brand.id, productCount: 2, publishedProductCount: 1 },
     ]);
+  });
+
+  it('change l’ordre d’affichage, avec audit ; refuse une liste incomplète', async () => {
+    const [a, b, c] = [await add('Akami'), await add('Sele'), await add('DTD')];
+    const names = async () =>
+      (await list()).map((brand: { name: string }) => brand.name);
+    // Une nouvelle marque passe en dernier.
+    expect(await names()).toEqual(['Akami', 'Sele', 'DTD']);
+    await admin
+      .send('patch', `${URL_}/reorder`)
+      .send({ ids: [c.id, b.id, a.id] })
+      .expect(204);
+    expect(await names()).toEqual(['DTD', 'Sele', 'Akami']);
+    expect(
+      (await list()).map((brand: { position: number }) => brand.position),
+    ).toEqual([0, 1, 2]);
+    await admin
+      .send('patch', `${URL_}/reorder`)
+      .send({ ids: [a.id, b.id] })
+      .expect(400);
+    await admin
+      .send('patch', `${URL_}/reorder`)
+      .send({ ids: [a.id, a.id, b.id] })
+      .expect(400);
+    expect(await names()).toEqual(['DTD', 'Sele', 'Akami']);
+    expect(
+      await prisma.auditLog.findMany({ where: { action: 'BRAND_REORDERED' } }),
+    ).toMatchObject([{ entity: 'Brand', after: { ids: [c.id, b.id, a.id] } }]);
+    const user = await createUser(prisma, 'PREPARATION');
+    const client = await createClient(app);
+    await client.login(user.email).expect(200);
+    await client.agent
+      .patch(`${URL_}/reorder`)
+      .set('Origin', 'http://localhost:3002')
+      .set('X-CSRF-Token', client.csrfToken)
+      .send({ ids: [a.id, b.id, c.id] })
+      .expect(403);
   });
 
   it('ajoute, remplace et supprime le logo, fichiers compris', async () => {

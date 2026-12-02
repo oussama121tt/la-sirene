@@ -25,6 +25,7 @@
     "db:seed": "prisma db seed",
     "db:demo-reset": "prisma generate && tsx prisma/demo-reset.ts",
     "db:dev-reset": "prisma generate && tsx prisma/dev-reset.ts",
+    "stock:reconcile": "prisma generate && tsx prisma/reconcile-alerts.ts",
     "search:reindex": "prisma generate && tsx prisma/search-reindex.ts",
     "admin:create": "prisma generate && tsx src/cli/admin-create.ts",
     "e2e:server": "pnpm build && tsx test/e2e-prepare.ts && node test/e2e-start.mjs",

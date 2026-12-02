@@ -1,9 +1,11 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { AttributesService } from '../attributes/attributes.service.js';
 import { Actor, writeAudit } from '../common/audit.js';
 import { locked } from '../common/locked.js';
 import { plural } from '../common/plural.js';
@@ -18,6 +20,33 @@ import type { CreateCategoryDto, UpdateCategoryDto } from './categories.dto.js';
 import { slugify } from './slugify.js';
 
 type Tx = Prisma.TransactionClient;
+
+/** Les erreurs de champ d'une caractéristique, repérées par sa place. */
+function withPrefix(error: unknown, prefix: string) {
+  if (error instanceof HttpException) {
+    const body = error.getResponse();
+    const fields =
+      typeof body === 'object' && body !== null && 'errors' in body
+        ? (body.errors as Record<string, string>)
+        : null;
+    if (fields) {
+      // Même statut qu'à l'origine (400, ou 409 pour un doublon).
+      return new HttpException(
+        {
+          message: 'Données invalides.',
+          errors: Object.fromEntries(
+            Object.entries(fields).map(([key, message]) => [
+              `${prefix}${key}`,
+              message,
+            ]),
+          ),
+        },
+        error.getStatus(),
+      );
+    }
+  }
+  return error;
+}
 
 export interface AdminCategory {
   id: string;
@@ -65,6 +94,7 @@ export class CategoriesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly images: ImagesService,
+    private readonly attributes: AttributesService,
   ) {}
 
   private saved({ imageKey, ...category }: Category) {
@@ -203,6 +233,15 @@ export class CategoriesService {
       const parentId = dto.parentId ?? null;
       await this.checkParent(tx, parentId, dto.type);
       await this.checkName(tx, dto.name, dto.type, parentId);
+      const definitions = dto.attributes ?? [];
+      if (definitions.length && dto.type !== 'FAMILY') {
+        throw new BadRequestException(
+          fieldError(
+            'attributes',
+            'Les caractéristiques se définissent sur les familles uniquement.',
+          ),
+        );
+      }
       const category = await tx.category.create({
         data: {
           name: dto.name,
@@ -214,6 +253,13 @@ export class CategoriesService {
           position: await this.nextPosition(tx, dto.type, parentId),
         },
       });
+      for (const [index, definition] of definitions.entries()) {
+        try {
+          await this.attributes.createIn(tx, category.id, definition, actor);
+        } catch (error) {
+          throw withPrefix(error, `attributes.${index}.`);
+        }
+      }
       await this.audit(tx, actor, 'CATEGORY_CREATED', category.id, {
         after: snapshot(category),
       });

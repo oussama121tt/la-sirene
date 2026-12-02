@@ -14,6 +14,7 @@ import { mediaUrl } from '../lib/images';
 import { slugify } from '../lib/slugify';
 import { Alert } from './alert';
 import { BrandForm } from './brand-form';
+import { OrderControls, OrderHint } from './order-controls';
 import { ConfirmDelete } from './confirm-delete';
 
 function message(cause: unknown): string {
@@ -66,6 +67,24 @@ export function BrandsManager() {
     busy.current = false;
   }
 
+  /** Le nouvel ordre de toute la liste (jamais d'une liste filtrée). */
+  async function move(index: number, step: -1 | 1) {
+    if (!brands || busy.current) {
+      return;
+    }
+    busy.current = true;
+    setError(null);
+    const ids = brands.map((brand) => brand.id);
+    [ids[index], ids[index + step]] = [ids[index + step], ids[index]];
+    try {
+      await brandsApi.reorder(ids);
+    } catch (cause) {
+      setError(message(cause));
+    }
+    await load();
+    busy.current = false;
+  }
+
   const saved = () => {
     setEdited(null);
     setRemoved(null);
@@ -104,6 +123,13 @@ export function BrandsManager() {
         </div>
       )}
       {visible?.length === 0 && <p role="status">Aucune marque trouvée.</p>}
+      {brands && brands.length > 1 && (
+        <OrderHint>
+          {query
+            ? 'Effacez la recherche pour changer l’ordre des marques.'
+            : 'Ordre d’affichage dans la boutique : utilisez les flèches pour monter ou descendre un élément.'}
+        </OrderHint>
+      )}
       <ul className="grid gap-2 md:grid-cols-2">
         {visible?.map((brand) => (
           <li
@@ -154,6 +180,14 @@ export function BrandsManager() {
                   {brand.isActive ? 'Active' : 'Inactive'}
                 </span>
               </span>
+              {!query && brands && brands.length > 1 && (
+                <OrderControls
+                  name={brand.name}
+                  position={brands.indexOf(brand) + 1}
+                  count={brands.length}
+                  onMove={(step) => void move(brands.indexOf(brand), step)}
+                />
+              )}
               <div className="ml-auto flex gap-2">
                 <Button
                   variant="secondary"

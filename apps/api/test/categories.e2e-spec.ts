@@ -62,6 +62,73 @@ describe('Catégories (e2e)', () => {
     });
   }
 
+  it('crée une famille avec ses caractéristiques, dans une seule transaction', async () => {
+    const created = await create({
+      name: 'Cannes',
+      type: 'FAMILY',
+      intro: 'Toutes les cannes',
+      attributes: [
+        {
+          label: 'Longueur',
+          type: 'NUMBER',
+          level: 'VARIANT',
+          unit: 'm',
+          decimals: 2,
+          filterable: true,
+        },
+        {
+          label: 'Matériau',
+          type: 'SELECT',
+          level: 'PRODUCT',
+          options: [{ label: 'Carbone' }, { label: 'Verre' }],
+        },
+      ],
+    }).expect(201);
+    const rows = await prisma.attributeDefinition.findMany({
+      where: { categoryId: created.body.id },
+      orderBy: { position: 'asc' },
+    });
+    expect(rows.map((r) => [r.key, r.type, r.level, r.position])).toEqual([
+      ['longueur', 'NUMBER', 'VARIANT', 0],
+      ['materiau', 'SELECT', 'PRODUCT', 1],
+    ]);
+    expect(rows[0]).toMatchObject({ unit: 'm', decimals: 2, filterable: true });
+  });
+
+  it('annule la catégorie si une caractéristique est refusée', async () => {
+    const before = await prisma.category.count();
+    const res = await create({
+      name: 'Moulinets',
+      type: 'FAMILY',
+      attributes: [
+        { label: 'Taille', type: 'NUMBER', level: 'VARIANT' },
+        { label: 'Taille', type: 'TEXT', level: 'VARIANT' },
+        { label: 'X', type: 'SELECT', level: 'PRODUCT' },
+      ],
+    }).expect(400);
+    expect(Object.keys(res.body.errors)).toEqual(
+      expect.arrayContaining(['attributes.2.label']),
+    );
+    const dup = await create({
+      name: 'Moulinets',
+      type: 'FAMILY',
+      attributes: [
+        { label: 'Taille', type: 'NUMBER', level: 'VARIANT' },
+        { label: 'Taille', type: 'TEXT', level: 'VARIANT' },
+      ],
+    }).expect(409);
+    expect(dup.body.errors).toHaveProperty('attributes.1.label');
+    expect(await prisma.category.count()).toBe(before);
+    expect(await prisma.attributeDefinition.count()).toBe(0);
+    // Une technique n'a pas de caractéristiques.
+    const technique = await create({
+      name: 'Egging',
+      type: 'TECHNIQUE',
+      attributes: [{ label: 'Taille', type: 'NUMBER', level: 'VARIANT' }],
+    }).expect(400);
+    expect(technique.body.errors.attributes).toContain('familles');
+  });
+
   it('crée, lit, modifie et supprime', async () => {
     const created = await add("  Pêche à l'anglaise ", { intro: 'Texte' });
     expect(created).toMatchObject({
@@ -117,13 +184,18 @@ describe('Catégories (e2e)', () => {
   it('compte les produits publiés des sous-catégories dans leur parent', async () => {
     const family = await add('Famille avertissement', { type: 'FAMILY' });
     const child = await add('Sous-famille avertissement', {
-      type: 'FAMILY', parentId: family.id,
+      type: 'FAMILY',
+      parentId: family.id,
     });
     await prisma.product.create({
       data: {
-        name: 'Produit publié', slug: 'produit-publie-famille', status: 'ACTIVE',
+        name: 'Produit publié',
+        slug: 'produit-publie-famille',
+        status: 'ACTIVE',
         categories: { create: { categoryId: child.id } },
-        variants: { create: { sku: 'PUBLI-CAT-1', label: 'Unique', price: '10.000' } },
+        variants: {
+          create: { sku: 'PUBLI-CAT-1', label: 'Unique', price: '10.000' },
+        },
       },
     });
 
@@ -131,7 +203,9 @@ describe('Catégories (e2e)', () => {
       {
         name: 'Famille avertissement',
         publishedProductCount: 1,
-        children: [{ name: 'Sous-famille avertissement', publishedProductCount: 1 }],
+        children: [
+          { name: 'Sous-famille avertissement', publishedProductCount: 1 },
+        ],
       },
     ]);
   });

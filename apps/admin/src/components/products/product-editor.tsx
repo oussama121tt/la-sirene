@@ -31,6 +31,7 @@ import {
 import { useLeaveGuard } from '../../lib/use-leave-guard';
 import { useIsDesktop } from '../../lib/use-media';
 import { Alert } from '../alert';
+import { BackLink } from '../back-link';
 import { AttributeFields } from '../attribute-fields';
 import { useAdmin } from '../auth-gate';
 import { CategoryPicker, type PickerCategory } from '../category-picker';
@@ -73,7 +74,14 @@ function ownCategories(product: Product): PickerCategory[] {
   ];
 }
 
-export function ProductEditor({ productId }: { productId: string }) {
+export function ProductEditor({
+  productId,
+  initialMissing = null,
+}: {
+  productId: string;
+  /** Après « Enregistrer et publier » : ce qui empêche la publication. */
+  initialMissing?: Missing[] | null;
+}) {
   const { role } = useAdmin();
   const admin = role === 'ADMIN';
   const readOnly = role !== 'ADMIN' && role !== 'CATALOG';
@@ -93,7 +101,7 @@ export function ProductEditor({ productId }: { productId: string }) {
   const [version, setVersion] = useState(0);
   const [open, setOpen] = useState<Section[]>(['informations']);
   const [target, setTarget] = useState<string | null>(null);
-  const [missing, setMissing] = useState<Missing[] | null>(null);
+  const [missing, setMissing] = useState<Missing[] | null>(initialMissing);
   const [categories, setCategories] = useState<PickerCategory[] | null>(null);
   const [brandName, setBrandName] = useState<string | null>(null);
   const [family, setFamily] = useState<{
@@ -308,12 +316,7 @@ export function ProductEditor({ productId }: { productId: string }) {
     return loadError ? (
       <div className="space-y-3">
         <Alert>{loadError}</Alert>
-        <Link
-          href="/produits"
-          className={buttonVariants({ variant: 'secondary' })}
-        >
-          ← Produits
-        </Link>
+        <BackLink fallback="/produits" />
       </div>
     ) : (
       <div role="status" className="space-y-3">
@@ -474,9 +477,7 @@ export function ProductEditor({ productId }: { productId: string }) {
 
   return (
     <div data-wide className={readOnly ? 'space-y-3' : 'space-y-3 pb-28'}>
-      <Link href="/produits" className={buttonVariants({ variant: 'ghost' })}>
-        ← Produits
-      </Link>
+      <BackLink fallback="/produits" />
       <header className="space-y-2">
         <h1 className="text-title font-semibold">{product.name}</h1>
         <p>

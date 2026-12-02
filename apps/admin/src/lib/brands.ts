@@ -22,10 +22,14 @@ const one = (id: string) => `${URL_}/${encodeURIComponent(id)}`;
 
 export const brandsApi = {
   list: () => api<Brand[]>(URL_),
-  create: (body: BrandInput) => api(URL_, { method: 'POST', body }),
+  create: (body: BrandInput) =>
+    api<{ id: string }>(URL_, { method: 'POST', body }),
   update: (id: string, body: BrandInput) =>
     api(one(id), { method: 'PATCH', body }),
   remove: (id: string) => api(one(id), { method: 'DELETE' }),
+  /** Toutes les marques, dans le nouvel ordre d'affichage. */
+  reorder: (ids: string[]) =>
+    api(`${URL_}/reorder`, { method: 'PATCH', body: { ids } }),
   setLogo: (id: string, file: Blob, onProgress?: (percent: number) => void) => {
     const form = new FormData();
     form.append('file', file, 'logo');

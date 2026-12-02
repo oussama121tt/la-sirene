@@ -70,9 +70,6 @@ for (const width of CHECKED_WIDTHS) {
       test('liste et fiche produit, sections ouvertes', async ({ page }) => {
         await open(page, '/produits', 'Produits');
         await check(page, width, 'liste des produits');
-        await page.getByRole('button', { name: 'Nouveau produit' }).click();
-        await check(page, width, 'nouveau produit');
-        await page.keyboard.press('Escape');
         if (width < 1024) {
           await page.getByRole('button', { name: 'Filtres' }).click();
           await expect(page.getByRole('dialog')).toBeVisible();

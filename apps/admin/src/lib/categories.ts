@@ -1,4 +1,5 @@
 import { api } from './api';
+import type { AttributeInput } from './attributes';
 import type { ImageUrls } from './images';
 
 export type CategoryType = 'TECHNIQUE' | 'FAMILY';
@@ -32,13 +33,16 @@ export interface CategoryInput {
   parentId?: string | null;
   intro?: string | null;
   isActive?: boolean;
+  /** À la création d'une famille : créées avec elle, d'un coup. */
+  attributes?: AttributeInput[];
 }
 
 const URL = '/api/admin/categories';
 
 export const categoriesApi = {
   list: () => api<Category[]>(URL),
-  create: (body: CategoryInput) => api(URL, { method: 'POST', body }),
+  create: (body: CategoryInput) =>
+    api<{ id: string }>(URL, { method: 'POST', body }),
   update: (id: string, body: CategoryInput) =>
     api(`${URL}/${encodeURIComponent(id)}`, { method: 'PATCH', body }),
   remove: (id: string) =>

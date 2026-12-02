@@ -10,12 +10,14 @@ import {
   Query,
   Req,
   StreamableFile,
+  UseInterceptors,
 } from '@nestjs/common';
 import { Roles } from '../auth/decorators.js';
 import { CacheInvalidationService } from '../cache-invalidation/cache-invalidation.service.js';
 import type { AdminRequest } from '../auth/http.js';
 import { actorOf } from '../common/audit.js';
 import { ImportThrottle } from '../common/throttle.js';
+import { ReconcileAlertsInterceptor } from '../stock/stock-alerts.service.js';
 import { MovementsQueryDto } from '../stock/stock.dto.js';
 import { fileName } from './cells.js';
 import { CatalogExportDto, ConfirmDto, TemplateDto } from './excel.dto.js';
@@ -150,6 +152,7 @@ export class ImportsController {
   }
 
   @Post(':id/confirm')
+  @UseInterceptors(ReconcileAlertsInterceptor)
   @ImportThrottle()
   @HttpCode(HttpStatus.OK)
   async confirm(

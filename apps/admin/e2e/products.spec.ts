@@ -75,16 +75,17 @@ async function save() {
 }
 
 async function backToList() {
-  await page.getByRole('link', { name: '← Produits' }).click();
+  await page.getByRole('button', { name: /Retour/ }).click();
   await expect(heading('Produits')).toBeVisible();
 }
 
 async function createDraft(name: string, family = 'Cannes') {
-  await page.getByRole('button', { name: 'Nouveau produit' }).click();
-  const panel = dialog('Nouveau produit');
-  await panel.getByLabel('Nom').fill(name);
-  await panel.getByLabel('Famille').selectOption({ label: family });
-  await panel.getByRole('button', { name: 'Créer le brouillon' }).click();
+  await page.getByRole('link', { name: 'Nouveau produit' }).click();
+  await expect(heading('Nouveau produit')).toBeVisible();
+  await page.getByLabel('Nom', { exact: true }).fill(name);
+  await openSection('Catégories');
+  await page.getByRole('radio', { name: family, exact: true }).check();
+  await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
   await expect(heading(name)).toBeVisible();
   await expect(page).toHaveURL(/\/produits\/[a-z0-9]+$/);
 }
@@ -316,7 +317,7 @@ test('quitter sans enregistrer demande confirmation', async () => {
 
   // Lien interne.
   refuse();
-  await page.getByRole('link', { name: '← Produits' }).click();
+  await page.getByRole('button', { name: /Retour/ }).click();
   await expect(page).toHaveURL(url);
   // Retour arrière.
   refuse();
@@ -439,7 +440,9 @@ test('liste : recherche, filtre stock bas et retour arrière', async () => {
     .click();
   await expect(page).toHaveURL('/produits?stockBas=1');
   await expect(page.getByRole('button', { name: 'Filtres (1)' })).toBeVisible();
-  const moulinet = items.getByRole('listitem', { name: 'Moulinet Alcedo Sea 4000' });
+  const moulinet = items.getByRole('listitem', {
+    name: 'Moulinet Alcedo Sea 4000',
+  });
   await expect(moulinet).toContainText('Rupture');
   await expect(
     items.getByRole('listitem', { name: 'Émerillon rapide Sele' }),
@@ -527,9 +530,10 @@ test.describe('rôles', () => {
   test('PREPARATION : lecture seule', async ({ browser }) => {
     const { context, target } = await as(browser, E2E_SESSIONS.PREPARATION);
     await expect(
-      target.getByRole('button', {
-        name: /Nouveau produit|Dupliquer|Archiver/,
-      }),
+      target.getByRole('button', { name: /Dupliquer|Archiver/ }),
+    ).toHaveCount(0);
+    await expect(
+      target.getByRole('link', { name: 'Nouveau produit' }),
     ).toHaveCount(0);
     await expect(target.getByRole('link', { name: /^Modifier / })).toHaveCount(
       0,

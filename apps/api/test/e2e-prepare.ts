@@ -42,7 +42,7 @@ await prisma.category.create({
 await prisma.adminUser.deleteMany({ where: { email } });
 await createAdmin(prisma, { email, name, password, force: true });
 // Autres rôles, avec une session déjà ouverte (jetons fictifs, base de test).
-for (const role of ['CATALOG', 'PREPARATION'] as const) {
+for (const role of ['CATALOG', 'PREPARATION', 'SUPPORT'] as const) {
   const token = process.env[`E2E_${role}_SESSION`];
   if (!token) {
     continue;

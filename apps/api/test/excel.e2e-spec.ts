@@ -84,7 +84,8 @@ describe('Import et export Excel (e2e)', () => {
     await prisma.auditLog.deleteMany();
     // Catégories, marques, caractéristiques et produits de démonstration.
     await seed(prisma, app.get(StorageService));
-  });
+    // 17 produits et leurs photos : plus de 10 s sur une machine lente.
+  }, 60_000);
 
   afterAll(async () => {
     await resetCatalog(prisma);
@@ -735,13 +736,16 @@ describe('Import et export Excel (e2e)', () => {
           })
         ).stock;
 
+      // Le catalogue de démonstration a déjà ses alertes (variantes sous le seuil).
+      const alerts = await prisma.adminNotification.count();
+      expect(alerts).toBeGreaterThan(0);
       const without = await apply(content);
       expect(without.plan.counts).toMatchObject({
         stockChanges: 1,
         variantsToUpdate: 0,
       });
       expect(await stock()).toBe(8);
-      expect(await prisma.adminNotification.count()).toBe(0);
+      expect(await prisma.adminNotification.count()).toBe(alerts);
 
       const { job } = await apply(content, true);
       expect(await stock()).toBe(2);
@@ -754,9 +758,12 @@ describe('Import et export Excel (e2e)', () => {
         reference: job.result.reference,
         actorId: admin.id,
       });
-      expect(await prisma.adminNotification.findMany()).toMatchObject([
-        { type: 'LOW_STOCK', variantId: first.id },
-      ]);
+      expect(await prisma.adminNotification.count()).toBe(alerts + 1);
+      expect(
+        await prisma.adminNotification.findMany({
+          where: { variantId: first.id },
+        }),
+      ).toMatchObject([{ type: 'LOW_STOCK', variantId: first.id }]);
     });
 
     it('refuse un aperçu expiré, d’un autre, ou un fichier différent', async () => {

@@ -1,4 +1,4 @@
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayNotEmpty,
@@ -11,7 +11,9 @@ import {
   Matches,
   MaxLength,
   ValidateIf,
+  ValidateNested,
 } from 'class-validator';
+import { CreateAttributeDto } from '../attributes/attributes.dto.js';
 import { CategoryType } from '../generated/prisma/client.js';
 import { SLUG_MAX_LENGTH, SLUG_PATTERN } from './slugify.js';
 
@@ -61,6 +63,14 @@ export class CreateCategoryDto extends CategoryFields {
 
   @IsIn(Object.values(CategoryType), { message: TYPE })
   type: CategoryType;
+
+  /** Familles seulement : créées avec la catégorie, dans la même transaction. */
+  @ValidateIf(given)
+  @IsArray({ message: 'Liste de caractéristiques invalide.' })
+  @ArrayMaxSize(30, { message: '30 caractéristiques au maximum.' })
+  @ValidateNested({ each: true, message: 'Caractéristique invalide.' })
+  @Type(() => CreateAttributeDto)
+  attributes?: CreateAttributeDto[];
 }
 
 export class UpdateCategoryDto extends CategoryFields {

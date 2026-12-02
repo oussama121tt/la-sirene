@@ -10,12 +10,14 @@ import {
   Post,
   Query,
   Req,
+  UseInterceptors,
 } from '@nestjs/common';
 import { Roles } from '../auth/decorators.js';
 import { CacheInvalidationService } from '../cache-invalidation/cache-invalidation.service.js';
 import type { AdminRequest } from '../auth/http.js';
 import { actorOf } from '../common/audit.js';
 import { UploadThrottle } from '../common/throttle.js';
+import { ReconcileAlertsInterceptor } from '../stock/stock-alerts.service.js';
 import { ProductReadsService } from './product-reads.service.js';
 import {
   AddVariantDto,
@@ -39,6 +41,7 @@ const author = (request: AdminRequest): Author => ({
 const Writers = () => Roles('ADMIN', 'CATALOG');
 
 @Roles('ADMIN', 'CATALOG', 'PREPARATION', 'SUPPORT')
+@UseInterceptors(ReconcileAlertsInterceptor)
 @Controller('admin/products')
 export class ProductsController {
   constructor(
