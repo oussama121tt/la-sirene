@@ -59,13 +59,13 @@ describe('Index de recherche', () => {
       await import('../src/search/search-index.service.js');
     indexer = app.get(SearchIndexService);
     admin = await adminClient(app);
-  }, 60_000);
+  });
 
   beforeEach(async () => {
     down = false;
     await seedSearchCatalog(prisma);
     await indexer.reindex();
-  }, 60_000);
+  });
 
   afterAll(async () => {
     process.env.MEILI_HOST = previousHost;
@@ -250,7 +250,7 @@ describe('Index de recherche', () => {
     await flush();
     expect(await pending()).toBe(0);
     expect((await cards()).get('jig-akami')?.brand).toBe('Akami Panne');
-  }, 60_000);
+  });
 
   it('reconstruit sans interruption et sans perdre une modification', async () => {
     let running = true;
@@ -286,5 +286,5 @@ describe('Index de recherche', () => {
     expect(
       results.filter((index) => index.uid.startsWith('products_test_tmp')),
     ).toEqual([]);
-  }, 60_000);
+  });
 });

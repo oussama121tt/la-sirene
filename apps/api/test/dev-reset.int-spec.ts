@@ -24,19 +24,15 @@ describe('db:dev-reset', () => {
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain('jamais en production');
     expect(result.stdout).not.toMatch(/migrate|reset/i);
-  }, 60_000);
+  });
 
   it.each([
     'postgresql://u:p@db.exemple.invalid:5432/peche',
     'postgresql://u:p@localhost:5432/peche?host=db.exemple.invalid',
-  ])(
-    'refuse une base distante : %s',
-    (DATABASE_URL) => {
-      const result = run({ NODE_ENV: 'development', DATABASE_URL });
-      expect(result.status).not.toBe(0);
-      expect(result.stderr).toContain('n’est pas locale');
-      expect(result.stdout).not.toMatch(/migrate|reset/i);
-    },
-    60_000,
-  );
+  ])('refuse une base distante : %s', (DATABASE_URL) => {
+    const result = run({ NODE_ENV: 'development', DATABASE_URL });
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('n’est pas locale');
+    expect(result.stdout).not.toMatch(/migrate|reset/i);
+  });
 });

@@ -9,6 +9,7 @@ import { StorageService } from '../src/media/storage.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createClient, createUser, ORIGIN } from './admin-helpers.js';
 import { resetCatalog } from './catalog-reset.js';
+import { snapshotCatalog } from './catalog-snapshot.js';
 import { adminClient } from './catalog-helpers.js';
 import { createTestApp } from './create-test-app.js';
 
@@ -69,6 +70,8 @@ describe('Import et export Excel (e2e)', () => {
   let admin: Awaited<ReturnType<typeof adminClient>>;
   const others = {} as Record<Exclude<AdminRole, 'ADMIN'>, Client>;
 
+  let catalog: Awaited<ReturnType<typeof snapshotCatalog>>;
+
   beforeAll(async () => {
     app = await createTestApp();
     prisma = app.get(PrismaService);
@@ -78,18 +81,18 @@ describe('Import et export Excel (e2e)', () => {
       others[role] = await createClient(app);
       await others[role].login(user.email).expect(200);
     }
-  });
-
-  beforeEach(async () => {
+    // Catégories, marques, caractéristiques et produits de démonstration,
+    // préparés une fois : chaque test repart de cette copie.
     await resetCatalog(prisma);
-    await prisma.auditLog.deleteMany();
-    // Catégories, marques, caractéristiques et produits de démonstration.
     await seed(prisma);
     await seedDemo(prisma, app.get(StorageService));
-    // 17 produits et leurs photos : plus de 10 s sur une machine lente.
-  }, 60_000);
+    catalog = await snapshotCatalog(prisma);
+  });
+
+  beforeEach(() => catalog.restore());
 
   afterAll(async () => {
+    await catalog.drop();
     await resetCatalog(prisma);
     await app.close();
   });

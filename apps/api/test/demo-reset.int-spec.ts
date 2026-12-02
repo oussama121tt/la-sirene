@@ -118,7 +118,7 @@ describe('db:demo-reset', () => {
       expect(onDisk(image.storageKey)).toBe(true);
     }
     await prisma.product.delete({ where: { id: real.id } });
-  }, 30_000);
+  });
 
   it('donne une photo à chaque catégorie, sans changer celle qui existe', async () => {
     const categories = await prisma.category.findMany();
