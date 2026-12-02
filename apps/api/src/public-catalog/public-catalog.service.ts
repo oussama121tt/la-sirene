@@ -324,8 +324,15 @@ export class PublicCatalogService {
     const definitions = family
       ? await this.prisma.attributeDefinition.findMany({
           where: {
+            // Les caractéristiques de la famille et celles de sa famille
+            // parente (« Couleur » de Leurres pour une turlutte).
             category: {
-              OR: [{ slug: family.slug }, { parent: { slug: family.slug } }],
+              slug: {
+                in: [
+                  family.slug,
+                  ...(family.parent ? [family.parent.slug] : []),
+                ],
+              },
             },
           },
           orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
