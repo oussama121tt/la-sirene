@@ -575,6 +575,73 @@ describe('Catalogue public (e2e)', () => {
     );
   });
 
+  it('publie le plan du site : adresses publiques et dates seulement', async () => {
+    const archived = await makeProduct({
+      name: 'Archivé',
+      slug: 'archive',
+      status: 'ARCHIVED',
+      variants: [{ sku: 'ARC-1', price: '5.000' }],
+    });
+    const hiddenBrand = await prisma.brand.create({
+      data: { name: 'Cachée', slug: 'cachee', isActive: false },
+    });
+    await makeProduct({
+      name: 'Marque cachée',
+      slug: 'marque-cachee',
+      brandId: hiddenBrand.id,
+      variants: [{ sku: 'HID-1', price: '5.000' }],
+    });
+    await prisma.category.create({
+      data: {
+        name: 'Inactive',
+        slug: 'inactive',
+        type: 'FAMILY',
+        isActive: false,
+      },
+    });
+    void archived;
+    const { body } = await request(app.getHttpServer())
+      .get('/api/sitemap')
+      .expect(200);
+    expect(Object.keys(body).sort()).toEqual([
+      'brands',
+      'categories',
+      'products',
+    ]);
+    expect(body.products.map((p: { slug: string }) => p.slug)).toEqual([
+      'jig-akami',
+    ]);
+    expect(body.categories.map((c: { slug: string }) => c.slug)).toEqual([
+      'jigging',
+      'jigs',
+      'leurres',
+    ]);
+    expect(body.brands.map((b: { slug: string }) => b.slug)).toEqual(['akami']);
+    for (const entry of [
+      ...body.products,
+      ...body.categories,
+      ...body.brands,
+    ]) {
+      expect(Object.keys(entry).sort()).toEqual(['slug', 'updatedAt']);
+      expect(Number.isNaN(Date.parse(entry.updatedAt))).toBe(false);
+    }
+  });
+
+  it('la date d’une fiche suit la modification d’un prix', async () => {
+    const before = (
+      await request(app.getHttpServer()).get('/api/sitemap').expect(200)
+    ).body.products[0].updatedAt;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await prisma.productVariant.updateMany({
+      where: { sku: 'AKA-JIG-1' },
+      data: { price: '18.900' },
+    });
+    const after = (
+      await request(app.getHttpServer()).get('/api/sitemap').expect(200)
+    ).body.products[0].updatedAt;
+    expect(Date.parse(after)).toBeGreaterThan(Date.parse(before));
+  });
+
   it('construit aussi les axes de la famille parente', async () => {
     await prisma.attributeDefinition.create({
       data: {
