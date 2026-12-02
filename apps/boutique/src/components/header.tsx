@@ -1,21 +1,37 @@
 'use client';
 
 import { Button, buttonVariants } from '@la-sirene/ui/button';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useRef, type MouseEvent } from 'react';
+import { useRef, useSyncExternalStore, type MouseEvent } from 'react';
 import { trapTab } from '../lib/dialog';
 import type { MenuData } from '../lib/menu';
 import { SHOP_PHONE } from '../lib/shop';
 import { Logo } from './logo';
 import { MenuContent } from './menu-drawer';
-import { SearchCombobox } from './search/search-combobox';
 import { HEADER_SEARCH_ID, useSearch } from './search/search-provider';
+
+// Le champ de l'en-tête n'existe qu'à partir de 1024 px : sur téléphone, son
+// code n'est jamais chargé (la loupe ouvre la surface de recherche).
+const SearchCombobox = dynamic(
+  () =>
+    import('./search/search-combobox').then((module) => module.SearchCombobox),
+  { ssr: false },
+);
+const WIDE = '(min-width: 1024px)';
+const subscribeWide = (notify: () => void) => {
+  const query = window.matchMedia(WIDE);
+  query.addEventListener('change', notify);
+  return () => query.removeEventListener('change', notify);
+};
+const isWide = () => window.matchMedia(WIDE).matches;
 
 export function Header({ menu }: { menu: MenuData | null }) {
   // <dialog> natif : focus piégé, Échap, et retour du focus sur le bouton.
   const drawer = useRef<HTMLDialogElement>(null);
   const close = () => drawer.current?.close();
   const { open: openSearch } = useSearch();
+  const wide = useSyncExternalStore(subscribeWide, isWide, () => false);
 
   /** Un toucher sur le fond (hors du tiroir) le referme. */
   const onBackdrop = (event: MouseEvent<HTMLDialogElement>) => {
@@ -55,12 +71,14 @@ export function Header({ menu }: { menu: MenuData | null }) {
         >
           <Logo />
         </Link>
-        <div className="hidden min-w-0 lg:block lg:px-4">
-          <SearchCombobox
-            variant="inline"
-            inputId={HEADER_SEARCH_ID}
-            techniques={menu?.techniques ?? []}
-          />
+        <div className="hidden min-h-11 min-w-0 lg:block lg:px-4">
+          {wide && (
+            <SearchCombobox
+              variant="inline"
+              inputId={HEADER_SEARCH_ID}
+              techniques={menu?.techniques ?? []}
+            />
+          )}
         </div>
         <div className="flex items-center justify-self-end">
           <Button

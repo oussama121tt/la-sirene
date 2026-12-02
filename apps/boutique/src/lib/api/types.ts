@@ -1,4 +1,7 @@
-import type { ProductCardData, ProductImage } from '../../components/catalogue/types';
+import type {
+  ProductCardData,
+  ProductImage,
+} from '../../components/catalogue/types';
 
 export interface HomeData {
   techniques: {
@@ -136,4 +139,11 @@ export interface SuggestData {
   }[];
   categories: { name: string; href: string }[];
   brands: { name: string; href: string }[];
+}
+
+/** Réponse de /api/sitemap : slugs et dates des pages publiques. */
+export interface SitemapData {
+  products: { slug: string; updatedAt: string }[];
+  categories: { slug: string; updatedAt: string }[];
+  brands: { slug: string; updatedAt: string }[];
 }

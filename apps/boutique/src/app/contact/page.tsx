@@ -3,12 +3,14 @@ import type { Metadata } from 'next';
 import { Breadcrumb } from '../../components/catalogue/Breadcrumb';
 import { SpecsTable } from '../../components/catalogue/SpecsTable';
 import { SHOP_PHONE } from '../../lib/shop';
+import { pageMetadata } from '../../lib/seo';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: 'Contact',
   description:
     'Téléphone, adresse et horaires pour joindre La Sirène, matériel de pêche en Tunisie.',
-};
+  path: '/contact',
+});
 
 export default function Page() {
   return (

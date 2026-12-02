@@ -5,3 +5,4 @@
 export const E2E_REVALIDATE_SECRET = 'e2e_secret_fictif_0123456789_abcdefghij';
 export const E2E_API_URL = 'http://localhost:3001';
 export const E2E_API_INTERNAL_URL = 'http://127.0.0.1:3001';
+export const E2E_SITE_URL = 'http://localhost:3000';

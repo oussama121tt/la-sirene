@@ -6,6 +6,7 @@ import {
   E2E_API_INTERNAL_URL,
   E2E_API_URL,
   E2E_REVALIDATE_SECRET,
+  E2E_SITE_URL,
 } from '../../packages/config/e2e-env';
 
 // En local : Edge, déjà installé. En CI : E2E_BROWSER_CHANNEL=chromium.
@@ -40,6 +41,7 @@ export default defineConfig({
         NEXT_PUBLIC_API_URL: E2E_API_URL,
         API_INTERNAL_URL: E2E_API_INTERNAL_URL,
         REVALIDATE_SECRET: E2E_REVALIDATE_SECRET,
+        SITE_URL: E2E_SITE_URL,
       },
     },
   ],

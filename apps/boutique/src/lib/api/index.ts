@@ -6,6 +6,7 @@ import type {
   ProductData,
   ProductsData,
   SearchData,
+  SitemapData,
 } from './types';
 
 if (typeof window !== 'undefined') {
@@ -61,3 +62,5 @@ export const getProduct = (slug: string) =>
 export const getBrands = () => api<BrandsData>('/api/brands', []);
 export const getSearch = (query: URLSearchParams | string = '') =>
   api<SearchData>(`/api/search${query ? `?${query.toString()}` : ''}`, []);
+
+export const getSitemap = () => api<SitemapData>('/api/sitemap', []);
