@@ -3,7 +3,7 @@
 import { Button } from '@la-sirene/ui/button';
 import { cn } from '@la-sirene/ui/cn';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, useTransition } from 'react';
+import { useEffect, useState, useTransition, type ReactNode } from 'react';
 import type { Facets } from '../../lib/api/types';
 import {
   activeCount,
@@ -37,6 +37,8 @@ export interface ProductListProps {
   facets: Facets | null;
   /** Groupes que la route impose déjà. */
   hidden: ('brand' | 'promo')[];
+  /** Remplace l'état vide quand aucun filtre n'est posé (la recherche). */
+  empty?: ReactNode;
 }
 
 const plural = (count: number) => `${count} produit${count > 1 ? 's' : ''}`;
@@ -133,6 +135,7 @@ export function ProductList({
   page,
   facets,
   hidden,
+  empty,
 }: ProductListProps) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -292,7 +295,9 @@ export function ProductList({
         )}
 
         <div className={cn('transition-opacity', pending && 'opacity-60')}>
-          {shown.length === 0 ? (
+          {shown.length === 0 && !emptyFiltered && empty ? (
+            empty
+          ) : shown.length === 0 ? (
             <EmptyState
               title={
                 emptyFiltered

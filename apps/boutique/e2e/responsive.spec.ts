@@ -71,6 +71,37 @@ for (const width of CHECKED_WIDTHS) {
       }
     });
 
+    test('recherche : suggestions ouvertes, résultats, aucun résultat', async ({
+      page,
+    }) => {
+      await page.goto('/');
+      const input =
+        width < 1024
+          ? page
+              .getByRole('dialog', { name: 'Rechercher' })
+              .getByRole('combobox')
+          : page.getByRole('banner').getByRole('combobox');
+      if (width < 1024) {
+        await page
+          .getByRole('banner')
+          .getByRole('button', { name: 'Rechercher' })
+          .click();
+        await check(page, width, 'surface de recherche');
+      }
+      await input.fill('canne');
+      await expect(page.getByRole('option').first()).toBeVisible();
+      await check(page, width, 'suggestions');
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL('/recherche?q=canne');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await check(page, width, '/recherche?q=canne');
+      await page.goto('/recherche?q=zzqqxx');
+      await expect(
+        page.getByRole('heading', { name: 'Aucun résultat pour « zzqqxx »' }),
+      ).toBeVisible();
+      await check(page, width, 'aucun résultat');
+    });
+
     test('menu et chat', async ({ page }) => {
       await page.goto('/');
       for (const [button, dialog] of [

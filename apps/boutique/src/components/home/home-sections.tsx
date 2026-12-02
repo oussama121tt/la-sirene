@@ -6,42 +6,13 @@ import { CategoryImage } from '../category-image';
 import { HorizontalScroller } from '../catalogue/HorizontalScroller';
 import { ProductCard, ProductImagePlaceholder } from '../catalogue/ProductCard';
 import { SectionHeader } from '../catalogue/SectionHeader';
+import { HomeSearchButton } from '../search/home-search-button';
 
 const LINK =
   'rounded-ui focus-visible:ring-2 focus-visible:ring-brand-teal focus-visible:ring-offset-2';
 
 export function SearchBox() {
-  return (
-    <form action="/recherche" method="get" role="search" className="flex gap-2">
-      <label htmlFor="accueil-recherche" className="sr-only">
-        Rechercher
-      </label>
-      <input
-        id="accueil-recherche"
-        type="search"
-        name="q"
-        maxLength={100}
-        autoComplete="off"
-        enterKeyHint="search"
-        placeholder="Rechercher une canne, une turlutte…"
-        className="min-h-12 min-w-0 flex-1 rounded-ui border border-ink/60 bg-white px-4 text-base placeholder:text-sm"
-      />
-      <button
-        type="submit"
-        className={buttonVariants({ size: 'lg', className: 'shrink-0 px-4' })}
-      >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 24 24"
-          className="size-5 fill-none stroke-current stroke-2"
-          strokeLinecap="round"
-        >
-          <path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM20 20l-4-4" />
-        </svg>
-        <span className="sr-only">Lancer la recherche</span>
-      </button>
-    </form>
-  );
+  return <HomeSearchButton />;
 }
 
 /** Du texte seulement : affichée sans attendre le moindre fichier. */

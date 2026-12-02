@@ -6,6 +6,7 @@ import { BottomNav } from '../components/bottom-nav';
 import { ChatBubble } from '../components/chat-bubble';
 import { Footer } from '../components/Footer';
 import { Header } from '../components/header';
+import { SearchProvider } from '../components/search/search-provider';
 import { getMenu } from '../lib/menu';
 import './globals.css';
 
@@ -46,15 +47,17 @@ export default async function RootLayout({
   return (
     <html lang="fr" className={`${inter.variable} ${oswald.variable}`}>
       <body className="min-h-dvh antialiased">
-        <AnnouncementBar />
-        <Header menu={menu} />
-        {/* Marge basse : la barre fixe ne masque pas le contenu. */}
-        <main className="px-safe mx-auto w-full max-w-5xl py-6 pb-10 lg:pb-16">
-          {children}
-        </main>
-        <Footer />
-        <ChatBubble />
-        <BottomNav />
+        <SearchProvider techniques={menu?.techniques ?? []}>
+          <AnnouncementBar />
+          <Header menu={menu} />
+          {/* Marge basse : la barre fixe ne masque pas le contenu. */}
+          <main className="px-safe mx-auto w-full max-w-5xl py-6 pb-10 lg:pb-16">
+            {children}
+          </main>
+          <Footer />
+          <ChatBubble />
+          <BottomNav />
+        </SearchProvider>
       </body>
     </html>
   );

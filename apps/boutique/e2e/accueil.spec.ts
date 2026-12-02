@@ -12,12 +12,12 @@ test.describe('page d’accueil', () => {
 
   test('chaque section est là, du haut vers le bas', async ({ page }) => {
     // 1. La recherche, bien visible sous l'en-tête.
-    const search = page.getByRole('searchbox', { name: 'Rechercher' });
+    // Le champ de l'accueil ouvre la même recherche que la loupe de l'en-tête.
+    const search = page.getByRole('main').getByRole('button', {
+      name: 'Rechercher',
+    });
     await expect(search).toBeVisible();
-    await expect(search).toHaveAttribute(
-      'placeholder',
-      'Rechercher une canne, une turlutte…',
-    );
+    await expect(search).toContainText('Rechercher une canne, une turlutte…');
     // 2. La bannière : du texte, aucune image.
     const banner = page.getByRole('region', {
       name: 'Tout pour la pêche en mer',
@@ -92,11 +92,19 @@ test.describe('page d’accueil', () => {
   });
 
   test('la recherche mène à /recherche?q=', async ({ page }) => {
-    await page.getByRole('searchbox', { name: 'Rechercher' }).fill('turlutte');
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: 'Rechercher' })
+      .click();
+    const search = page.getByRole('dialog', { name: 'Rechercher' });
+    await search.getByRole('combobox', { name: 'Rechercher' }).fill('turlutte');
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL('/recherche?q=turlutte');
     await expect(
-      page.getByRole('heading', { name: 'Recherche' }),
+      page.getByRole('heading', {
+        level: 1,
+        name: /^Résultats pour « turlutte »/,
+      }),
     ).toBeVisible();
     await expect(
       page.getByRole('link', { name: /Turlutte/ }).first(),
