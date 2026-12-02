@@ -58,6 +58,8 @@ export function SearchCombobox({
   autoFocus = false,
   onDone,
   trailing,
+  initialQuery = '',
+  label = 'Rechercher',
 }: {
   /** « surface » : plein écran sur téléphone ; « inline » : dans l'en-tête. */
   variant: 'surface' | 'inline';
@@ -68,11 +70,15 @@ export function SearchCombobox({
   onDone?: () => void;
   /** À droite du champ (« Annuler »). */
   trailing?: ReactNode;
+  /** Texte de départ (la recherche en cours sur la page de résultats). */
+  initialQuery?: string;
+  /** Nom accessible du champ. */
+  label?: string;
 }) {
   const router = useRouter();
   const uid = useId();
   const listId = `${uid}-liste`;
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery);
   const [active, setActive] = useState(-1);
   const [focused, setFocused] = useState(variant === 'surface');
   const [dismissed, setDismissed] = useState(false);
@@ -395,7 +401,7 @@ export function SearchCombobox({
         className="flex items-center gap-2"
       >
         <label htmlFor={inputId} className="sr-only">
-          Rechercher
+          {label}
         </label>
         <input
           id={inputId}

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { EmptyState } from '../../components/catalogue/EmptyState';
 import { ProductList } from '../../components/list/product-list';
+import { SearchCombobox } from '../../components/search/search-combobox';
 import { RememberSearch } from '../../components/search/remember-search';
 import { NoResults, TechniqueLinks } from '../../components/search/search-help';
 import { loadList } from '../../lib/list-data';
@@ -29,6 +30,12 @@ export default async function Page({ searchParams }: Props) {
         <h1 className="font-display text-title font-semibold text-brand-navy">
           Recherche
         </h1>
+        <SearchCombobox
+          variant="inline"
+          inputId="recherche-page"
+          label="Rechercher"
+          techniques={techniques}
+        />
         <EmptyState
           title="Que cherchez-vous ?"
           description="Une canne, une turlutte, un moulinet… Saisissez un mot dans le champ de recherche."
@@ -42,6 +49,15 @@ export default async function Page({ searchParams }: Props) {
   return (
     <div className="space-y-4">
       <RememberSearch query={q} />
+      {/* Modifier la recherche sans remonter à l'en-tête. */}
+      <SearchCombobox
+        key={q}
+        variant="inline"
+        inputId="recherche-page"
+        label="Modifier la recherche"
+        initialQuery={q}
+        techniques={techniques}
+      />
       <h1 className="font-display text-title font-semibold wrap-anywhere text-brand-navy">
         Résultats pour « {q} » ({data.total})
       </h1>

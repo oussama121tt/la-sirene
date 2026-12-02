@@ -153,6 +153,32 @@ test.describe('recherche sur téléphone', () => {
     ).toHaveAttribute('href', /^tel:\+216/);
   });
 
+  test('la page de résultats a son champ, prérempli, pour modifier la recherche', async ({
+    page,
+  }) => {
+    await page.goto('/recherche?q=canne');
+    const input = page.getByRole('combobox', { name: 'Modifier la recherche' });
+    await expect(input).toBeVisible();
+    await expect(input).toHaveValue('canne');
+    // Sur téléphone, le champ est dans la page : pas besoin de l'en-tête.
+    await expect(input).toBeInViewport();
+    await input.fill('moulinet');
+    await expect(
+      page.getByRole('option', { name: /Moulinet/ }).first(),
+    ).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL('/recherche?q=moulinet');
+    await expect(
+      page.getByRole('heading', {
+        level: 1,
+        name: /^Résultats pour « moulinet »/,
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('combobox', { name: 'Modifier la recherche' }),
+    ).toHaveValue('moulinet');
+  });
+
   test('sans saisie : invitation à chercher', async ({ page }) => {
     await page.goto('/recherche');
     await expect(
@@ -238,7 +264,9 @@ test.describe('recherche sur téléphone', () => {
     // Frappes rapprochées (moins de 200 ms) : une seule requête, la dernière.
     await field(page).pressSequentially('urlu', { delay: 50 });
     await expect(
-      surface(page).getByRole('option', { name: /Turlutte/ }).first(),
+      surface(page)
+        .getByRole('option', { name: /Turlutte/ })
+        .first(),
     ).toBeVisible();
     expect(seen).toEqual(['turlu']);
 
