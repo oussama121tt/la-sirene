@@ -1,35 +1,80 @@
-// Prépare la base de TEST pour les tests de bout en bout des fronts.
+// Prépare les tests de bout en bout : base « _e2e » recréée, migrée et remplie
+// par le seed (catalogue réel et produits de démonstration), index
+// Meilisearch « products_e2e » reconstruit. Rien n'est à préparer à la main.
 import { PrismaPg } from '@prisma/adapter-pg';
+import { ConfigService } from '@nestjs/config';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import { Meilisearch } from 'meilisearch';
+import pg from 'pg';
 import { seed } from '../prisma/seed-data.js';
-import { LocalStorageService } from '../src/media/local-storage.service.js';
 import { sha256 } from '../src/auth/crypto.js';
 import { hashPassword } from '../src/auth/password.js';
 import { createAdmin } from '../src/cli/create-admin.js';
 import { PrismaClient } from '../src/generated/prisma/client.js';
-import { resetCatalog } from './catalog-reset.js';
-import setupDatabase from './global-setup.js';
-import { loadTestEnv, removeTestUploads } from './test-env.js';
+import { ImagesService } from '../src/media/images.service.js';
+import { LocalStorageService } from '../src/media/local-storage.service.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { SearchIndexService } from '../src/search/search-index.service.js';
+import { assertE2eEnv, E2E_INDEX, loadE2eEnv } from './e2e-env.js';
 
+const root = resolve(import.meta.dirname, '..');
 const {
-  E2E_ADMIN_EMAIL: email,
-  E2E_ADMIN_NAME: name,
-  E2E_ADMIN_PASSWORD: password,
+  E2E_ADMIN_EMAIL: email = 'e2e@example.com',
+  E2E_ADMIN_NAME: name = 'Amina Test',
+  E2E_ADMIN_PASSWORD: password = 'Sirene2026',
 } = process.env;
-if (!email || !name || !password) {
-  throw new Error('E2E_ADMIN_EMAIL, _NAME et _PASSWORD sont requis.');
+
+const env = loadE2eEnv();
+Object.assign(process.env, env);
+assertE2eEnv(process.env);
+
+// Lu par e2e-start.mjs (Node seul, sans tsx) : la même configuration.
+writeFileSync(
+  resolve(root, '.env.e2e'),
+  Object.entries(env)
+    .map(([key, value]) => `${key}=${value}`)
+    .join('\n') + '\n',
+);
+
+// 1. Base neuve : supprimée puis recréée, depuis la base système.
+const url = new URL(env.DATABASE_URL);
+const database = decodeURIComponent(url.pathname.slice(1));
+const admin = new URL(url);
+admin.pathname = '/postgres';
+const client = new pg.Client({ connectionString: admin.href });
+await client.connect();
+try {
+  const quoted = client.escapeIdentifier(database);
+  await client.query(`DROP DATABASE IF EXISTS ${quoted} WITH (FORCE)`);
+  await client.query(`CREATE DATABASE ${quoted}`);
+} finally {
+  await client.end();
 }
+execFileSync(
+  process.execPath,
+  [
+    createRequire(import.meta.url).resolve('prisma/build/index.js'),
+    'migrate',
+    'deploy',
+  ],
+  { cwd: root, env: { ...process.env, ...env }, stdio: 'inherit' },
+);
 
-// Refuse toute base dont le nom ne finit pas par « _test ».
-Object.assign(process.env, loadTestEnv());
-await setupDatabase();
-removeTestUploads();
+// 2. Images neuves.
+const uploads = resolve(root, env.UPLOAD_DIR);
+rmSync(uploads, { recursive: true, force: true });
+mkdirSync(uploads, { recursive: true });
 
+// 3. Données : le seed crée le catalogue réel, les produits de démonstration
+//    et leurs alertes de stock.
 const prisma = new PrismaClient({
-  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+  adapter: new PrismaPg({ connectionString: env.DATABASE_URL }),
 });
-// Catalogue neuf à chaque lancement : les vraies catégories et 3 produits.
-await resetCatalog(prisma);
-await seed(prisma, new LocalStorageService(process.env.UPLOAD_DIR!));
+const storage = new LocalStorageService(uploads);
+await seed(prisma, storage);
 // Pire cas de mise en page : un nom long sans espace.
 await prisma.category.create({
   data: {
@@ -39,19 +84,16 @@ await prisma.category.create({
     position: 99,
   },
 });
-await prisma.adminUser.deleteMany({ where: { email } });
 await createAdmin(prisma, { email, name, password, force: true });
-// Autres rôles, avec une session déjà ouverte (jetons fictifs, base de test).
+// Autres rôles, avec une session déjà ouverte (jetons fictifs, base jetable).
 for (const role of ['CATALOG', 'PREPARATION', 'SUPPORT'] as const) {
   const token = process.env[`E2E_${role}_SESSION`];
   if (!token) {
     continue;
   }
-  const address = `e2e-${role.toLowerCase()}@example.com`;
-  await prisma.adminUser.deleteMany({ where: { email: address } });
   await prisma.adminUser.create({
     data: {
-      email: address,
+      email: `e2e-${role.toLowerCase()}@example.com`,
       name: `Test ${role}`,
       role,
       passwordHash: await hashPassword(password),
@@ -64,4 +106,25 @@ for (const role of ['CATALOG', 'PREPARATION', 'SUPPORT'] as const) {
     },
   });
 }
-await prisma.$disconnect();
+
+// 4. Index de recherche neuf, rempli depuis la base.
+const config = new ConfigService(env) as never;
+const meili = new Meilisearch({
+  host: env.MEILI_HOST,
+  apiKey: env.MEILI_API_KEY,
+});
+await meili
+  .deleteIndex(E2E_INDEX)
+  .waitTask()
+  .catch(() => undefined);
+const service = new PrismaService(config);
+try {
+  await new SearchIndexService(
+    service,
+    new ImagesService(storage),
+    config,
+  ).reindex();
+} finally {
+  await service.$disconnect();
+  await prisma.$disconnect();
+}

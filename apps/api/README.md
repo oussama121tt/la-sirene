@@ -283,3 +283,7 @@ l'administration. La clé Meilisearch reste dans l'API.
 - `GET /api/search/suggest?q=` : 2 caractères au moins, 30 appels par minute et
   par IP.
 - Meilisearch indisponible : 503 en français, jamais mis en cache.
+
+## Tests de bout en bout
+
+`pnpm test:e2e` démarre lui-même l'API sur une base à lui (`<nom>_e2e`, dérivée de `.env.test`) et un index Meilisearch `products_e2e`. Base, images et index sont recréés à chaque exécution, puis remplis par le seed (catalogue réel, produits de démonstration, alertes de stock). La même garde que `db:dev-reset` s'applique (refus en production et sur une base distante). La base de développement et celle des tests d'intégration (`_test`) ne sont jamais touchées.
