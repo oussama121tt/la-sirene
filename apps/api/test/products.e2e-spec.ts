@@ -736,7 +736,7 @@ describe('Produits (e2e)', () => {
     const movements = await prisma.stockMovement.findMany({
       where: { variantId: { in: product.variants.map((v) => v.id) } },
     });
-    expect(movements.map((m) => m.delta).sort()).toEqual([2, 5]);
+    expect(movements.map((m) => m.delta).sort((a, b) => a - b)).toEqual([2, 5]);
   });
 
   it('refuse tout, champ par champ, si une variante est fausse', async () => {
