@@ -1,8 +1,8 @@
 // Données structurées (schema.org), sérialisées sans risque pour être placées
 // dans une balise <script type="application/ld+json">.
 import type { ProductData } from './api/types';
-import { SHOP_PHONE } from './shop';
-import { SITE_NAME, absoluteUrl } from './site';
+import type { SettingsData } from './api/types';
+import { absoluteUrl } from './site';
 
 /**
  * « < » est échappé : un texte du catalogue contenant « </script> » ne peut
@@ -69,14 +69,22 @@ export function productJsonLd(product: ProductData, path: string) {
   };
 }
 
-/** L'organisation : nom, logo et téléphone. Aucune adresse n'est inventée. */
-export function organizationJsonLd() {
+/**
+ * L'organisation : le nom, le logo, et le téléphone et l'adresse saisis par
+ * l'administrateur (rien n'est inventé : un champ vide est absent).
+ */
+export function organizationJsonLd(
+  shop: Pick<SettingsData, 'name' | 'phone' | 'address'>,
+) {
   return {
     '@context': 'https://schema.org',
     '@type': 'Organization',
-    name: SITE_NAME,
+    name: shop.name,
     url: absoluteUrl('/'),
     logo: absoluteUrl('/logo/logo-256.png'),
-    telephone: SHOP_PHONE,
+    ...(shop.phone ? { telephone: shop.phone } : {}),
+    ...(shop.address
+      ? { address: { '@type': 'PostalAddress', streetAddress: shop.address } }
+      : {}),
   };
 }

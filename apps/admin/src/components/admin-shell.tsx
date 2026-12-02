@@ -26,6 +26,8 @@ const ENTRIES: Entry[] = [
   { href: '/categories', label: 'Catégories', roles: ['ADMIN', 'CATALOG'] },
   { href: '/marques', label: 'Marques', roles: ['ADMIN', 'CATALOG'] },
   { href: '/import-export', label: 'Import / Export' },
+  // Réservé à l'administrateur : numéro, textes, livraison, alertes.
+  { href: '/reglages', label: 'Réglages', roles: ['ADMIN'] },
 ];
 
 function Navigation({ onNavigate }: { onNavigate?: () => void }) {

@@ -1,6 +1,6 @@
 import { buttonVariants } from '@la-sirene/ui/button';
 import Link from 'next/link';
-import { SHOP_PHONE } from '../../lib/shop';
+import { phoneHref } from '../../lib/shop';
 import { EmptyState } from '../catalogue/EmptyState';
 
 /** Raccourcis vers les techniques : une recherche sans issue n'est pas une impasse. */
@@ -34,9 +34,11 @@ export function TechniqueLinks({
 export function NoResults({
   query,
   techniques,
+  phone = null,
 }: {
   query: string;
   techniques: { name: string; slug: string }[];
+  phone?: string | null;
 }) {
   return (
     <div className="space-y-4">
@@ -49,12 +51,14 @@ export function NoResults({
           Parcourez nos techniques
         </p>
         <TechniqueLinks techniques={techniques} />
-        <a
-          href={`tel:${SHOP_PHONE}`}
-          className={buttonVariants({ variant: 'secondary' })}
-        >
-          Appeler la boutique
-        </a>
+        {phone && (
+          <a
+            href={phoneHref(phone)}
+            className={buttonVariants({ variant: 'secondary' })}
+          >
+            Appeler la boutique
+          </a>
+        )}
       </div>
     </div>
   );

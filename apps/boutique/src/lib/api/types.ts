@@ -147,3 +147,20 @@ export interface SitemapData {
   categories: { slug: string; updatedAt: string }[];
   brands: { slug: string; updatedAt: string }[];
 }
+
+/** Réponse de /api/settings : ce que l'administrateur a saisi (champ vide = null). */
+export interface SettingsData {
+  name: string;
+  /** « +21622345678 » */
+  phone: string | null;
+  address: string | null;
+  hours: string | null;
+  deliveryTimes: string | null;
+  returnsPolicy: string | null;
+  about: string | null;
+  shipping: {
+    defaultFee: string | null;
+    freeAbove: string | null;
+    perGovernorate: Record<string, string>;
+  };
+}

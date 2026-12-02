@@ -4,7 +4,7 @@ import { Button } from '@la-sirene/ui/button';
 import { Input } from '@la-sirene/ui/input';
 import { cn } from '@la-sirene/ui/cn';
 import { useId, useRef, useState, type FormEvent } from 'react';
-import { GOVERNORATES } from '../../lib/commande/governorates';
+import { GOVERNORATES } from '@la-sirene/format/governorates';
 import { normalizeTunisianPhone } from '@la-sirene/format/phone';
 import {
   validateDelivery,
@@ -13,8 +13,7 @@ import {
 import type { DeliveryAddress } from './types';
 
 export type DeliveryResult =
-  | { ok: true }
-  | { ok: false; errors?: DeliveryErrors; message?: string };
+  { ok: true } | { ok: false; errors?: DeliveryErrors; message?: string };
 
 export interface DeliveryFormProps {
   initialValues?: Partial<DeliveryAddress>;

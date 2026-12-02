@@ -132,14 +132,28 @@ describe('données structurées', () => {
     ]);
   });
 
-  it('Organization : nom, logo et téléphone, sans adresse inventée', () => {
-    const data = organizationJsonLd();
+  it('Organization : nom, logo, téléphone et adresse saisis, rien d’inventé', () => {
+    const data = organizationJsonLd({
+      name: 'La Sirène',
+      phone: '+21622345678',
+      address: 'Rue du Port, Sfax',
+    });
     expect(data).toMatchObject({
       '@type': 'Organization',
       name: 'La Sirène',
       logo: 'https://la-sirene.tn/logo/logo-256.png',
+      telephone: '+21622345678',
+      address: { '@type': 'PostalAddress', streetAddress: 'Rue du Port, Sfax' },
     });
-    expect(data.telephone).toMatch(/^\+216/);
+  });
+
+  it('Organization : un champ vide est absent', () => {
+    const data = organizationJsonLd({
+      name: 'La Sirène',
+      phone: null,
+      address: null,
+    });
+    expect(Object.keys(data)).not.toContain('telephone');
     expect(Object.keys(data)).not.toContain('address');
   });
 });

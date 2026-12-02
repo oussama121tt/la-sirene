@@ -1,7 +1,7 @@
 import { buttonVariants } from '@la-sirene/ui/button';
 import Link from 'next/link';
 import type { HomeData } from '../../lib/api/types';
-import { SHOP_PHONE } from '../../lib/shop';
+import { phoneDisplay, phoneHref } from '../../lib/shop';
 import { CategoryImage } from '../category-image';
 import { HorizontalScroller } from '../catalogue/HorizontalScroller';
 import { ProductCard, ProductImagePlaceholder } from '../catalogue/ProductCard';
@@ -178,7 +178,7 @@ function Brands({ data }: { data: HomeData['brands'] }) {
 const ICON =
   'size-8 shrink-0 fill-none stroke-brand-teal stroke-2 [stroke-linecap:round] [stroke-linejoin:round]';
 
-export function Reassurance() {
+export function Reassurance({ phone }: { phone?: string | null }) {
   return (
     <section aria-label="Nos engagements">
       <ul className="grid gap-3 sm:grid-cols-3">
@@ -194,31 +194,39 @@ export function Reassurance() {
           </svg>
           <span className="font-semibold">Paiement à la livraison</span>
         </li>
-        <li className="rounded-ui border border-line bg-white">
-          <a
-            href={`tel:${SHOP_PHONE}`}
-            className={`${LINK} flex min-h-11 items-center gap-3 p-3`}
-          >
-            <svg aria-hidden="true" viewBox="0 0 24 24" className={ICON}>
-              <path d="M5 4h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z" />
-            </svg>
-            <span>
-              <span className="block font-semibold">
-                Conseils par téléphone
+        {phone && (
+          <li className="rounded-ui border border-line bg-white">
+            <a
+              href={phoneHref(phone)}
+              className={`${LINK} flex min-h-11 items-center gap-3 p-3`}
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24" className={ICON}>
+                <path d="M5 4h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z" />
+              </svg>
+              <span>
+                <span className="block font-semibold">
+                  Conseils par téléphone
+                </span>
+                <span className="block text-sm text-stock-order">
+                  {phoneDisplay(phone)}
+                </span>
               </span>
-              <span className="block text-sm text-stock-order">
-                {SHOP_PHONE}
-              </span>
-            </span>
-          </a>
-        </li>
+            </a>
+          </li>
+        )}
       </ul>
     </section>
   );
 }
 
 /** Toute la page d'accueil, d'après une seule réponse de l'API. */
-export function HomeSections({ data }: { data: HomeData }) {
+export function HomeSections({
+  data,
+  phone = null,
+}: {
+  data: HomeData;
+  phone?: string | null;
+}) {
   return (
     <div className="space-y-10">
       <SearchBox />
@@ -253,7 +261,7 @@ export function HomeSections({ data }: { data: HomeData }) {
         </HorizontalScroller>
       )}
       <Brands data={data.brands} />
-      <Reassurance />
+      <Reassurance phone={phone} />
     </div>
   );
 }

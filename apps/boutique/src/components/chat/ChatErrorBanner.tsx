@@ -1,7 +1,8 @@
 'use client';
 
 import { cn } from '@la-sirene/ui/cn';
-import { SHOP_PHONE } from '../../lib/shop';
+import { phoneHref } from '../../lib/shop';
+import { useShop } from '../shop-provider';
 
 export interface ChatErrorBannerProps {
   onRetry: () => void;
@@ -9,10 +10,8 @@ export interface ChatErrorBannerProps {
 }
 
 /** Panne passagère : on peut réessayer ou appeler la boutique. */
-export function ChatErrorBanner({
-  onRetry,
-  className,
-}: ChatErrorBannerProps) {
+export function ChatErrorBanner({ onRetry, className }: ChatErrorBannerProps) {
+  const shop = useShop();
   return (
     <div
       role="alert"
@@ -31,12 +30,14 @@ export function ChatErrorBanner({
       >
         Réessayer
       </button>
-      <a
-        href={`tel:${SHOP_PHONE}`}
-        className="inline-flex min-h-11 items-center rounded-ui bg-brand-navy px-3 font-semibold text-white"
-      >
-        Appeler la boutique
-      </a>
+      {shop.phone && (
+        <a
+          href={phoneHref(shop.phone)}
+          className="inline-flex min-h-11 items-center rounded-ui bg-brand-navy px-3 font-semibold text-white"
+        >
+          Appeler la boutique
+        </a>
+      )}
     </div>
   );
 }

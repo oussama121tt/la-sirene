@@ -7,7 +7,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import type { ProductData } from '../../lib/api/types';
 import { parseDescription } from '../../lib/description';
-import { SHOP_PHONE } from '../../lib/shop';
+import { phoneHref } from '../../lib/shop';
+import { useShop } from '../shop-provider';
 import {
   chooseValue,
   choiceAxes,
@@ -24,8 +25,6 @@ import { Price } from '../catalogue/Price';
 import { SpecsTable } from '../catalogue/SpecsTable';
 import { StockStatusLabel } from '../catalogue/StockStatusLabel';
 import { VariantSelector } from '../catalogue/VariantSelector';
-
-const PHONE_HREF = `tel:${SHOP_PHONE}`;
 
 /** La description : du texte, rendu en éléments React (jamais de HTML). */
 export function Description({ text }: { text: string | null }) {
@@ -61,6 +60,9 @@ function OrderAction({
   sku: string | null;
   compact?: boolean;
 }) {
+  const shop = useShop();
+  // Sans numéro dans les réglages, il n'y a personne à appeler : rien à montrer.
+  if (!shop.phone) return null;
   const label = outOfStock
     ? 'Appelez-nous pour connaître la date de retour'
     : compact
@@ -68,7 +70,7 @@ function OrderAction({
       : 'Commander par téléphone';
   return (
     <a
-      href={PHONE_HREF}
+      href={phoneHref(shop.phone)}
       className={buttonVariants({
         variant: outOfStock ? 'secondary' : 'primary',
         size: 'lg',
@@ -92,6 +94,7 @@ export function ProductView({
   initialSku: string | null;
 }) {
   const router = useRouter();
+  const shop = useShop();
   const [, start] = useTransition();
   const { variants } = product;
   const initial =
@@ -289,7 +292,7 @@ export function ProductView({
 
           <div ref={action} className="space-y-2">
             <OrderAction outOfStock={outOfStock} sku={variant?.sku ?? null} />
-            {variant && !outOfStock && (
+            {shop.phone && variant && !outOfStock && (
               <p className="text-sm text-stock-order">
                 Indiquez la référence {variant.sku} lors de votre appel.
               </p>

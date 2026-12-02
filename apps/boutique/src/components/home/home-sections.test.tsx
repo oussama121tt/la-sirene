@@ -116,13 +116,20 @@ describe('page d’accueil', () => {
   });
 
   it('rappelle la réassurance, avec le numéro de la boutique', () => {
-    render(<HomeSections data={DATA} />);
+    render(<HomeSections data={DATA} phone="+21622345678" />);
     const promise = screen.getByRole('region', { name: 'Nos engagements' });
     expect(promise).toHaveTextContent('Livraison partout en Tunisie');
     expect(promise).toHaveTextContent('Paiement à la livraison');
     expect(
       within(promise).getByRole('link', { name: /Conseils par téléphone/ }),
-    ).toHaveAttribute('href', expect.stringMatching(/^tel:\+/));
+    ).toHaveAttribute('href', 'tel:+21622345678');
+  });
+
+  it('sans numéro dans les réglages, pas de « Conseils par téléphone »', () => {
+    render(<HomeSections data={DATA} />);
+    expect(
+      screen.queryByRole('link', { name: /Conseils par téléphone/ }),
+    ).toBeNull();
   });
 
   it('se passe des sections vides', () => {

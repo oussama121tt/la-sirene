@@ -6,8 +6,9 @@ import Link from 'next/link';
 import { useRef, useSyncExternalStore, type MouseEvent } from 'react';
 import { trapTab } from '../lib/dialog';
 import type { MenuData } from '../lib/menu';
-import { SHOP_PHONE } from '../lib/shop';
+import { phoneHref } from '../lib/shop';
 import { Logo } from './logo';
+import { useShop } from './shop-provider';
 import { MenuContent } from './menu-drawer';
 import { HEADER_SEARCH_ID, useSearch } from './search/search-provider';
 
@@ -31,6 +32,7 @@ export function Header({ menu }: { menu: MenuData | null }) {
   const drawer = useRef<HTMLDialogElement>(null);
   const close = () => drawer.current?.close();
   const { open: openSearch } = useSearch();
+  const shop = useShop();
   const wide = useSyncExternalStore(subscribeWide, isWide, () => false);
 
   /** Un toucher sur le fond (hors du tiroir) le referme. */
@@ -97,12 +99,14 @@ export function Header({ menu }: { menu: MenuData | null }) {
             </svg>
             <span className="sr-only">Rechercher</span>
           </Button>
-          <a
-            href={`tel:${SHOP_PHONE}`}
-            className={buttonVariants({ variant: 'ghost' })}
-          >
-            Appeler
-          </a>
+          {shop.phone && (
+            <a
+              href={phoneHref(shop.phone)}
+              className={buttonVariants({ variant: 'ghost' })}
+            >
+              Appeler
+            </a>
+          )}
         </div>
       </div>
 

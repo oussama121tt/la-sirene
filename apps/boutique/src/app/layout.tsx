@@ -6,8 +6,10 @@ import { BottomNav } from '../components/bottom-nav';
 import { ChatBubble } from '../components/chat-bubble';
 import { Footer } from '../components/Footer';
 import { Header } from '../components/header';
+import { ShopProvider } from '../components/shop-provider';
 import { SearchProvider } from '../components/search/search-provider';
 import { getMenu } from '../lib/menu';
+import { getShop } from '../lib/shop-data';
 import { siteUrl } from '../lib/site';
 import './globals.css';
 
@@ -49,21 +51,23 @@ export default async function RootLayout({
   children: ReactNode;
 }) {
   // Le catalogue, mis en cache : l'API n'est pas appelée à chaque page.
-  const menu = await getMenu();
+  const [menu, shop] = await Promise.all([getMenu(), getShop()]);
   return (
     <html lang="fr" className={`${inter.variable} ${oswald.variable}`}>
       <body className="min-h-dvh antialiased">
-        <SearchProvider techniques={menu?.techniques ?? []}>
-          <AnnouncementBar />
-          <Header menu={menu} />
-          {/* Marge basse : la barre fixe ne masque pas le contenu. */}
-          <main className="px-safe mx-auto w-full max-w-5xl py-6 pb-10 lg:pb-16">
-            {children}
-          </main>
-          <Footer />
-          <ChatBubble />
-          <BottomNav />
-        </SearchProvider>
+        <ShopProvider value={{ name: shop.name, phone: shop.phone }}>
+          <SearchProvider techniques={menu?.techniques ?? []}>
+            <AnnouncementBar />
+            <Header menu={menu} />
+            {/* Marge basse : la barre fixe ne masque pas le contenu. */}
+            <main className="px-safe mx-auto w-full max-w-5xl py-6 pb-10 lg:pb-16">
+              {children}
+            </main>
+            <Footer shop={shop} />
+            <ChatBubble />
+            <BottomNav />
+          </SearchProvider>
+        </ShopProvider>
       </body>
     </html>
   );

@@ -5,7 +5,8 @@ import { cn } from '@la-sirene/ui/cn';
 import Link from 'next/link';
 import { useState } from 'react';
 import type { MenuData } from '../lib/menu';
-import { SHOP_PHONE } from '../lib/shop';
+import { phoneHref } from '../lib/shop';
+import { useShop } from './shop-provider';
 import { CategoryImage } from './category-image';
 import { Icon } from './catalogue/icons';
 
@@ -101,6 +102,7 @@ export function MenuContent({
   menu: MenuData | null;
   onNavigate: () => void;
 }) {
+  const shop = useShop();
   return (
     <nav aria-label="Menu" className="mt-4 space-y-5">
       {menu && menu.techniques.length > 0 && (
@@ -183,12 +185,14 @@ export function MenuContent({
           </li>
         ))}
       </ul>
-      <a
-        href={`tel:${SHOP_PHONE}`}
-        className={buttonVariants({ fullWidth: true, size: 'lg' })}
-      >
-        Appeler
-      </a>
+      {shop.phone && (
+        <a
+          href={phoneHref(shop.phone)}
+          className={buttonVariants({ fullWidth: true, size: 'lg' })}
+        >
+          Appeler
+        </a>
+      )}
     </nav>
   );
 }

@@ -3,7 +3,7 @@
 import { Input } from '@la-sirene/ui/input';
 import { cn } from '@la-sirene/ui/cn';
 import { useId, useRef, useState, type FormEvent } from 'react';
-import { GOVERNORATES } from '../../lib/commande/governorates';
+import { GOVERNORATES } from '@la-sirene/format/governorates';
 import { normalizeTunisianPhone } from '@la-sirene/format/phone';
 import {
   validateDelivery,
@@ -23,8 +23,7 @@ export type AddressFormErrors = DeliveryErrors & { label?: string };
 type AddressField = Exclude<keyof AddressFormValues, 'isDefault'>;
 
 export type AddressFormResult =
-  | { ok: true }
-  | { ok: false; errors?: AddressFormErrors; message?: string };
+  { ok: true } | { ok: false; errors?: AddressFormErrors; message?: string };
 
 export interface AddressFormProps {
   initial?: Partial<AddressFormValues>;

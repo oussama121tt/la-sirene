@@ -1,9 +1,16 @@
 import { cn } from '@la-sirene/ui/cn';
 import Link from 'next/link';
-import { SHOP_PHONE } from '../lib/shop';
+import { phoneDisplay, phoneHref } from '../lib/shop';
 import { Logo } from './logo';
 
 export interface FooterProps {
+  /** Les réglages saisis par l'administrateur : un champ vide n'est pas affiché. */
+  shop?: {
+    name: string;
+    phone: string | null;
+    address?: string | null;
+    hours?: string | null;
+  };
   className?: string;
 }
 
@@ -16,7 +23,10 @@ const FOOTER_LINKS = [
 ];
 
 /** Pied de page de la boutique, avec la marge de la barre du bas sur téléphone. */
-export function Footer({ className }: FooterProps) {
+export function Footer({
+  shop = { name: 'La Sirène', phone: null },
+  className,
+}: FooterProps) {
   const year = new Date().getFullYear();
 
   return (
@@ -54,28 +64,42 @@ export function Footer({ className }: FooterProps) {
             </ul>
           </nav>
 
-          <div className="space-y-2">
-            <p className="text-sm font-semibold">Une question ?</p>
-            <a
-              href={`tel:${SHOP_PHONE}`}
-              className="inline-flex min-h-11 items-center gap-2 rounded-ui text-base font-semibold text-white hover:opacity-80 focus-visible:outline-white"
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                className="size-5 fill-none stroke-current stroke-2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M5 4h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z" />
-              </svg>
-              {SHOP_PHONE}
-            </a>
-          </div>
+          {(shop.phone || shop.address || shop.hours) && (
+            <div className="space-y-2">
+              <p className="text-sm font-semibold">Une question ?</p>
+              {shop.phone && (
+                <a
+                  href={phoneHref(shop.phone)}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-ui text-base font-semibold text-white hover:opacity-80 focus-visible:outline-white"
+                >
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    className="size-5 fill-none stroke-current stroke-2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M5 4h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z" />
+                  </svg>
+                  {phoneDisplay(shop.phone)}
+                </a>
+              )}
+              {shop.address && (
+                <p className="max-w-xs text-sm whitespace-pre-line text-white/90">
+                  {shop.address}
+                </p>
+              )}
+              {shop.hours && (
+                <p className="max-w-xs text-sm whitespace-pre-line text-white/90">
+                  {shop.hours}
+                </p>
+              )}
+            </div>
+          )}
         </div>
 
         <p className="mt-6 border-t border-white/20 pt-4 text-sm text-white/80">
-          © {year} La Sirène
+          © {year} {shop.name}
         </p>
       </div>
     </footer>

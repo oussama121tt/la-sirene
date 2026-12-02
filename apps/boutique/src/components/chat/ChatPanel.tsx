@@ -2,7 +2,8 @@
 
 import { cn } from '@la-sirene/ui/cn';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
-import { SHOP_PHONE } from '../../lib/shop';
+import { phoneDisplay, phoneHref } from '../../lib/shop';
+import { useShop } from '../shop-provider';
 
 export interface ChatPanelProps {
   open: boolean;
@@ -21,6 +22,7 @@ export function ChatPanel({
   children,
   className,
 }: ChatPanelProps) {
+  const shop = useShop();
   const dialog = useRef<HTMLDialogElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
   const titleId = useId();
@@ -85,15 +87,21 @@ export function ChatPanel({
               Votre conseiller La Sirène
             </h2>
             <p className="text-xs text-stock-order">
-              Assistant automatique. Pour commander ou pour un cas
-              particulier,{' '}
-              <a
-                href={`tel:${SHOP_PHONE}`}
-                className="inline-flex min-h-11 items-center font-semibold text-brand-teal underline underline-offset-2"
-              >
-                appelez-nous
-                <span className="sr-only"> au {SHOP_PHONE}</span>
-              </a>
+              Assistant automatique. Pour commander ou pour un cas particulier,{' '}
+              {shop.phone ? (
+                <a
+                  href={phoneHref(shop.phone)}
+                  className="inline-flex min-h-11 items-center font-semibold text-brand-teal underline underline-offset-2"
+                >
+                  appelez-nous
+                  <span className="sr-only">
+                    {' '}
+                    au {phoneDisplay(shop.phone)}
+                  </span>
+                </a>
+              ) : (
+                'contactez la boutique'
+              )}
               .
             </p>
           </div>
