@@ -30,10 +30,18 @@ describe('validateEnv', () => {
   });
 
   it('fournit uniquement en test les URL et le secret locaux manquants', () => {
-    const env = validateEnv({ ...valid, NODE_ENV: 'test', MEDIA_PUBLIC_URL: undefined, BOUTIQUE_INTERNAL_URL: undefined, REVALIDATE_SECRET: undefined });
+    const env = validateEnv({
+      ...valid,
+      NODE_ENV: 'test',
+      MEDIA_PUBLIC_URL: undefined,
+      BOUTIQUE_INTERNAL_URL: undefined,
+      REVALIDATE_SECRET: undefined,
+    });
     expect(env.MEDIA_PUBLIC_URL).toBe('http://localhost:3001');
     expect(env.BOUTIQUE_INTERNAL_URL).toBe('http://localhost:3000');
-    expect(env.REVALIDATE_SECRET).toBe('test_only_revalidation_secret_0123456789');
+    expect(env.REVALIDATE_SECRET).toBe(
+      'test_only_revalidation_secret_0123456789',
+    );
   });
 
   it.each(Object.keys(valid))('refuse si %s manque', (key) => {

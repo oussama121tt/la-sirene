@@ -1,0 +1,19 @@
+// Le registre des modèles : un nom, une fonction qui valide les données et
+// rédige le message en français. Les modèles des commandes et des comptes
+// s'ajoutent ici.
+import type { RenderedEmail } from './layout.js';
+import { lowStock, outOfStock } from './stock-alert.js';
+
+export const TEMPLATES = {
+  'stock-bas': lowStock,
+  'rupture-de-stock': outOfStock,
+} as const satisfies Record<string, (data: unknown) => RenderedEmail>;
+
+export type EmailTemplate = keyof typeof TEMPLATES;
+
+export const isTemplate = (name: string): name is EmailTemplate =>
+  Object.hasOwn(TEMPLATES, name);
+
+export function render(template: EmailTemplate, data: unknown): RenderedEmail {
+  return TEMPLATES[template](data);
+}

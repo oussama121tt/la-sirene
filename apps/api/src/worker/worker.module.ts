@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { CacheInvalidationModule } from '../cache-invalidation/cache-invalidation.module.js';
 import { validateEnv } from '../config/env.validation.js';
+import { EmailModule } from '../email/email.module.js';
 import { JobsModule } from '../jobs/jobs.module.js';
 import { JobsWorker } from '../jobs/jobs.worker.js';
 import { PurgeService } from '../jobs/purge.service.js';
@@ -22,6 +23,7 @@ import { StockModule } from '../stock/stock.module.js';
     CacheInvalidationModule,
     MediaModule,
     JobsModule,
+    EmailModule,
     SearchModule,
     StockModule,
   ],

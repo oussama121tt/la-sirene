@@ -76,6 +76,15 @@ enum DeliveryStatus {
   FAILED
 }
 
+// Journal des e-mails : un envoi, son état. Aucun contenu, aucune adresse en clair.
+enum EmailStatus {
+  QUEUED
+  SENT
+  FAILED
+  // Refusé par une limite d'envoi : jamais parti.
+  LIMITED
+}
+
 enum ImportStatus {
   PREVIEWED
   APPLIED
@@ -416,4 +425,21 @@ model LoginLog {
 
   @@index([adminUserId])
   @@index([createdAt])
+}
+
+// Un e-mail envoyé (ou refusé). L'adresse n'est gardée que masquée (« o•••@gmail.com »)
+// et sous forme d'empreinte, pour compter les envois par adresse.
+model EmailLog {
+  id        String      @id @default(cuid())
+  template  String
+  toMasked  String
+  toHash    String
+  status    EmailStatus @default(QUEUED)
+  // Message d'erreur court, sans adresse ni contenu.
+  error     String?
+  createdAt DateTime    @default(now()) @db.Timestamptz(3)
+  sentAt    DateTime?   @db.Timestamptz(3)
+
+  @@index([toHash, createdAt])
+  @@index([status, createdAt])
 }

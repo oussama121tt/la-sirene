@@ -265,7 +265,9 @@ describe('Worker', () => {
         .SearchIndexService,
     );
     const flush = vi.spyOn(search, 'flush').mockResolvedValue(false);
-    await expect(handlers[JOB.searchOutbox]()).rejects.toThrow('boîte d’envoi');
+    await expect(
+      handlers[JOB.searchOutbox](undefined as never),
+    ).rejects.toThrow('boîte d’envoi');
     flush.mockRestore();
   });
 });

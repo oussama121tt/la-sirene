@@ -4,6 +4,7 @@ import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PgBoss } from 'pg-boss';
 import type { Env } from '../config/env.validation.js';
+import { DEAD_LETTER, JOBS, RETENTION_SECONDS } from './jobs.constants.js';
 
 export type BossMode = 'worker' | 'client';
 
@@ -41,7 +42,32 @@ export class BossService implements OnModuleDestroy {
       );
     });
     await boss.start();
+    await this.ensureQueues(boss);
     return boss;
+  }
+
+  /**
+   * Crée les files qui manquent, avec leur politique de réessai. Faite par
+   * l'API comme par le worker : une tâche peut être déposée avant que le
+   * worker n'ait jamais démarré.
+   */
+  private async ensureQueues(boss: PgBoss) {
+    await boss.createQueue(DEAD_LETTER, {
+      retentionSeconds: RETENTION_SECONDS,
+    });
+    for (const job of JOBS) {
+      await boss.createQueue(job.name, {
+        retryLimit: job.retryLimit,
+        retryDelay: job.retryDelay,
+        // Délai croissant : doublé à chaque essai, plafonné.
+        retryBackoff: true,
+        retryDelayMax: job.retryDelayMax,
+        expireInSeconds: job.expireInSeconds,
+        retentionSeconds: job.retentionSeconds ?? RETENTION_SECONDS,
+        deleteAfterSeconds: job.retentionSeconds ?? RETENTION_SECONDS,
+        deadLetter: DEAD_LETTER,
+      });
+    }
   }
 
   async onModuleDestroy() {

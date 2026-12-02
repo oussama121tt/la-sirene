@@ -7,13 +7,13 @@ import { SearchIndexService } from '../search/search-index.service.js';
 import { StockAlertsService } from '../stock/stock-alerts.service.js';
 import { BossService } from './boss.service.js';
 import {
-  DEAD_LETTER,
   JOB,
   JOBS,
-  RETENTION_SECONDS,
   type JobDefinition,
   type JobName,
 } from './jobs.constants.js';
+import { EmailDeliveryService } from '../email/email-delivery.service.js';
+import type { EmailJob } from '../email/email.service.js';
 import { PurgeService } from './purge.service.js';
 
 @Injectable()
@@ -26,6 +26,7 @@ export class JobsWorker implements OnApplicationBootstrap {
     private readonly search: SearchIndexService,
     private readonly alerts: StockAlertsService,
     private readonly purge: PurgeService,
+    private readonly email: EmailDeliveryService,
   ) {}
 
   async onApplicationBootstrap() {
@@ -37,7 +38,7 @@ export class JobsWorker implements OnApplicationBootstrap {
   }
 
   /** Les tâches et ce qu'elles font. */
-  handlers(): Record<JobName, () => Promise<unknown>> {
+  handlers(): Record<JobName, (data: never) => Promise<unknown>> {
     return {
       [JOB.searchOutbox]: async () => {
         // flush() ne lève jamais : « false » signale une panne à réessayer.
@@ -57,14 +58,12 @@ export class JobsWorker implements OnApplicationBootstrap {
       [JOB.purgeKeys]: () => this.purge.idempotencyKeys(),
       [JOB.purgeImages]: () => this.purge.orphanImages(),
       [JOB.purgePreviews]: () => this.purge.importPreviews(),
+      [JOB.email]: (data: EmailJob) => this.email.deliver(data),
     };
   }
 
   async start(): Promise<PgBoss> {
     const boss = await this.bossService.get('worker');
-    await boss.createQueue(DEAD_LETTER, {
-      retentionSeconds: RETENTION_SECONDS,
-    });
     const handlers = this.handlers();
     for (const job of JOBS) {
       await this.register(boss, job, handlers[job.name]);
@@ -76,27 +75,18 @@ export class JobsWorker implements OnApplicationBootstrap {
   private async register(
     boss: PgBoss,
     job: JobDefinition,
-    run: () => Promise<unknown>,
+    run: (data: never) => Promise<unknown>,
   ) {
-    await boss.createQueue(job.name, {
-      retryLimit: job.retryLimit,
-      retryDelay: job.retryDelay,
-      // Délai croissant : doublé à chaque essai, plafonné.
-      retryBackoff: true,
-      retryDelayMax: job.retryDelayMax,
-      expireInSeconds: job.expireInSeconds,
-      retentionSeconds: RETENTION_SECONDS,
-      deleteAfterSeconds: RETENTION_SECONDS,
-      deadLetter: DEAD_LETTER,
-    });
     if (job.cron) {
       await boss.schedule(job.name, job.cron);
     }
-    await boss.work(job.name, { pollingIntervalSeconds: 5 }, async () => {
-      const result = await run();
-      this.logger.log(
-        `${job.name} : terminée${typeof result === 'number' ? ` (${result})` : ''}.`,
-      );
+    await boss.work(job.name, { pollingIntervalSeconds: 5 }, async (jobs) => {
+      for (const { data } of jobs) {
+        const result = await run(data as never);
+        this.logger.log(
+          `${job.name} : terminée${typeof result === 'number' ? ` (${result})` : ''}.`,
+        );
+      }
     });
     if (job.everySeconds) {
       // cron ne descend pas sous la minute : le worker dépose lui-même la
