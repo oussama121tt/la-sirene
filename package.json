@@ -3,18 +3,17 @@
   "private": true,
   "packageManager": "pnpm@12.23.0",
   "scripts": {
-    "dev": "TURBO_TELEMETRY_DISABLED=1 turbo run dev",
-    "build": "TURBO_TELEMETRY_DISABLED=1 turbo run build",
-    "lint": "TURBO_TELEMETRY_DISABLED=1 turbo run lint",
-    "test": "TURBO_TELEMETRY_DISABLED=1 turbo run test",
-    "test:e2e": "TURBO_TELEMETRY_DISABLED=1 turbo run test:e2e --concurrency=1 --filter=admin --filter=boutique",
+    "dev": "pnpm -r --parallel --stream run dev",
+    "build": "pnpm -r run build",
+    "lint": "pnpm -r run lint",
+    "test": "pnpm -r run test",
+    "typecheck": "pnpm -r run typecheck",
+    "test:e2e": "pnpm --filter admin run test:e2e && pnpm --filter boutique run test:e2e",
     "logo": "node scripts/generate-logo.mjs",
-    "typecheck": "TURBO_TELEMETRY_DISABLED=1 turbo run typecheck",
     "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
   },
   "devDependencies": {
-    "sharp": "^0.35.5",
-    "turbo": "^2.11.13"
+    "sharp": "^0.35.5"
   },
   "engines": {
     "node": ">=24 <25"

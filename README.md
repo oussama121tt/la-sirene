@@ -43,7 +43,7 @@ Le fichier source est `assets/logo-la-sirene.png`. Après l'avoir remplacé,
 ## Vérifications
 
 ```sh
-pnpm verify        # lint, types, tests et build (Docker lancé)
+pnpm verify        # lint, types, tests et build, dans cet ordre (Docker lancé)
 pnpm test:e2e      # parcours sur un écran de téléphone
 ```
 
@@ -91,11 +91,6 @@ pnpm --filter admin start -H 0.0.0.0
 
 Le projet n'envoie pas de télémétrie.
 
-- **Turborepo** : désactivée par `TURBO_TELEMETRY_DISABLED=1` dans les scripts du
-  `package.json` racine. Le réglage `shellEmulator` de `pnpm-workspace.yaml` rend
-  cette syntaxe valable sous Windows. Turborepo n'a pas de réglage commitable :
-  un appel direct (`pnpm exec turbo`) n'est pas couvert. Pour le couvrir, une
-  fois par machine : `pnpm exec turbo telemetry disable`.
 - **Next.js** : `NEXT_TELEMETRY_DISABLED=1` dans les scripts des fronts.
 - **Prisma** : désactivée dans `apps/api/prisma.config.ts`.
 - **Meilisearch** : `MEILI_NO_ANALYTICS` dans `docker-compose.yml` et la CI.

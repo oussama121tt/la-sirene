@@ -6,7 +6,6 @@ dist
 !.env.example
 !.env.test.example
 coverage
-.turbo
 
 *.tsbuildinfo
 
@@ -21,3 +20,6 @@ next-env.d.ts
 test-results
 **/e2e/.auth/
 playwright-report
+
+# Anciens journaux de Turborepo (retiré du projet)
+.turbo

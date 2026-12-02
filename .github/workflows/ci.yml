@@ -24,7 +24,6 @@ env:
   MEILI_KEY: ci_valeur_factice_meilisearch
   NEXT_PUBLIC_API_URL: http://localhost:3001
   # Pas de télémétrie.
-  TURBO_TELEMETRY_DISABLED: '1'
   NEXT_TELEMETRY_DISABLED: '1'
   CHECKPOINT_DISABLE: '1'
 
