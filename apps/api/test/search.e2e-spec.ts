@@ -229,6 +229,23 @@ describe('Recherche publique', () => {
     ).toEqual(['spinning', 'egging']);
   });
 
+  it('les sous-familles choisies précisent les caractéristiques (technique)', async () => {
+    const taille = async (query: Params) =>
+      (await get(query).expect(200)).body.facets.attributes.find(
+        (entry: { key: string }) => entry.key === 'taille',
+      );
+    // Sur une technique seule, « taille » mêle nombres et textes (liste).
+    expect((await taille({ category: 'egging' })).type).not.toBe('NUMBER');
+    // Avec la sous-famille Turluttes : une plage de nombres.
+    expect(
+      await taille({ category: 'egging', subfamily: 'turluttes' }),
+    ).toMatchObject({ type: 'NUMBER', min: 2, max: 3.5 });
+    await same(
+      { category: 'egging', subfamily: 'turluttes', 'f.taille': '2,5-3' },
+      [TUR_AKAMI],
+    );
+  });
+
   it('ne renvoie que le total avec facets=false', async () => {
     const full = (await get({ category: 'leurres' }).expect(200)).body;
     const light = (

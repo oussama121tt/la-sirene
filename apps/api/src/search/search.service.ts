@@ -39,7 +39,11 @@ export class SearchService {
     const page = params.page ?? 1;
     const limit = params.limit ?? DEFAULT_LIMIT;
     // Les refus (400, 404) sont décidés avant de contacter Meilisearch.
-    const scope = await loadScope(this.prisma, params.category);
+    const scope = await loadScope(
+      this.prisma,
+      params.category,
+      params.subfamily,
+    );
     const terms = buildTerms(query, scope);
 
     return this.guard(async () => {
