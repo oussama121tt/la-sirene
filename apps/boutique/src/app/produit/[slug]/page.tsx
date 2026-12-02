@@ -4,7 +4,10 @@ import { ProductCard } from '../../../components/catalogue/ProductCard';
 import { ProductGrid } from '../../../components/catalogue/ProductGrid';
 import { SectionHeader } from '../../../components/catalogue/SectionHeader';
 import { ProductView } from '../../../components/product/product-view';
+import { JsonLd } from '../../../components/json-ld';
 import { CatalogError, getProduct, getProducts } from '../../../lib/api';
+import { breadcrumbJsonLd, productJsonLd } from '../../../lib/json-ld';
+import { pageMetadata } from '../../../lib/seo';
 
 type Props = {
   params: Promise<{ slug: string }>;
@@ -30,26 +33,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return { title: 'Produit introuvable' };
   }
   const image = product.images[0];
-  return {
+  return pageMetadata({
     title: product.seo.title,
     description: product.seo.description,
-    alternates: { canonical: `/produit/${slug}` },
-    openGraph: {
-      title: product.seo.title,
-      description: product.seo.description,
-      type: 'website',
-      images: image
-        ? [
-            {
-              url: image.urls['1600'],
-              width: image.width,
-              height: image.height,
-              alt: image.alt,
-            },
-          ]
-        : undefined,
-    },
-  };
+    path: `/produit/${slug}`,
+    image: image
+      ? {
+          url: image.urls['1600'],
+          width: image.width,
+          height: image.height,
+          alt: image.alt,
+        }
+      : undefined,
+  });
 }
 
 export default async function Page({ params, searchParams }: Props) {
@@ -71,6 +67,25 @@ export default async function Page({ params, searchParams }: Props) {
 
   return (
     <div className="space-y-10">
+      <JsonLd data={productJsonLd(product, `/produit/${slug}`)} />
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: 'Accueil', path: '/' },
+          ...(product.family?.parents ?? []).map((parent) => ({
+            name: parent.name,
+            path: `/categorie/${parent.slug}`,
+          })),
+          ...(product.family
+            ? [
+                {
+                  name: product.family.name,
+                  path: `/categorie/${product.family.slug}`,
+                },
+              ]
+            : []),
+          { name: product.name, path: `/produit/${slug}` },
+        ])}
+      />
       <ProductView
         product={product}
         initialSku={typeof v === 'string' ? v : null}

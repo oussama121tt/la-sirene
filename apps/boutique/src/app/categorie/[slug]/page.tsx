@@ -4,9 +4,11 @@ import { notFound } from 'next/navigation';
 import { Breadcrumb } from '../../../components/catalogue/Breadcrumb';
 import { CategoryImage } from '../../../components/category-image';
 import { ExpandableText } from '../../../components/list/expandable-text';
+import { JsonLd } from '../../../components/json-ld';
 import { ProductList } from '../../../components/list/product-list';
 import { CatalogError, getCategory } from '../../../lib/api';
 import { loadList } from '../../../lib/list-data';
+import { breadcrumbJsonLd } from '../../../lib/json-ld';
 import { listMetadata } from '../../../lib/list-meta';
 import { parseListQuery, toURLSearchParams } from '../../../lib/list-query';
 
@@ -35,6 +37,9 @@ export async function generateMetadata({
     basePath: `/categorie/${slug}`,
     filters: parseListQuery(toURLSearchParams(await searchParams)),
     hidden: [],
+    image: category?.image?.['1600']
+      ? { url: category.image['1600'], alt: category.name }
+      : undefined,
   });
 }
 
@@ -48,6 +53,17 @@ export default async function Page({ params, searchParams }: Props) {
 
   return (
     <div className="space-y-4">
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: 'Accueil', path: '/' },
+          { name: 'Catégories', path: '/categories' },
+          ...category.breadcrumbs.slice(0, -1).map((entry) => ({
+            name: entry.name,
+            path: `/categorie/${entry.slug}`,
+          })),
+          { name: category.name, path: basePath },
+        ])}
+      />
       <Breadcrumb
         items={[
           { label: 'Accueil', href: '/' },

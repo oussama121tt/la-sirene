@@ -23,6 +23,7 @@ env:
   DATABASE_URL: postgresql://ci:ci_valeur_factice@127.0.0.1:5432/peche_test
   MEILI_KEY: ci_valeur_factice_meilisearch
   NEXT_PUBLIC_API_URL: http://localhost:3001
+  SITE_URL: http://localhost:3000
   # Pas de télémétrie.
   NEXT_TELEMETRY_DISABLED: '1'
   CHECKPOINT_DISABLE: '1'

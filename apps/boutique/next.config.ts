@@ -7,6 +7,12 @@ if (!apiUrl) {
   );
 }
 
+if (!process.env.SITE_URL) {
+  throw new Error(
+    "SITE_URL manquante : adresse publique de la boutique (canoniques, plan du site)",
+  );
+}
+
 // CSP sans nonce : les pages de la boutique restent statiques, donc rapides.
 // En contrepartie, les scripts en ligne de Next doivent être autorisés.
 const dev = process.env.NODE_ENV === 'development';
@@ -46,6 +52,8 @@ const nextConfig: NextConfig = {
   // En haut : en bas, l'indicateur de développement masquerait la navigation.
   devIndicators: { position: 'top-right' },
   transpilePackages: ['@la-sirene/ui'],
+  // Le CSS (9 ko) est placé dans la page : une requête de moins avant l'affichage.
+  experimental: { inlineCss: true },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

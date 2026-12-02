@@ -8,6 +8,7 @@ import { Footer } from '../components/Footer';
 import { Header } from '../components/header';
 import { SearchProvider } from '../components/search/search-provider';
 import { getMenu } from '../lib/menu';
+import { siteUrl } from '../lib/site';
 import './globals.css';
 
 // Téléchargées à la compilation puis servies par l'application elle-même.
@@ -21,8 +22,13 @@ const oswald = Oswald({
 });
 
 export const metadata: Metadata = {
-  title: { default: 'La Sirène', template: '%s · La Sirène' },
+  metadataBase: siteUrl(),
+  title: {
+    default: 'La Sirène | Matériel de pêche en Tunisie',
+    template: '%s | La Sirène',
+  },
   description: 'Matériel de pêche en Tunisie.',
+  applicationName: 'La Sirène',
   icons: {
     icon: [
       { url: '/icons/favicon-32.png', sizes: '32x32', type: 'image/png' },

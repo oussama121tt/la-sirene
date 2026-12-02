@@ -5,8 +5,14 @@ import { CategoryImage } from '../../components/category-image';
 import { Icon } from '../../components/catalogue/icons';
 import { getCategories } from '../../lib/api';
 import type { CategoryNode } from '../../lib/api/types';
+import { pageMetadata } from '../../lib/seo';
 
-export const metadata: Metadata = { title: 'Catégories' };
+export const metadata: Metadata = pageMetadata({
+  title: 'Catégories',
+  description:
+    'Toutes les techniques de pêche et familles de matériel : cannes, moulinets, leurres, hameçons et accessoires.',
+  path: '/categories',
+});
 
 const LINK =
   'rounded-ui focus-visible:ring-2 focus-visible:ring-brand-teal focus-visible:ring-offset-2';

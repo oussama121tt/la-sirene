@@ -2,12 +2,14 @@ import type { Metadata } from 'next';
 import { Accordion } from '../../components/catalogue/Accordion';
 import { Breadcrumb } from '../../components/catalogue/Breadcrumb';
 import { SpecsTable } from '../../components/catalogue/SpecsTable';
+import { pageMetadata } from '../../lib/seo';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: 'Livraison et paiement',
   description:
     'Zones, délais et frais de livraison chez La Sirène, et paiement à la livraison en espèces.',
-};
+  path: '/livraison-paiement',
+});
 
 export default function Page() {
   return (
@@ -47,9 +49,7 @@ export default function Page() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-heading font-semibold text-brand-navy">
-          Paiement
-        </h2>
+        <h2 className="text-heading font-semibold text-brand-navy">Paiement</h2>
         <p>Le paiement se fait à la livraison, en espèces.</p>
         <Accordion
           items={[
@@ -58,8 +58,7 @@ export default function Page() {
               title: 'Comment payer ma commande ?',
               content: (
                 <p>
-                  À la livraison, en espèces, au moment de recevoir votre
-                  colis.
+                  À la livraison, en espèces, au moment de recevoir votre colis.
                 </p>
               ),
             },
