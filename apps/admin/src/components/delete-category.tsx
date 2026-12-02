@@ -1,6 +1,7 @@
 'use client';
 
 import { categoriesApi, type Category } from '../lib/categories';
+import { confirmHide, hiddenByCategory } from '../lib/confirm-hide';
 import { ConfirmDelete } from './confirm-delete';
 
 export function DeleteCategory({
@@ -18,7 +19,12 @@ export function DeleteCategory({
       remove={() => categoriesApi.remove(category.id)}
       deactivate={
         category.isActive
-          ? () => categoriesApi.update(category.id, { isActive: false })
+          ? async () => {
+              // Refus : on referme sans rien changer.
+              if (confirmHide(hiddenByCategory(category), 'catégorie')) {
+                await categoriesApi.update(category.id, { isActive: false });
+              }
+            }
           : undefined
       }
       onCancel={onCancel}

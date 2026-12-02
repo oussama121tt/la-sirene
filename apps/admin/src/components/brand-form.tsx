@@ -6,6 +6,7 @@ import { Switch } from '@la-sirene/ui/switch';
 import { useState, type FormEvent } from 'react';
 import { ApiError } from '../lib/api';
 import { brandsApi, type Brand, type BrandInput } from '../lib/brands';
+import { confirmHide } from '../lib/confirm-hide';
 import { errorMessage } from '../lib/error-message';
 import { slugify } from '../lib/slugify';
 import { Alert } from './alert';
@@ -31,6 +32,13 @@ export function BrandForm({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (
+      brand?.isActive &&
+      !isActive &&
+      !confirmHide(brand.publishedProductCount, 'marque')
+    ) {
+      return;
+    }
     setPending(true);
     setErrors({});
     setError(null);

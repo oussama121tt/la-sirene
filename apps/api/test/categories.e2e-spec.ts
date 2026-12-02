@@ -86,7 +86,13 @@ describe('Catégories (e2e)', () => {
       .send({ slug: 'anglaise' })
       .expect(200);
     expect(await tree()).toMatchObject([
-      { name: 'Anglaise', slug: 'anglaise', productCount: 0, children: [] },
+      {
+        name: 'Anglaise',
+        slug: 'anglaise',
+        productCount: 0,
+        publishedProductCount: 0,
+        children: [],
+      },
     ]);
 
     await send('delete', `${ADMIN}/${created.id}`).expect(204);
@@ -104,7 +110,29 @@ describe('Catégories (e2e)', () => {
     expect(await tree()).toMatchObject([
       { name: 'Surfcasting', children: [{ name: 'Bord' }] },
       { name: 'Spinning', children: [] },
-      { name: 'Cannes', productCount: 1 },
+      { name: 'Cannes', productCount: 1, publishedProductCount: 0 },
+    ]);
+  });
+
+  it('compte les produits publiés des sous-catégories dans leur parent', async () => {
+    const family = await add('Famille avertissement', { type: 'FAMILY' });
+    const child = await add('Sous-famille avertissement', {
+      type: 'FAMILY', parentId: family.id,
+    });
+    await prisma.product.create({
+      data: {
+        name: 'Produit publié', slug: 'produit-publie-famille', status: 'ACTIVE',
+        categories: { create: { categoryId: child.id } },
+        variants: { create: { sku: 'PUBLI-CAT-1', label: 'Unique', price: '10.000' } },
+      },
+    });
+
+    expect(await tree()).toMatchObject([
+      {
+        name: 'Famille avertissement',
+        publishedProductCount: 1,
+        children: [{ name: 'Sous-famille avertissement', publishedProductCount: 1 }],
+      },
     ]);
   });
 

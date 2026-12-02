@@ -16,6 +16,7 @@ import {
   type CategoryType,
 } from '../lib/categories';
 import { errorMessage } from '../lib/error-message';
+import { confirmHide, hiddenByCategory } from '../lib/confirm-hide';
 import { mediaUrl } from '../lib/images';
 import { Alert } from './alert';
 import { CategoryForm } from './category-form';
@@ -75,6 +76,13 @@ export function CategoriesManager() {
     }
     await load();
     busy.current = false;
+  }
+
+  function toggle(category: Category, isActive: boolean) {
+    if (!isActive && !confirmHide(hiddenByCategory(category), 'catégorie')) {
+      return;
+    }
+    void run(() => categoriesApi.update(category.id, { isActive }));
   }
 
   function move(siblings: Category[], index: number, step: -1 | 1) {
@@ -191,6 +199,11 @@ export function CategoriesManager() {
                     {category.productCount} produit
                     {category.productCount > 1 ? 's' : ''}
                   </span>
+                  <span className="block text-sm text-stock-order">
+                    {category.publishedProductCount} produit
+                    {category.publishedProductCount > 1 ? 's' : ''} publié
+                    {category.publishedProductCount > 1 ? 's' : ''} en boutique
+                  </span>
                 </p>
                 <Button
                   variant="secondary"
@@ -216,11 +229,7 @@ export function CategoriesManager() {
                   <Switch
                     checked={category.isActive}
                     aria-label={`Catégorie ${category.name} active`}
-                    onCheckedChange={(isActive) =>
-                      void run(() =>
-                        categoriesApi.update(category.id, { isActive }),
-                      )
-                    }
+                    onCheckedChange={(isActive) => toggle(category, isActive)}
                   />
                   <span className="text-sm">
                     {category.isActive ? 'Active' : 'Inactive'}

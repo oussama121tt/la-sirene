@@ -21,6 +21,7 @@ export interface Category {
   position: number;
   isActive: boolean;
   productCount: number;
+  publishedProductCount: number;
   children: Category[];
 }
 

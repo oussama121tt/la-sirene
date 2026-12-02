@@ -66,6 +66,7 @@ describe('Marques (e2e)', () => {
       isActive: false,
     });
     expect(await list()).toMatchObject([{ name: 'Penn', productCount: 0 }]);
+    expect((await list())[0].publishedProductCount).toBe(0);
     await admin.send('delete', `${URL_}/${brand.id}`).expect(204);
     expect(await list()).toEqual([]);
     await admin.send('delete', `${URL_}/${brand.id}`).expect(404);
@@ -81,15 +82,36 @@ describe('Marques (e2e)', () => {
   });
 
   it('refuse (409) de supprimer une marque qui a des produits', async () => {
-    const brand = await add('Shimano');
+    const brand = await add('Akami test');
     await prisma.product.create({
       data: { slug: 'p', name: 'p', brandId: brand.id },
     });
     const res = await admin.send('delete', `${URL_}/${brand.id}`).expect(409);
     expect(res.body.message).toBe(
-      'Impossible de supprimer « Shimano » : elle a 1 produit. Vous pouvez la désactiver pour la masquer de la boutique.',
+      'Impossible de supprimer « Akami test » : elle a 1 produit. Vous pouvez la désactiver pour la masquer de la boutique.',
     );
     expect((await list())[0].productCount).toBe(1);
+  });
+
+  it('compte les produits réellement publiés pour l’avertissement admin', async () => {
+    const brand = await add('Marque visible');
+    const family = await prisma.category.create({
+      data: { name: 'Famille visible', slug: 'famille-visible', type: 'FAMILY' },
+    });
+    await prisma.product.create({
+      data: {
+        name: 'Produit publié', slug: 'produit-publie', brandId: brand.id,
+        status: 'ACTIVE', categories: { create: { categoryId: family.id } },
+        variants: { create: { sku: 'PUBLI-1', label: 'Unique', price: '10.000' } },
+      },
+    });
+    await prisma.product.create({
+      data: { name: 'Brouillon', slug: 'brouillon', brandId: brand.id },
+    });
+
+    expect(await list()).toMatchObject([
+      { id: brand.id, productCount: 2, publishedProductCount: 1 },
+    ]);
   });
 
   it('ajoute, remplace et supprime le logo, fichiers compris', async () => {

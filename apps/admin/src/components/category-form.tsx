@@ -12,6 +12,7 @@ import {
   type CategoryType,
 } from '../lib/categories';
 import { errorMessage } from '../lib/error-message';
+import { confirmHide, hiddenByCategory } from '../lib/confirm-hide';
 import { slugify } from '../lib/slugify';
 import { Alert } from './alert';
 import { CategoryPhoto } from './category-photo';
@@ -49,6 +50,13 @@ export function CategoryForm({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (
+      category?.isActive &&
+      !isActive &&
+      !confirmHide(hiddenByCategory(category), 'catégorie')
+    ) {
+      return;
+    }
     setPending(true);
     setErrors({});
     setError(null);

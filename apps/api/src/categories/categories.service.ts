@@ -30,6 +30,7 @@ export interface AdminCategory {
   position: number;
   isActive: boolean;
   productCount: number;
+  publishedProductCount: number;
   children: AdminCategory[];
 }
 
@@ -75,10 +76,36 @@ export class CategoriesService {
   }
 
   async adminTree(): Promise<AdminCategory[]> {
-    const rows = await this.prisma.category.findMany({
-      orderBy: ORDER,
-      include: { _count: { select: { products: true } } },
-    });
+    const [rows, publishedRows] = await Promise.all([
+      this.prisma.category.findMany({
+        orderBy: ORDER,
+        include: { _count: { select: { products: true } } },
+      }),
+      this.prisma.productCategory.groupBy({
+        by: ['categoryId'],
+        where: {
+          product: {
+            status: 'ACTIVE',
+            variants: { some: { isActive: true, price: { not: null } } },
+            // Une marque désactivée les masque déjà.
+            OR: [{ brandId: null }, { brand: { isActive: true } }],
+            categories: {
+              some: {
+                category: {
+                  type: 'FAMILY',
+                  isActive: true,
+                  OR: [{ parentId: null }, { parent: { isActive: true } }],
+                },
+              },
+            },
+          },
+        },
+        _count: { _all: true },
+      }),
+    ]);
+    const publishedCounts = new Map(
+      publishedRows.map((row) => [row.categoryId, row._count._all]),
+    );
     const nodes: AdminCategory[] = rows.map((row) => ({
       id: row.id,
       type: row.type,
@@ -90,11 +117,16 @@ export class CategoriesService {
       position: row.position,
       isActive: row.isActive,
       productCount: row._count.products,
+      publishedProductCount: publishedCounts.get(row.id) ?? 0,
       children: [],
     }));
     const roots = nodes.filter((node) => node.parentId === null);
     for (const root of roots) {
       root.children = nodes.filter((node) => node.parentId === root.id);
+      root.publishedProductCount += root.children.reduce(
+        (sum, child) => sum + child.publishedProductCount,
+        0,
+      );
     }
     return roots;
   }
