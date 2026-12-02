@@ -9,7 +9,10 @@ export interface OrderConfirmationProps {
   orderNumber: string;
   /** 8 chiffres, sans indicatif. */
   phone: string;
-  trackHref: string;
+  /** E-mail donné à la commande (facultatif) : il reçoit les étapes. */
+  email?: string | null;
+  /** Vrai si le client est connecté : pas de proposition de compte. */
+  loggedIn?: boolean;
   className?: string;
 }
 
@@ -17,7 +20,8 @@ export interface OrderConfirmationProps {
 export function OrderConfirmation({
   orderNumber,
   phone,
-  trackHref,
+  email = null,
+  loggedIn = false,
   className,
 }: OrderConfirmationProps) {
   return (
@@ -43,26 +47,35 @@ export function OrderConfirmation({
         Nous vous appellerons au {formatTunisianPhone(phone)} pour confirmer la
         livraison.
       </p>
-      <p className="max-w-prose text-sm text-stock-order">
-        Vous recevrez aussi un SMS de confirmation.
-      </p>
+      {email && (
+        <p className="max-w-prose text-sm text-stock-order">
+          Un e-mail de confirmation est envoyé à <strong>{email}</strong>, puis
+          à chaque étape de votre commande.
+        </p>
+      )}
 
       <div className="mt-2 flex w-full flex-col gap-2 sm:flex-row sm:justify-center">
         <Link
-          href={trackHref}
-          className={cn(buttonVariants({ fullWidth: true }), 'sm:w-auto')}
-        >
-          Suivre ma commande
-        </Link>
-        <Link
           href="/"
-          className={cn(
-            buttonVariants({ variant: 'secondary', fullWidth: true }),
-            'sm:w-auto',
-          )}
+          className={cn(buttonVariants({ fullWidth: true }), 'sm:w-auto')}
         >
           Continuer mes achats
         </Link>
+        {!loggedIn && (
+          <Link
+            href={
+              email
+                ? `/inscription?email=${encodeURIComponent(email)}`
+                : '/inscription'
+            }
+            className={cn(
+              buttonVariants({ variant: 'secondary', fullWidth: true }),
+              'sm:w-auto',
+            )}
+          >
+            Créer un compte pour retrouver vos commandes
+          </Link>
+        )}
       </div>
     </section>
   );

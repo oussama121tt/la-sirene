@@ -32,12 +32,12 @@ describe('ChatOrderCard', () => {
           status: 'DELIVERED',
           updatedAt: '2026-12-01T09:00:00Z',
         }}
-        href="/suivi/LS-1"
+        href="/compte/commandes/LS-1"
       />,
     );
     expect(screen.getByRole('link', { name: 'Voir le suivi' })).toHaveAttribute(
       'href',
-      '/suivi/LS-1',
+      '/compte/commandes/LS-1',
     );
   });
 });

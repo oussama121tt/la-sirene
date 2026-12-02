@@ -4,14 +4,8 @@ import { OrderConfirmation } from './OrderConfirmation';
 afterEach(cleanup);
 
 describe('OrderConfirmation', () => {
-  it('affiche le numéro, le téléphone et les deux actions', () => {
-    render(
-      <OrderConfirmation
-        orderNumber="CMD-2026-0042"
-        phone="22345678"
-        trackHref="/commande/CMD-2026-0042"
-      />,
-    );
+  it('affiche le numéro, le téléphone et « Continuer mes achats »', () => {
+    render(<OrderConfirmation orderNumber="CMD-2026-0042" phone="22345678" />);
 
     expect(
       screen.getByRole('heading', {
@@ -25,19 +19,60 @@ describe('OrderConfirmation', () => {
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText('Vous recevrez aussi un SMS de confirmation.'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: 'Suivre ma commande' }),
-    ).toHaveAttribute('href', '/commande/CMD-2026-0042');
-    expect(
       screen.getByRole('link', { name: 'Continuer mes achats' }),
     ).toHaveAttribute('href', '/');
   });
 
+  it('n’a plus de suivi public ni de SMS', () => {
+    render(<OrderConfirmation orderNumber="42" phone="22345678" />);
+    expect(screen.queryByRole('link', { name: /Suivre/ })).toBeNull();
+    expect(screen.queryByText(/SMS/)).toBeNull();
+  });
+
+  it('annonce l’e-mail seulement si le client en a donné un', () => {
+    const { rerender } = render(
+      <OrderConfirmation orderNumber="42" phone="22345678" />,
+    );
+    expect(screen.queryByText(/e-mail de confirmation/)).toBeNull();
+    rerender(
+      <OrderConfirmation
+        orderNumber="42"
+        phone="22345678"
+        email="client@example.com"
+      />,
+    );
+    expect(screen.getByText(/e-mail de confirmation/)).toHaveTextContent(
+      'client@example.com',
+    );
+  });
+
+  it('propose de créer un compte, avec l’e-mail prérempli', () => {
+    const { rerender } = render(
+      <OrderConfirmation
+        orderNumber="42"
+        phone="22345678"
+        email="a+b@example.com"
+      />,
+    );
+    expect(
+      screen.getByRole('link', {
+        name: 'Créer un compte pour retrouver vos commandes',
+      }),
+    ).toHaveAttribute('href', '/inscription?email=a%2Bb%40example.com');
+    rerender(<OrderConfirmation orderNumber="42" phone="22345678" />);
+    expect(
+      screen.getByRole('link', {
+        name: 'Créer un compte pour retrouver vos commandes',
+      }),
+    ).toHaveAttribute('href', '/inscription');
+    // Déjà connecté : pas de proposition.
+    rerender(<OrderConfirmation orderNumber="42" phone="22345678" loggedIn />);
+    expect(screen.queryByRole('link', { name: /Créer un compte/ })).toBeNull();
+  });
+
   it('affiche une coche décorative animée', () => {
     const { container } = render(
-      <OrderConfirmation orderNumber="42" phone="22345678" trackHref="/suivi" />,
+      <OrderConfirmation orderNumber="42" phone="22345678" />,
     );
     const circle = container.querySelector('.commande-check-pop');
     expect(circle).not.toBeNull();
