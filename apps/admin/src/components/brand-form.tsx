@@ -8,10 +8,12 @@ import { ApiError } from '../lib/api';
 import { brandsApi, type Brand, type BrandInput } from '../lib/brands';
 import { confirmHide } from '../lib/confirm-hide';
 import { errorMessage } from '../lib/error-message';
+import { sendPending, usePendingFiles } from '../lib/pending-files';
 import { slugify } from '../lib/slugify';
 import { Alert } from './alert';
 import { Field, type Errors } from './field';
 import { ImageField } from './image-field';
+import { PendingImage } from './pending-images';
 
 export function BrandForm({
   brand,
@@ -28,10 +30,38 @@ export function BrandForm({
   const [errors, setErrors] = useState<Errors>({});
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // Le logo choisi avant l'enregistrement, envoyé juste après.
+  const logo = usePendingFiles(1);
+  const [createdId, setCreatedId] = useState<string | null>(null);
   const slug = typedSlug ?? brand?.slug ?? slugify(name);
+
+  /** Envoie le logo ; sinon la marque reste créée, avec un nouvel essai. */
+  async function sendLogo(id: string) {
+    const [file] = logo.files;
+    if (!file || file.status === 'done') {
+      onSaved();
+      return;
+    }
+    setPending(true);
+    const sent = await sendPending(
+      [file],
+      (blob) => brandsApi.setLogo(id, blob),
+      logo.update,
+    );
+    setPending(false);
+    if (sent) {
+      onSaved();
+    } else {
+      onLogoChange();
+    }
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (createdId) {
+      await sendLogo(createdId);
+      return;
+    }
     if (
       brand?.isActive &&
       !isActive &&
@@ -48,10 +78,14 @@ export function BrandForm({
       slug: typedSlug && typedSlug !== brand?.slug ? typedSlug : undefined,
     };
     try {
-      await (brand
-        ? brandsApi.update(brand.id, input)
-        : brandsApi.create(input));
-      onSaved();
+      if (brand) {
+        await brandsApi.update(brand.id, input);
+        onSaved();
+        return;
+      }
+      const created = await brandsApi.create(input);
+      setCreatedId(created.id);
+      await sendLogo(created.id);
     } catch (cause) {
       const api = cause instanceof ApiError ? cause : null;
       setErrors(api?.errors ?? {});
@@ -80,9 +114,16 @@ export function BrandForm({
           advice="Conseil : un logo carré, sur fond clair ou transparent."
         />
       ) : (
-        <p className="text-sm text-stock-order">
-          Vous pourrez ajouter un logo après l’enregistrement.
-        </p>
+        <PendingImage
+          legend="Logo"
+          noun={{ the: 'le logo', a: 'un logo' }}
+          emptyText="Aucun logo."
+          contain
+          file={logo.files[0] ?? null}
+          onPick={logo.replace}
+          onRemove={() => logo.replace(null)}
+          advice="Conseil : un logo carré, sur fond clair ou transparent."
+        />
       )}
       <form method="post" noValidate onSubmit={submit} className="space-y-2">
         {error && <Alert>{error}</Alert>}
@@ -125,9 +166,20 @@ export function BrandForm({
           />
           <span>{isActive ? 'Active' : 'Inactive (masquée en boutique)'}</span>
         </div>
+        {createdId && (
+          <Alert>
+            La marque est créée, mais le logo n’a pas pu être envoyé. Réessayez,
+            ou fermez et ajoutez-le plus tard.
+          </Alert>
+        )}
         <Button type="submit" size="lg" fullWidth loading={pending}>
-          Enregistrer
+          {createdId ? 'Réessayer l’envoi du logo' : 'Enregistrer'}
         </Button>
+        {createdId && (
+          <Button variant="secondary" fullWidth onClick={onSaved}>
+            Fermer sans logo
+          </Button>
+        )}
       </form>
     </div>
   );

@@ -40,6 +40,9 @@ if (typeof window !== 'undefined') {
   );
 }
 
+/** Pour un bouton « Retour » : vrai si l'on peut partir. */
+export const canLeave = () => !dirty || ask();
+
 export function useLeaveGuard(modified: boolean) {
   useEffect(() => {
     dirty = modified;

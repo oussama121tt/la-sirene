@@ -30,7 +30,6 @@ import { Alert } from '../alert';
 import { useAdmin } from '../auth-gate';
 import { CONTROL } from '../field';
 import { StatusBadge, StockBadge } from './badges';
-import { NewProductForm } from './new-product-form';
 import {
   categoryOptions,
   ProductFilters,
@@ -154,7 +153,6 @@ export function ProductList() {
   const [loading, setLoading] = useState(false);
   const [references, setReferences] = useState<References | null>(null);
   const [panel, setPanel] = useState(false);
-  const [creating, setCreating] = useState(false);
   const [archived, setArchived] = useState<ProductRow | null>(null);
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
@@ -358,13 +356,15 @@ export function ProductList() {
     <div data-wide className="space-y-3">
       <h1 className="text-title font-semibold">Produits</h1>
       {canWrite && (
-        <Button
-          fullWidth
-          className="lg:w-auto"
-          onClick={() => setCreating(true)}
+        <Link
+          href="/produits/nouveau"
+          className={buttonVariants({
+            fullWidth: true,
+            className: 'lg:w-auto',
+          })}
         >
           Nouveau produit
-        </Button>
+        </Link>
       )}
 
       <div className="space-y-1">
@@ -560,15 +560,6 @@ export function ProductList() {
         <Button fullWidth onClick={() => setPanel(false)}>
           Voir les résultats
         </Button>
-      </Sheet>
-      <Sheet
-        open={creating}
-        onClose={() => setCreating(false)}
-        title="Nouveau produit"
-      >
-        {creating && (
-          <NewProductForm onCreated={(id) => router.push(`/produits/${id}`)} />
-        )}
       </Sheet>
       <Sheet
         open={archived !== null}

@@ -74,7 +74,14 @@ function ownCategories(product: Product): PickerCategory[] {
   ];
 }
 
-export function ProductEditor({ productId }: { productId: string }) {
+export function ProductEditor({
+  productId,
+  initialMissing = null,
+}: {
+  productId: string;
+  /** Après « Enregistrer et publier » : ce qui empêche la publication. */
+  initialMissing?: Missing[] | null;
+}) {
   const { role } = useAdmin();
   const admin = role === 'ADMIN';
   const readOnly = role !== 'ADMIN' && role !== 'CATALOG';
@@ -94,7 +101,7 @@ export function ProductEditor({ productId }: { productId: string }) {
   const [version, setVersion] = useState(0);
   const [open, setOpen] = useState<Section[]>(['informations']);
   const [target, setTarget] = useState<string | null>(null);
-  const [missing, setMissing] = useState<Missing[] | null>(null);
+  const [missing, setMissing] = useState<Missing[] | null>(initialMissing);
   const [categories, setCategories] = useState<PickerCategory[] | null>(null);
   const [brandName, setBrandName] = useState<string | null>(null);
   const [family, setFamily] = useState<{

@@ -13,9 +13,18 @@ import {
 } from '../lib/categories';
 import { errorMessage } from '../lib/error-message';
 import { confirmHide, hiddenByCategory } from '../lib/confirm-hide';
+import { categoryImageApi } from '../lib/images';
+import { sendPending, usePendingFiles } from '../lib/pending-files';
 import { slugify } from '../lib/slugify';
 import { Alert } from './alert';
+import {
+  AttributeDraftFields,
+  draftInput,
+  emptyDraft,
+  type AttributeDraft,
+} from './attribute-draft';
 import { CategoryPhoto } from './category-photo';
+import { PendingImage } from './pending-images';
 import { CONTROL, Field, type Errors } from './field';
 
 export function CategoryForm({
@@ -41,6 +50,10 @@ export function CategoryForm({
   const [errors, setErrors] = useState<Errors>({});
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // À la création : image et caractéristiques sont saisies d'emblée.
+  const image = usePendingFiles(1);
+  const [drafts, setDrafts] = useState<AttributeDraft[]>([]);
+  const [createdId, setCreatedId] = useState<string | null>(null);
 
   const slug = typedSlug ?? category?.slug ?? slugify(name);
   const hasChildren = Boolean(category?.children.length);
@@ -48,8 +61,33 @@ export function CategoryForm({
     (entry) => entry.type === type && entry.id !== category?.id,
   );
 
+  /** Envoie l'image ; sinon la catégorie reste créée, avec un nouvel essai. */
+  async function sendImage(id: string) {
+    const [file] = image.files;
+    if (!file || file.status === 'done') {
+      onSaved();
+      return;
+    }
+    setPending(true);
+    const sent = await sendPending(
+      [file],
+      (blob) => categoryImageApi.set(id, blob),
+      image.update,
+    );
+    setPending(false);
+    if (sent) {
+      onSaved();
+    } else {
+      onPhotoChange();
+    }
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (createdId) {
+      await sendImage(createdId);
+      return;
+    }
     if (
       category?.isActive &&
       !isActive &&
@@ -70,15 +108,26 @@ export function CategoryForm({
       slug: typedSlug && typedSlug !== category?.slug ? typedSlug : undefined,
     };
     try {
-      await (category
-        ? categoriesApi.update(category.id, input)
-        : categoriesApi.create(input));
-      onSaved();
+      if (category) {
+        await categoriesApi.update(category.id, input);
+        onSaved();
+        return;
+      }
+      if (type === 'FAMILY' && drafts.length) {
+        input.attributes = drafts.map(draftInput);
+      }
+      const created = await categoriesApi.create(input);
+      setCreatedId(created.id);
+      await sendImage(created.id);
     } catch (cause) {
       const api = cause instanceof ApiError ? cause : null;
       setErrors(api?.errors ?? {});
       if (!api?.errors) {
         setError(api?.kind === 'invalid' ? api.message : errorMessage(cause));
+      } else if (
+        Object.keys(api.errors).some((key) => key.startsWith('attributes'))
+      ) {
+        setError('Corrigez les caractéristiques signalées.');
       }
       setPending(false);
     }
@@ -93,9 +142,15 @@ export function CategoryForm({
           onChange={onPhotoChange}
         />
       ) : (
-        <p className="text-sm text-stock-order">
-          Vous pourrez ajouter une photo après l’enregistrement.
-        </p>
+        <PendingImage
+          legend="Photo"
+          noun={{ the: 'la photo', a: 'une photo' }}
+          emptyText="Aucune photo."
+          file={image.files[0] ?? null}
+          onPick={image.replace}
+          onRemove={() => image.replace(null)}
+          advice="Conseil : une photo carrée, le sujet au centre."
+        />
       )}
       {/* noValidate : les messages viennent de l'API, sous chaque champ. */}
       <form method="post" noValidate onSubmit={submit} className="space-y-2">
@@ -200,9 +255,77 @@ export function CategoryForm({
           />
           <span>{isActive ? 'Active' : 'Inactive (masquée en boutique)'}</span>
         </div>
+        {!category && type === 'FAMILY' && !createdId && (
+          <section
+            aria-labelledby="new-attributes"
+            className="space-y-3 rounded-ui border border-line p-3"
+          >
+            <h3 id="new-attributes" className="font-semibold text-brand-navy">
+              Caractéristiques
+            </h3>
+            <p className="text-sm text-stock-order">
+              Facultatif : ce que l’on saisit pour chaque produit de cette
+              famille (longueur, couleur…). Vous pourrez en ajouter ensuite.
+            </p>
+            {drafts.map((draft, index) => (
+              <div
+                key={index}
+                role="group"
+                aria-label={`Caractéristique ${index + 1}`}
+                className="space-y-2 rounded-ui border border-line bg-surface p-3"
+              >
+                <AttributeDraftFields
+                  idPrefix={`new-attribute-${index}`}
+                  draft={draft}
+                  errors={Object.fromEntries(
+                    Object.entries(errors)
+                      .filter(([key]) => key.startsWith(`attributes.${index}.`))
+                      .map(([key, value]) => [
+                        key.slice(`attributes.${index}.`.length),
+                        value,
+                      ]),
+                  )}
+                  onChange={(next) =>
+                    setDrafts((list) =>
+                      list.map((entry, at) => (at === index ? next : entry)),
+                    )
+                  }
+                />
+                <Button
+                  variant="destructive"
+                  fullWidth
+                  aria-label={`Retirer la caractéristique ${index + 1}`}
+                  onClick={() =>
+                    setDrafts((list) => list.filter((_, at) => at !== index))
+                  }
+                >
+                  Retirer
+                </Button>
+              </div>
+            ))}
+            <Button
+              variant="secondary"
+              fullWidth
+              onClick={() => setDrafts((list) => [...list, emptyDraft()])}
+            >
+              Ajouter une caractéristique
+            </Button>
+          </section>
+        )}
+        {createdId && (
+          <Alert>
+            La catégorie est créée, mais la photo n’a pas pu être envoyée.
+            Réessayez, ou fermez et ajoutez-la plus tard.
+          </Alert>
+        )}
         <Button type="submit" size="lg" fullWidth loading={pending}>
-          Enregistrer
+          {createdId ? 'Réessayer l’envoi de la photo' : 'Enregistrer'}
         </Button>
+        {createdId && (
+          <Button variant="secondary" fullWidth onClick={onSaved}>
+            Fermer sans photo
+          </Button>
+        )}
       </form>
     </div>
   );

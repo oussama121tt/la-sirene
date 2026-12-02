@@ -127,7 +127,12 @@ export const productsApi = {
   get: (id: string) => api<Product>(one(id)),
   create: (body: {
     name: string;
+    slug?: string;
+    brandId?: string;
+    shortDescription?: string;
+    description?: string;
     categoryIds: string[];
+    attributes?: Record<string, unknown>;
     variants: VariantInput[];
   }) => api<Product>(ROOT, { method: 'POST', body }),
   update: (id: string, updatedAt: string, patch: ProductPatch) =>
