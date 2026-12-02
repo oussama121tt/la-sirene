@@ -8,6 +8,7 @@ import { Switch } from '@la-sirene/ui/switch';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../lib/api';
 import { brandsApi, type Brand } from '../lib/brands';
+import { confirmHide } from '../lib/confirm-hide';
 import { errorMessage } from '../lib/error-message';
 import { mediaUrl } from '../lib/images';
 import { slugify } from '../lib/slugify';
@@ -49,6 +50,9 @@ export function BrandsManager() {
 
   async function toggle(brand: Brand, isActive: boolean) {
     if (busy.current) {
+      return;
+    }
+    if (!isActive && !confirmHide(brand.publishedProductCount, 'marque')) {
       return;
     }
     busy.current = true;
@@ -132,6 +136,11 @@ export function BrandsManager() {
                   {brand.productCount} produit
                   {brand.productCount > 1 ? 's' : ''}
                 </span>
+                <span className="block text-sm text-stock-order">
+                  {brand.publishedProductCount} produit
+                  {brand.publishedProductCount > 1 ? 's' : ''} publié
+                  {brand.publishedProductCount > 1 ? 's' : ''} en boutique
+                </span>
               </p>
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -192,7 +201,12 @@ export function BrandsManager() {
             remove={() => brandsApi.remove(removed.id)}
             deactivate={
               removed.isActive
-                ? () => brandsApi.update(removed.id, { isActive: false })
+                ? async () => {
+                    // Refus : on referme sans rien changer.
+                    if (confirmHide(removed.publishedProductCount, 'marque')) {
+                      await brandsApi.update(removed.id, { isActive: false });
+                    }
+                  }
                 : undefined
             }
             onCancel={() => setRemoved(null)}

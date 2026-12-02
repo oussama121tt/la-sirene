@@ -24,6 +24,7 @@ export interface AdminBrand {
   isActive: boolean;
   position: number;
   productCount: number;
+  publishedProductCount: number;
 }
 
 /** Comparaison des noms sans casse ni accents. */
@@ -53,11 +54,39 @@ export class BrandsService {
   async adminList(): Promise<AdminBrand[]> {
     const rows = await this.prisma.brand.findMany({
       orderBy: ORDER,
-      include: { _count: { select: { products: true } } },
+      include: {
+        _count: {
+          select: {
+            products: true,
+          },
+        },
+      },
     });
+    const published = await this.prisma.product.groupBy({
+      by: ['brandId'],
+      where: {
+        brandId: { not: null },
+        status: 'ACTIVE',
+        variants: { some: { isActive: true, price: { not: null } } },
+        categories: {
+          some: {
+            category: {
+              type: 'FAMILY',
+              isActive: true,
+              OR: [{ parentId: null }, { parent: { isActive: true } }],
+            },
+          },
+        },
+      },
+      _count: { _all: true },
+    });
+    const publishedCounts = new Map(
+      published.map((row) => [row.brandId, row._count._all]),
+    );
     return rows.map((row) => ({
       ...this.view(row),
       productCount: row._count.products,
+      publishedProductCount: publishedCounts.get(row.id) ?? 0,
     }));
   }
 

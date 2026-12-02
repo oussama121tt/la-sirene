@@ -8,6 +8,7 @@ export interface Brand {
   logoUrl: ImageUrls | null;
   isActive: boolean;
   productCount: number;
+  publishedProductCount: number;
 }
 
 export interface BrandInput {
