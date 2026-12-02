@@ -39,6 +39,8 @@ export interface Scope {
 export async function loadScope(
   prisma: PrismaService,
   categorySlug: string | undefined,
+  /** Sous-familles choisies : elles précisent les caractéristiques proposées. */
+  subfamilySlugs: string[] = [],
 ): Promise<Scope> {
   const categories: CategoryNode[] = await prisma.category.findMany({
     where: { isActive: true },
@@ -64,16 +66,26 @@ export async function loadScope(
     where: { filterable: true },
     orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
   });
-  const tree =
+  // Les familles qui décident des caractéristiques : la famille demandée, ou, à
+  // défaut (technique, marque, promos), les sous-familles choisies.
+  const families =
     selected?.type === 'FAMILY'
-      ? new Set([
-          selected.id,
-          ...(selected.parentId ? [selected.parentId] : []),
+      ? [selected]
+      : categories.filter(
+          (entry) =>
+            entry.type === 'FAMILY' && subfamilySlugs.includes(entry.slug),
+        );
+  const tree = families.length
+    ? new Set(
+        families.flatMap((family) => [
+          family.id,
+          ...(family.parentId ? [family.parentId] : []),
           ...categories
-            .filter((entry) => entry.parentId === selected.id)
+            .filter((entry) => entry.parentId === family.id)
             .map((entry) => entry.id),
-        ])
-      : null;
+        ]),
+      )
+    : null;
 
   const attributes = new Map<string, FilterableAttribute>();
   for (const row of rows) {
