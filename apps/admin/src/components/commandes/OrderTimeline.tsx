@@ -1,4 +1,4 @@
-import { formatOrderDate } from '../../lib/commandes/dates';
+import { formatDateFr } from '@la-sirene/format/dates';
 import { ORDER_STATUS_LABELS } from '../../lib/commandes/transitions';
 import { cn } from '@la-sirene/ui/cn';
 import type { AdminOrderEvent } from './types';
@@ -36,7 +36,7 @@ export function OrderTimeline({
             {ORDER_STATUS_LABELS[event.status]}
           </p>
           <p className="text-sm text-stock-order">
-            {formatOrderDate(event.at, true)}
+            {formatDateFr(event.at, true)}
           </p>
           {event.note ? (
             <p className="text-sm text-ink">{event.note}</p>

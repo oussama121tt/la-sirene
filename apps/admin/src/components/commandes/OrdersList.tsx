@@ -1,7 +1,7 @@
 import { cn } from '@la-sirene/ui/cn';
 import Link from 'next/link';
 import { formatPrice } from '../../lib/money';
-import { formatOrderDate } from '../../lib/commandes/dates';
+import { formatDateFr } from '@la-sirene/format/dates';
 import { AdminOrderStatusPill } from './AdminOrderStatusPill';
 import { PaymentPill } from './PaymentPill';
 import type { AdminOrderListItem } from './types';
@@ -49,7 +49,7 @@ export function OrdersList({
                 {order.number}
               </p>
               <p className="text-sm text-stock-order">
-                {formatOrderDate(order.createdAt)}
+                {formatDateFr(order.createdAt)}
               </p>
             </div>
             <p className="mt-1 font-semibold text-ink">{order.customerName}</p>
@@ -114,7 +114,7 @@ export function OrdersList({
                   </Link>
                 </td>
                 <td className="py-2 pr-3 text-stock-order">
-                  {formatOrderDate(order.createdAt)}
+                  {formatDateFr(order.createdAt)}
                 </td>
                 <td className="py-2 pr-3">{order.customerName}</td>
                 <td className="py-2 pr-3 text-stock-order">

@@ -3,7 +3,7 @@
 import { Badge } from '@la-sirene/ui/badge';
 import { cn } from '@la-sirene/ui/cn';
 import { useState } from 'react';
-import { formatTunisianPhone } from '../../lib/commande/phone';
+import { formatTunisianPhone } from '@la-sirene/format/phone';
 import type { SavedAddress } from './types';
 
 export interface AddressCardProps {

@@ -51,7 +51,7 @@ const nextConfig: NextConfig = {
   pageExtensions: dev ? ['dev.tsx', 'tsx', 'ts'] : ['tsx', 'ts'],
   // En haut : en bas, l'indicateur de développement masquerait la navigation.
   devIndicators: { position: 'top-right' },
-  transpilePackages: ['@la-sirene/ui'],
+  transpilePackages: ['@la-sirene/ui', '@la-sirene/format'],
   // Le CSS (9 ko) est placé dans la page : une requête de moins avant l'affichage.
   experimental: { inlineCss: true },
   async headers() {

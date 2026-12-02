@@ -1,6 +1,6 @@
 import { Badge } from '@la-sirene/ui/badge';
 import { cn } from '@la-sirene/ui/cn';
-import { formatDateFr } from '../../lib/commande/dates';
+import { formatDateFr } from '@la-sirene/format/dates';
 import type { Review } from './types';
 import { StarRating } from './StarRating';
 

@@ -1,5 +1,5 @@
 import { cn } from '@la-sirene/ui/cn';
-import { formatDateFr } from '../../lib/commande/dates';
+import { formatDateFr } from '@la-sirene/format/dates';
 import { CheckIcon, CrossIcon } from './icons';
 import type { OrderStatus, OrderStatusEvent } from './types';
 

@@ -2,7 +2,7 @@ import { cn } from '@la-sirene/ui/cn';
 import Link from 'next/link';
 import { formatPrice } from '../../lib/price';
 import { lineTotal } from '../../lib/commande/cart-math';
-import { formatTunisianPhone } from '../../lib/commande/phone';
+import { formatTunisianPhone } from '@la-sirene/format/phone';
 import { ProductImagePlaceholder } from '../catalogue/ProductCard';
 import { CartSummary } from './CartSummary';
 import type { CartLine, CartTotals, DeliveryAddress } from './types';
