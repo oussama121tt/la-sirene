@@ -8,6 +8,8 @@ export interface VariantOption {
   id: string;
   label: string;
   stockStatus: StockStatus;
+  /** Aucune variante avec les autres choix : la valeur n'est pas proposée. */
+  disabled?: boolean;
 }
 
 export interface VariantSelectorProps {
@@ -39,20 +41,31 @@ export function VariantSelector({
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const selected = options.find((option) => option.id === value) ?? null;
 
-  function onKeyDown(event: KeyboardEvent<HTMLButtonElement>, position: number) {
+  function onKeyDown(
+    event: KeyboardEvent<HTMLButtonElement>,
+    position: number,
+  ) {
     if (!NAVIGATION_KEYS.includes(event.key)) {
       return;
     }
     event.preventDefault();
-    let next = position;
+    // Les valeurs désactivées sont sautées.
+    const enabled = options
+      .map((option, index) => (option.disabled ? -1 : index))
+      .filter((index) => index >= 0);
+    if (enabled.length === 0) {
+      return;
+    }
+    const at = Math.max(0, enabled.indexOf(position));
+    let next: number;
     if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-      next = (position + 1) % options.length;
+      next = enabled[(at + 1) % enabled.length];
     } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
-      next = (position - 1 + options.length) % options.length;
+      next = enabled[(at - 1 + enabled.length) % enabled.length];
     } else if (event.key === 'Home') {
-      next = 0;
+      next = enabled[0];
     } else {
-      next = options.length - 1;
+      next = enabled[enabled.length - 1];
     }
     onChange(options[next].id);
     buttons.current[next]?.focus();
@@ -65,9 +78,7 @@ export function VariantSelector({
         {selected && (
           <>
             {' : '}
-            <strong className="font-semibold text-ink">
-              {selected.label}
-            </strong>
+            <strong className="font-semibold text-ink">{selected.label}</strong>
           </>
         )}
       </p>
@@ -80,6 +91,7 @@ export function VariantSelector({
         {options.map((option, position) => {
           const checked = option.id === value;
           const outOfStock = option.stockStatus === 'OUT_OF_STOCK';
+          const disabled = option.disabled === true;
           // Toujours une option atteignable au clavier, même si la valeur reçue
           // ne correspond à aucune.
           const focusable = checked || (selected === null && position === 0);
@@ -94,6 +106,7 @@ export function VariantSelector({
               role="radio"
               aria-checked={checked}
               tabIndex={focusable ? 0 : -1}
+              disabled={disabled}
               onClick={() => onChange(option.id)}
               onKeyDown={(event) => onKeyDown(event, position)}
               className={cn(
@@ -102,11 +115,15 @@ export function VariantSelector({
                   ? 'border-brand-navy bg-brand-navy/5 text-brand-navy'
                   : 'border-line bg-white text-ink hover:border-brand-navy',
                 outOfStock && 'text-stock-order line-through',
+                disabled && 'border-dashed text-stock-order opacity-50',
               )}
             >
               {option.label}
               {outOfStock && (
                 <span className="sr-only"> (rupture de stock)</span>
+              )}
+              {disabled && (
+                <span className="sr-only"> (combinaison indisponible)</span>
               )}
             </button>
           );

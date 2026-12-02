@@ -56,6 +56,21 @@ for (const width of CHECKED_WIDTHS) {
       }
     });
 
+    test('deux fiches produit, dont la barre fixe', async ({ page }) => {
+      for (const slug of [
+        'turlutte-sele-eging?v=ZZZ',
+        'canne-surfcasting-alcedo',
+      ]) {
+        await page.goto(`/produit/${slug}`);
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        await check(page, width, slug);
+        await page.evaluate(() =>
+          window.scrollTo(0, document.body.scrollHeight),
+        );
+        await check(page, width, `${slug} (bas de page)`);
+      }
+    });
+
     test('menu et chat', async ({ page }) => {
       await page.goto('/');
       for (const [button, dialog] of [

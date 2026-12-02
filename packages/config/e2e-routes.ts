@@ -53,6 +53,11 @@ export const BOUTIQUE_ROUTES: PageRoute[] = [
   { path: '/recherche', heading: 'Recherche' },
   { path: '/marque/[slug]', url: '/marque/akami', heading: 'Akami' },
   { path: '/categorie/[slug]', url: '/categorie/leurres', heading: 'Leurres' },
+  {
+    path: '/produit/[slug]',
+    url: '/produit/turlutte-sele-eging',
+    heading: 'Turlutte Sele Eging Pro',
+  },
   { path: '/panier', heading: 'Panier' },
   { path: '/compte', heading: 'Compte' },
   { path: '/livraison-paiement', heading: 'Livraison et paiement' },

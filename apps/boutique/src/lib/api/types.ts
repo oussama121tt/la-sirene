@@ -1,4 +1,4 @@
-import type { ProductCardData } from '../../components/catalogue/types';
+import type { ProductCardData, ProductImage } from '../../components/catalogue/types';
 
 export interface HomeData {
   techniques: {
@@ -64,12 +64,7 @@ export interface ProductData {
     parents: { name: string; slug: string }[];
   } | null;
   techniques: { name: string; slug: string }[];
-  images: {
-    urls: Record<string, string>;
-    alt: string;
-    width: number;
-    height: number;
-  }[];
+  images: ProductImage[];
   attributes: { label: string; value: string }[];
   axes: {
     key: string;

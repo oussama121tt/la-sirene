@@ -1,0 +1,92 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { ProductCard } from '../../../components/catalogue/ProductCard';
+import { ProductGrid } from '../../../components/catalogue/ProductGrid';
+import { SectionHeader } from '../../../components/catalogue/SectionHeader';
+import { ProductView } from '../../../components/product/product-view';
+import { CatalogError, getProduct, getProducts } from '../../../lib/api';
+
+type Props = {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+/** Inconnu, brouillon ou archivé : l'API répond 404, la page aussi. */
+async function load(slug: string) {
+  try {
+    return await getProduct(slug);
+  } catch (error) {
+    if (error instanceof CatalogError && error.status === 404) {
+      notFound();
+    }
+    throw error;
+  }
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params;
+  const product = await getProduct(slug).catch(() => null);
+  if (!product) {
+    return { title: 'Produit introuvable' };
+  }
+  const image = product.images[0];
+  return {
+    title: product.seo.title,
+    description: product.seo.description,
+    alternates: { canonical: `/produit/${slug}` },
+    openGraph: {
+      title: product.seo.title,
+      description: product.seo.description,
+      type: 'website',
+      images: image
+        ? [
+            {
+              url: image.urls['1600'],
+              width: image.width,
+              height: image.height,
+              alt: image.alt,
+            },
+          ]
+        : undefined,
+    },
+  };
+}
+
+export default async function Page({ params, searchParams }: Props) {
+  const { slug } = await params;
+  const { v } = await searchParams;
+  // La vérification précède tout rendu : un produit inconnu répond 404.
+  const product = await load(slug);
+
+  // Huit produits de la même famille, sans celui-ci ; en cas de panne, rien.
+  const related = product.family
+    ? await getProducts(
+        new URLSearchParams({ category: product.family.slug, limit: '9' }),
+      )
+        .then(({ items }) =>
+          items.filter((item) => item.href !== `/produit/${slug}`).slice(0, 8),
+        )
+        .catch(() => [])
+    : [];
+
+  return (
+    <div className="space-y-10">
+      <ProductView
+        product={product}
+        initialSku={typeof v === 'string' ? v : null}
+      />
+      {related.length > 0 && (
+        <section aria-label="Vous aimerez aussi" className="space-y-4">
+          <SectionHeader title="Vous aimerez aussi" />
+          <ProductGrid>
+            {related.map((item) => (
+              <li key={item.href}>
+                <ProductCard product={item} />
+              </li>
+            ))}
+          </ProductGrid>
+        </section>
+      )}
+    </div>
+  );
+}
