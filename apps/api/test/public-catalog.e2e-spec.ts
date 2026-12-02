@@ -575,6 +575,58 @@ describe('Catalogue public (e2e)', () => {
     );
   });
 
+  it('construit aussi les axes de la famille parente', async () => {
+    await prisma.attributeDefinition.create({
+      data: {
+        categoryId: childFamily,
+        key: 'taille',
+        label: 'Taille',
+        type: 'NUMBER',
+        level: 'VARIANT',
+        decimals: 1,
+        position: 0,
+      },
+    });
+    await prisma.attributeDefinition.create({
+      data: {
+        categoryId: family,
+        key: 'couleur',
+        label: 'Couleur',
+        type: 'TEXT',
+        level: 'VARIANT',
+        position: 1,
+      },
+    });
+    await makeProduct({
+      name: 'Turlutte test',
+      slug: 'turlutte-test',
+      categoryId: childFamily,
+      variants: [
+        {
+          sku: 'TUR-1',
+          price: '10.000',
+          attributes: { taille: 2.5, couleur: 'Rose' },
+        },
+        {
+          sku: 'TUR-2',
+          price: '12.000',
+          attributes: { taille: 3, couleur: 'Orange' },
+        },
+      ],
+    });
+    const { body } = await request(app.getHttpServer())
+      .get('/api/products/turlutte-test')
+      .expect(200);
+    expect(body.axes.map((axis: { key: string }) => axis.key)).toEqual([
+      'taille',
+      'couleur',
+    ]);
+    expect(body.variants[0].attributesFormatted).toEqual([
+      { label: 'Taille', value: '2,5' },
+      { label: 'Couleur', value: 'Rose' },
+    ]);
+  });
+
   it('formate les caractéristiques et construit les axes à partir des variantes', async () => {
     const define = (
       key: string,
