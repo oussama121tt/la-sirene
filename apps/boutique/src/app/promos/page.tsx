@@ -1,25 +1,43 @@
 import type { Metadata } from 'next';
-import { ProductResults } from '../../components/product-results';
-import { getProducts } from '../../lib/api';
+import { ProductList } from '../../components/list/product-list';
+import { loadList } from '../../lib/list-data';
+import { listMetadata } from '../../lib/list-meta';
+import { parseListQuery, toURLSearchParams } from '../../lib/list-query';
 
-export const metadata: Metadata = { title: 'Promos' };
+type Props = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
-export default async function Page() {
-  const { items, total } = await getProducts(
-    new URLSearchParams({ promo: 'true', limit: '24' }),
-  );
+const HIDDEN: ('brand' | 'promo')[] = ['promo'];
+
+export async function generateMetadata({
+  searchParams,
+}: Props): Promise<Metadata> {
+  return listMetadata({
+    title: 'Promos',
+    basePath: '/promos',
+    filters: parseListQuery(toURLSearchParams(await searchParams)),
+    hidden: HIDDEN,
+  });
+}
+
+export default async function Page({ searchParams }: Props) {
+  const filters = parseListQuery(toURLSearchParams(await searchParams));
+  const data = await loadList({ kind: 'promo' }, filters, '/promos');
   return (
     <div className="space-y-4">
       <h1 className="font-display text-title font-semibold text-brand-navy">
         Promos
       </h1>
-      <ProductResults
-        items={items}
-        total={total}
-        empty={{
-          title: 'Aucune promotion pour le moment',
-          description: 'Revenez bientôt, ou parcourez nos catégories.',
-        }}
+      <ProductList
+        base={{ kind: 'promo' }}
+        basePath="/promos"
+        filters={filters}
+        items={data.items}
+        total={data.total}
+        page={data.page}
+        facets={data.facets}
+        hidden={HIDDEN}
       />
     </div>
   );

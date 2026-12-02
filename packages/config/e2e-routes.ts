@@ -52,7 +52,7 @@ export const BOUTIQUE_ROUTES: PageRoute[] = [
   { path: '/promos', heading: 'Promos' },
   { path: '/recherche', heading: 'Recherche' },
   { path: '/marque/[slug]', url: '/marque/akami', heading: 'Akami' },
-  { path: '/categorie/[slug]', url: '/categorie/spinning', heading: 'Spinning' },
+  { path: '/categorie/[slug]', url: '/categorie/leurres', heading: 'Leurres' },
   { path: '/panier', heading: 'Panier' },
   { path: '/compte', heading: 'Compte' },
   { path: '/livraison-paiement', heading: 'Livraison et paiement' },

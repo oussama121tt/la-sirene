@@ -76,6 +76,33 @@ const prisma = new PrismaClient({
 });
 const storage = new LocalStorageService(uploads);
 await seed(prisma);
+// Trente articles de plus, créés avant la démonstration (qui reste la plus
+// récente) : assez pour « Afficher plus » (24 produits par page).
+const accessories = await prisma.category.findUniqueOrThrow({
+  where: { slug: 'accessoires' },
+});
+for (let index = 1; index <= 30; index += 1) {
+  const name = `Accessoire de série ${String(index).padStart(2, '0')}`;
+  await prisma.product.create({
+    data: {
+      slug: `accessoire-de-serie-${index}`,
+      name,
+      status: 'ACTIVE',
+      searchText: name.toLowerCase(),
+      categories: { create: { categoryId: accessories.id } },
+      variants: {
+        create: {
+          sku: `SERIE-${index}`,
+          attributes: {},
+          label: '',
+          price: `${10 + index}.000`,
+          stock: 10,
+          position: 0,
+        },
+      },
+    },
+  });
+}
 await seedDemo(prisma, storage);
 // Pire cas de mise en page : un nom long sans espace.
 await prisma.category.create({

@@ -3,10 +3,17 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Breadcrumb } from '../../../components/catalogue/Breadcrumb';
 import { CategoryImage } from '../../../components/category-image';
-import { ProductResults } from '../../../components/product-results';
-import { CatalogError, getCategory, getProducts } from '../../../lib/api';
+import { ExpandableText } from '../../../components/list/expandable-text';
+import { ProductList } from '../../../components/list/product-list';
+import { CatalogError, getCategory } from '../../../lib/api';
+import { loadList } from '../../../lib/list-data';
+import { listMetadata } from '../../../lib/list-meta';
+import { parseListQuery, toURLSearchParams } from '../../../lib/list-query';
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
 /** Une catégorie inconnue est une page introuvable, pas une panne. */
 const orNotFound = (error: unknown): never => {
@@ -16,22 +23,28 @@ const orNotFound = (error: unknown): never => {
   throw error;
 };
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+  searchParams,
+}: Props): Promise<Metadata> {
   const { slug } = await params;
   const category = await getCategory(slug).catch(() => null);
-  return {
+  return listMetadata({
     title: category?.name ?? 'Catégorie',
     description: category?.intro ?? undefined,
-  };
+    basePath: `/categorie/${slug}`,
+    filters: parseListQuery(toURLSearchParams(await searchParams)),
+    hidden: [],
+  });
 }
 
-// Version simple : la liste filtrable viendra plus tard.
-export default async function Page({ params }: Props) {
+export default async function Page({ params, searchParams }: Props) {
   const { slug } = await params;
+  const filters = parseListQuery(toURLSearchParams(await searchParams));
+  const basePath = `/categorie/${slug}`;
+  // La vérification précède tout rendu : une catégorie inconnue répond 404.
   const category = await getCategory(slug).catch(orNotFound);
-  const { items, total } = await getProducts(
-    new URLSearchParams({ category: slug, limit: '24' }),
-  ).catch(orNotFound);
+  const data = await loadList({ kind: 'category', slug }, filters, basePath);
 
   return (
     <div className="space-y-4">
@@ -49,14 +62,18 @@ export default async function Page({ params }: Props) {
       <h1 className="font-display text-title font-semibold text-brand-navy">
         {category.name}
       </h1>
-      {category.intro && <p className="max-w-prose">{category.intro}</p>}
+      {category.intro && <ExpandableText text={category.intro} />}
       {category.children.length > 0 && (
-        <ul aria-label="Sous-catégories" className="flex flex-wrap gap-3">
+        <ul
+          aria-label="Sous-catégories"
+          className="flex gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
           {category.children.map((child) => (
-            <li key={child.slug}>
+            <li key={child.slug} className="shrink-0">
               <Link
+                prefetch={false}
                 href={`/categorie/${child.slug}`}
-                className="flex min-h-11 items-center gap-2 rounded-ui border border-line bg-white p-2 pr-3 font-semibold text-brand-navy hover:shadow-md focus-visible:ring-2 focus-visible:ring-brand-teal"
+                className="flex min-h-11 items-center gap-2 rounded-ui border border-line bg-white p-2 pr-3 font-semibold whitespace-nowrap text-brand-navy hover:shadow-md focus-visible:ring-2 focus-visible:ring-brand-teal"
               >
                 <CategoryImage
                   image={child.image}
@@ -69,13 +86,15 @@ export default async function Page({ params }: Props) {
           ))}
         </ul>
       )}
-      <ProductResults
-        items={items}
-        total={total}
-        empty={{
-          title: 'Aucun produit dans cette catégorie',
-          description: 'Parcourez nos autres catégories.',
-        }}
+      <ProductList
+        base={{ kind: 'category', slug }}
+        basePath={basePath}
+        filters={filters}
+        items={data.items}
+        total={data.total}
+        page={data.page}
+        facets={data.facets}
+        hidden={[]}
       />
     </div>
   );

@@ -2,7 +2,8 @@
 
 import { Button, buttonVariants } from '@la-sirene/ui/button';
 import Link from 'next/link';
-import { useRef, type KeyboardEvent, type MouseEvent } from 'react';
+import { useRef, type MouseEvent } from 'react';
+import { trapTab } from '../lib/dialog';
 import type { MenuData } from '../lib/menu';
 import { SHOP_PHONE } from '../lib/shop';
 import { Logo } from './logo';
@@ -12,28 +13,6 @@ export function Header({ menu }: { menu: MenuData | null }) {
   // <dialog> natif : focus piégé, Échap, et retour du focus sur le bouton.
   const drawer = useRef<HTMLDialogElement>(null);
   const close = () => drawer.current?.close();
-
-  /** Tab reste dans le tiroir : de la fin on revient au début, et inversement. */
-  const trapTab = (event: KeyboardEvent<HTMLDialogElement>) => {
-    if (event.key !== 'Tab') {
-      return;
-    }
-    const focusable = [
-      ...event.currentTarget.querySelectorAll<HTMLElement>(
-        'a[href], button:not([disabled])',
-      ),
-    ];
-    const first = focusable[0];
-    const last = focusable.at(-1);
-    const active = document.activeElement;
-    if (event.shiftKey && active === first) {
-      event.preventDefault();
-      last?.focus();
-    } else if (!event.shiftKey && active === last) {
-      event.preventDefault();
-      first?.focus();
-    }
-  };
 
   /** Un toucher sur le fond (hors du tiroir) le referme. */
   const onBackdrop = (event: MouseEvent<HTMLDialogElement>) => {
