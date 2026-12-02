@@ -1,4 +1,3 @@
-import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { PeriodSelector } from './PeriodSelector';
 import type { Period } from './types';

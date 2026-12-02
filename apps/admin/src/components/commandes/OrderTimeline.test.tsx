@@ -1,4 +1,3 @@
-import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { OrderTimeline } from './OrderTimeline';
 import type { AdminOrderEvent } from './types';

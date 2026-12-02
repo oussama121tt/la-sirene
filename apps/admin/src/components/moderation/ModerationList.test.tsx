@@ -1,6 +1,5 @@
 'use client';
 
-import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { ModerationList } from './ModerationList';
 import type { ModerationReview } from './types';

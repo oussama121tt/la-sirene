@@ -1,4 +1,3 @@
-import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { CouponForm } from './CouponForm';
 import type { CouponFormValues } from './CouponForm';
