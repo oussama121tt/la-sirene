@@ -59,14 +59,17 @@ export class SearchService {
         total: result.totalHits ?? 0,
         page,
         limit,
-        facets: await buildFacets(
-          this.prisma,
-          index,
-          q,
-          terms,
-          scope,
-          [...scope.attributes.keys()].filter((key) => declared.has(key)),
-        ),
+        facets:
+          params.facets === 'false'
+            ? null
+            : await buildFacets(
+                this.prisma,
+                index,
+                q,
+                terms,
+                scope,
+                [...scope.attributes.keys()].filter((key) => declared.has(key)),
+              ),
       };
     });
   }

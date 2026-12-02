@@ -52,6 +52,23 @@ export class SearchQueryDto {
   brand?: string[];
 
   @IsOptional()
+  @Transform(list)
+  @ArrayMaxSize(20, { message: 'Vingt techniques au maximum.' })
+  @Matches(SLUG, { each: true, message: 'Technique invalide.' })
+  technique?: string[];
+
+  @IsOptional()
+  @Transform(list)
+  @ArrayMaxSize(20, { message: 'Vingt sous-familles au maximum.' })
+  @Matches(SLUG, { each: true, message: 'Sous-famille invalide.' })
+  subfamily?: string[];
+
+  /** « false » : seulement le total, sans les facettes (compteur de filtres). */
+  @IsOptional()
+  @IsIn(['true', 'false'], { message: 'facets vaut « true » ou « false ».' })
+  facets?: string;
+
+  @IsOptional()
   @IsIn(['true', 'false'], { message: 'promo vaut « true » ou « false ».' })
   promo?: string;
 

@@ -44,7 +44,9 @@ export async function buildFacets(
   const root = family?.parentId
     ? (scope.categories.find((entry) => entry.id === family.parentId) ?? null)
     : family;
-  const subfamilyFilters = without((term) => term.kind === 'category');
+  const subfamilyFilters = without(
+    (term) => term.kind === 'category' || term.kind === 'subfamily',
+  );
   if (root) {
     subfamilyFilters.push(categoryFilter(scope, root));
   } else if (selected) {
@@ -59,7 +61,9 @@ export async function buildFacets(
       ),
       ask(
         without(
-          (term) => term.kind === 'category' && selected?.type === 'TECHNIQUE',
+          (term) =>
+            term.kind === 'technique' ||
+            (term.kind === 'category' && selected?.type === 'TECHNIQUE'),
         ),
         ['techniques.slug'],
       ),

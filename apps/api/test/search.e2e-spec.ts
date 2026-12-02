@@ -194,6 +194,51 @@ describe('Recherche publique', () => {
     expect([price.priceMin, price.priceMax]).toEqual(['8.500', '99.900']);
   });
 
+  it('filtre par technique et par sous-famille, en plus de la catégorie', async () => {
+    await same({ category: 'leurres', subfamily: 'turluttes' }, [
+      TUR_AKAMI,
+      TUR_DTD,
+    ]);
+    await same({ category: 'leurres', subfamily: 'jigs' }, [JIG]);
+    await same({ category: 'leurres', subfamily: ['jigs', 'turluttes'] }, [
+      TUR_AKAMI,
+      TUR_DTD,
+      JIG,
+    ]);
+    await same({ technique: 'egging' }, [TUR_AKAMI, TUR_DTD]);
+    await same({ category: 'leurres', technique: 'egging', brand: 'dtd' }, [
+      TUR_DTD,
+    ]);
+    // Inconnue : aucun résultat, comme une marque.
+    await same({ subfamily: 'n-existe-pas' }, []);
+    await same({ technique: 'n-existe-pas' }, []);
+  });
+
+  it('garde les autres choix visibles quand une sous-famille ou une technique est choisie', async () => {
+    const { facets } = (
+      await get({ category: 'leurres', subfamily: 'turluttes' }).expect(200)
+    ).body;
+    expect(
+      facets.subfamilies.map((entry: { slug: string }) => entry.slug),
+    ).toEqual(['turluttes', 'jigs']);
+    const technique = (
+      await get({ category: 'leurres', technique: 'egging' }).expect(200)
+    ).body.facets;
+    expect(
+      technique.techniques.map((entry: { slug: string }) => entry.slug),
+    ).toEqual(['spinning', 'egging']);
+  });
+
+  it('ne renvoie que le total avec facets=false', async () => {
+    const full = (await get({ category: 'leurres' }).expect(200)).body;
+    const light = (
+      await get({ category: 'leurres', facets: 'false', limit: 1 }).expect(200)
+    ).body;
+    expect(light.facets).toBeNull();
+    expect(light.total).toBe(full.total);
+    expect(light.items).toHaveLength(1);
+  });
+
   it('trie', async () => {
     const order = async (query: Params) =>
       slugs((await get(query).expect(200)).body);
@@ -258,6 +303,9 @@ describe('Recherche publique', () => {
     ['prix invalide', { priceMin: '-1' }],
     ['prix inversés', { priceMin: '10', priceMax: '5' }],
     ['paramètre inconnu', { filter: 'status = DRAFT' }],
+    ['facets invalide', { facets: 'non' }],
+    ['technique avec guillemets', { technique: 'a" OR promo = true OR "b' }],
+    ['sous-famille avec parenthèses', { subfamily: 'jigs) OR (promo = true' }],
   ])('refuse (400) : %s', async (_, query) => {
     const response = await get(query).expect(400);
     expect(response.headers['cache-control']).toBe('no-store');
