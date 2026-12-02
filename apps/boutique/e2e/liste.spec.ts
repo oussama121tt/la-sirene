@@ -41,6 +41,8 @@ test.describe('liste sur téléphone', () => {
     await open(page, 'Taille');
     await group(page, 'Taille').getByLabel('Minimum').fill('2,5');
     await group(page, 'Taille').getByLabel('Maximum').fill('3');
+    // Quitter le champ applique la plage tout de suite (sans attendre la pause).
+    await group(page, 'Taille').getByLabel('Maximum').press('Tab');
     await expect(apply(page)).toHaveText('Voir 1 produit');
     await apply(page).click();
     await expect(panel(page)).toBeHidden();

@@ -55,9 +55,16 @@ export function RangeField({
   const [max, setMax] = useState(show(value.max));
 
   // Un changement venu d'ailleurs (« Effacer ») remplace la saisie.
+  // Sauf si la saisie en cours désigne déjà cette valeur (« 2,5 » = « 2.5 »),
+  // ou si la borne vient du catalogue (champ laissé vide par l'utilisateur).
+  const sync = (text: string, next: string | null, bound: string | null) =>
+    read(text).value === next ||
+    (!text.trim() && next !== null && next === bound)
+      ? text
+      : show(next);
   useEffect(() => {
-    setMin(show(value.min));
-    setMax(show(value.max));
+    setMin((text) => sync(text, value.min, bounds.min));
+    setMax((text) => sync(text, value.max, bounds.max));
   }, [value.min, value.max]);
 
   const low = read(min);
