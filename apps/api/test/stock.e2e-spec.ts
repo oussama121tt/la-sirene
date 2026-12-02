@@ -49,7 +49,7 @@ describe('Stock (e2e)', () => {
 
   interface Seed {
     name?: string;
-    status?: 'DRAFT' | 'ACTIVE';
+    status?: 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
     stock?: number;
     threshold?: number;
     price?: string | null;
@@ -390,9 +390,20 @@ describe('Stock (e2e)', () => {
       });
     });
 
+    it('un brouillon alerte comme un produit publié', async () => {
+      const { id } = await variant({ stock: 5, status: 'DRAFT' });
+      await count_(id, 2);
+      await count_(id, 0);
+      expect(await state(id)).toEqual({
+        types: ['LOW_STOCK', 'OUT_OF_STOCK'],
+        low: true,
+        out: true,
+      });
+    });
+
     it.each([
-      ['un brouillon', { status: 'DRAFT' as const }],
       ['une variante inactive', { isActive: false }],
+      ['un produit archivé', { status: 'ARCHIVED' as const }],
     ])('rien pour %s', async (_, extra) => {
       const { id } = await variant({ stock: 5, ...extra });
       await count_(id, 2);
@@ -479,8 +490,9 @@ describe('Stock (e2e)', () => {
         // Le stock baisse pendant l'archivage : aucune alerte.
         await count_(id, 1);
         expect(await types()).toEqual([]);
+        // Le brouillon alerte aussi : la variante est à 1, sous son seuil.
         await setStatus(productId, 'DRAFT');
-        expect(await types()).toEqual([]);
+        expect(await types()).toEqual(['LOW_STOCK']);
         await setStatus(productId, 'ACTIVE');
         expect(await types()).toEqual(['LOW_STOCK']);
       });

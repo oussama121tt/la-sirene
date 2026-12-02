@@ -7,6 +7,7 @@ import {
 import { toKey, uniqueKey } from '../src/attributes/attribute-types.js';
 import { slugify } from '../src/categories/slugify.js';
 import { ImagesService } from '../src/media/images.service.js';
+import { StockService } from '../src/stock/stock.service.js';
 import type { StorageService } from '../src/media/storage.service.js';
 import { BRANDS, FAMILY_ATTRIBUTES } from './catalog-data.js';
 import { seedDemoProducts } from './demo-products.js';
@@ -122,4 +123,6 @@ export async function seed(prisma: PrismaClient, storage: StorageService) {
   await seedAttributes(prisma);
 
   await seedDemoProducts(prisma, images);
+  // Les variantes créées sous leur seuil reçoivent leur alerte.
+  await StockService.reconcileAlerts(prisma);
 }

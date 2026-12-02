@@ -9,7 +9,7 @@ import type {
   StockAdjustmentReason,
   StockMovementReason,
 } from '../generated/prisma/client.js';
-import { alertsFor } from './stock-alerts.js';
+import { alertsFor, reconcileAlerts } from './stock-alerts.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -136,6 +136,9 @@ export const StockService = {
       });
     }
   },
+
+  /** Voir reconcileAlerts() : alertes d'accord avec le stock, sans doublon. */
+  reconcileAlerts,
 
   /**
    * Après un changement de seuil. `before` est l'état lu avec lockVariant()

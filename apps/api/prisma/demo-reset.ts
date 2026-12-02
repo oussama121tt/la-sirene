@@ -26,6 +26,10 @@ try {
   console.log(`Supprimés (${removed.length}) : ${removed.join(', ') || '—'}`);
   // Recrée ce qui manque, dont les produits de démonstration.
   await seed(prisma, storage);
+  // seed() réconcilie les alertes ; on rappelle leur nombre.
+  console.log(
+    `Notifications non lues : ${await prisma.adminNotification.count({ where: { readAt: null } })}`,
+  );
   const products = await prisma.product.findMany({
     where: { variants: { some: { sku: { startsWith: 'DEMO-' } } } },
     orderBy: { createdAt: 'asc' },
