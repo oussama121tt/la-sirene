@@ -361,7 +361,7 @@ export default function Page() {
         <OrderConfirmation
           orderNumber="CMD-2026-0042"
           phone="22345678"
-          trackHref="/compte/commandes/CMD-2026-0042"
+          email="client@example.com"
         />
       </section>
 
