@@ -2,6 +2,7 @@ import { NestFastifyApplication } from '@nestjs/platform-fastify';
 import ExcelJS from 'exceljs';
 import type { Response } from 'supertest';
 import { vi } from 'vitest';
+import { seedDemo } from '../prisma/demo-data.js';
 import { seed } from '../prisma/seed-data.js';
 import type { AdminRole } from '../src/generated/prisma/client.js';
 import { StorageService } from '../src/media/storage.service.js';
@@ -83,7 +84,8 @@ describe('Import et export Excel (e2e)', () => {
     await resetCatalog(prisma);
     await prisma.auditLog.deleteMany();
     // Catégories, marques, caractéristiques et produits de démonstration.
-    await seed(prisma, app.get(StorageService));
+    await seed(prisma);
+    await seedDemo(prisma, app.get(StorageService));
     // 17 produits et leurs photos : plus de 10 s sur une machine lente.
   }, 60_000);
 

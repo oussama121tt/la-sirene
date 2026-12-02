@@ -6,6 +6,7 @@ import { ImagesService } from '../src/media/images.service.js';
 import { LocalStorageService } from '../src/media/local-storage.service.js';
 import { assertLocalDevelopment } from './demo-guard.js';
 import { deleteDemoProducts } from './demo-products.js';
+import { seedDemo } from './demo-data.js';
 import { seed } from './seed-data.js';
 
 // Une variable déjà définie dans le terminal l'emporte sur .env.
@@ -25,8 +26,9 @@ try {
   const removed = await deleteDemoProducts(prisma, new ImagesService(storage));
   console.log(`Supprimés (${removed.length}) : ${removed.join(', ') || '—'}`);
   // Recrée ce qui manque, dont les produits de démonstration.
-  await seed(prisma, storage);
-  // seed() réconcilie les alertes ; on rappelle leur nombre.
+  await seed(prisma);
+  await seedDemo(prisma, storage);
+  // seedDemo() réconcilie les alertes ; on rappelle leur nombre.
   console.log(
     `Notifications non lues : ${await prisma.adminNotification.count({ where: { readAt: null } })}`,
   );

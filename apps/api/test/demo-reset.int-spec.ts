@@ -3,8 +3,10 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
+import { demoPhoto } from '../prisma/demo-images.js';
 import { assertLocalDevelopment } from '../prisma/demo-guard.js';
 import { deleteDemoProducts, DEMO_PRODUCTS } from '../prisma/demo-products.js';
+import { seedDemo } from '../prisma/demo-data.js';
 import { seed } from '../prisma/seed-data.js';
 import { ImagesService } from '../src/media/images.service.js';
 import { StorageService } from '../src/media/storage.service.js';
@@ -27,7 +29,8 @@ describe('db:demo-reset', () => {
     storage = app.get(StorageService);
     images = app.get(ImagesService);
     await resetCatalog(prisma);
-    await seed(prisma, storage);
+    await seed(prisma);
+    await seedDemo(prisma, storage);
   });
 
   afterAll(async () => {
@@ -102,7 +105,8 @@ describe('db:demo-reset', () => {
     for (let run = 0; run < 2; run++) {
       const removed = await deleteDemoProducts(prisma, images);
       expect(removed).toHaveLength(DEMO_PRODUCTS.length);
-      await seed(prisma, storage);
+      await seed(prisma);
+      await seedDemo(prisma, storage);
       expect(await counts()).toEqual(first);
     }
 
@@ -115,6 +119,22 @@ describe('db:demo-reset', () => {
     }
     await prisma.product.delete({ where: { id: real.id } });
   }, 30_000);
+
+  it('donne une photo à chaque catégorie, sans changer celle qui existe', async () => {
+    const categories = await prisma.category.findMany();
+    expect(categories.every((category) => category.imageKey)).toBe(true);
+    const before = categories.map((c) => c.imageKey).sort();
+    await seedDemo(prisma, storage);
+    expect(
+      (await prisma.category.findMany()).map((c) => c.imageKey).sort(),
+    ).toEqual(before);
+  });
+
+  it('calcule une photo de démonstration une seule fois', async () => {
+    const first = await demoPhoto('#144e76', '#0d7b95');
+    expect(await demoPhoto('#144e76', '#0d7b95')).toBe(first);
+    expect(first.files.map((file) => file.width)).toEqual([400, 800, 1600]);
+  });
 
   it('crée seize produits publiables et un brouillon incomplet', async () => {
     const products = await prisma.product.findMany({
