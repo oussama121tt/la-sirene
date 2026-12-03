@@ -20,7 +20,7 @@ type Tab = keyof typeof TABS;
 
 export function StockScreen() {
   const { role } = useAdmin();
-  const canOperate = role !== 'SUPPORT';
+  const canOperate = true;
   const admin = role === 'ADMIN';
   const params = useSearchParams();
   const tabs = (Object.keys(TABS) as Tab[]).filter(

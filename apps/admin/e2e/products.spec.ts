@@ -513,8 +513,8 @@ test.describe('rôles', () => {
       .click();
   }
 
-  test('CATALOG : ni prix d’achat ni marge', async ({ browser }) => {
-    const { context, target } = await as(browser, E2E_SESSIONS.CATALOG);
+  test('EMPLOYE : ni prix d’achat ni marge', async ({ browser }) => {
+    const { context, target } = await as(browser, E2E_SESSIONS.EMPLOYE);
     await openFiche(target);
     await target
       .getByRole('button', { name: /^Modifier la variante 4,20 m/ })
@@ -524,29 +524,6 @@ test.describe('rôles', () => {
     });
     await expect(panel.getByLabel('Prix de vente (DT)')).toHaveValue('189,900');
     await expect(panel.getByText(/Prix d’achat|Marge/)).toHaveCount(0);
-    await context.close();
-  });
-
-  test('PREPARATION : lecture seule', async ({ browser }) => {
-    const { context, target } = await as(browser, E2E_SESSIONS.PREPARATION);
-    await expect(
-      target.getByRole('button', { name: /Dupliquer|Archiver/ }),
-    ).toHaveCount(0);
-    await expect(
-      target.getByRole('link', { name: 'Nouveau produit' }),
-    ).toHaveCount(0);
-    await expect(target.getByRole('link', { name: /^Modifier / })).toHaveCount(
-      0,
-    );
-    await openFiche(target);
-    await expect(target.getByText('Consultation seule.')).toBeVisible();
-    await expect(target.getByLabel('Nom', { exact: true })).toBeDisabled();
-    await expect(
-      target.getByRole('button', {
-        name: /Enregistrer|Publier|Archiver|Dupliquer|Supprimer|Ajouter|Modifier/,
-      }),
-    ).toHaveCount(0);
-    await expect(target.getByText(/Prix d’achat|Marge/)).toHaveCount(0);
     await context.close();
   });
 });

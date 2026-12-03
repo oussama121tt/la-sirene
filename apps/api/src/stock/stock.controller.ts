@@ -24,8 +24,8 @@ import {
   StockQueryDto,
 } from './stock.dto.js';
 
-/** Lecture pour tous ; SUPPORT ne fait aucune opération. */
-const Operators = () => Roles('ADMIN', 'CATALOG', 'PREPARATION');
+/** Toute l'équipe (ADMIN et EMPLOYE) fait les opérations de stock. */
+const Operators = () => Roles('ADMIN', 'EMPLOYE');
 
 const author = (request: AdminRequest, key: string | undefined) => ({
   actor: actorOf(request),
@@ -33,7 +33,7 @@ const author = (request: AdminRequest, key: string | undefined) => ({
   key,
 });
 
-@Roles('ADMIN', 'CATALOG', 'PREPARATION', 'SUPPORT')
+@Roles('ADMIN', 'EMPLOYE')
 @Controller('admin/stock')
 export class StockController {
   constructor(

@@ -13,7 +13,6 @@ import { errorMessage } from '../lib/error-message';
 import { notificationsApi, type Notification } from '../lib/stock';
 import { useIsDesktop } from '../lib/use-media';
 import { Alert } from './alert';
-import { useAdmin } from './auth-gate';
 import { NotificationItem } from './notification-item';
 
 const PERIOD_MS = 60_000;
@@ -27,8 +26,7 @@ export function NotificationPanel({
   panelId: string;
   onNavigate: () => void;
 }) {
-  const { role } = useAdmin();
-  const canMark = role !== 'SUPPORT';
+  const canMark = true;
   const [items, setItems] = useState<Notification[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 

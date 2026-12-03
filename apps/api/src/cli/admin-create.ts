@@ -1,4 +1,4 @@
-// pnpm --filter api admin:create [--force]
+// pnpm --filter api admin:create [--force]  (administrateur ou employé)
 import { PrismaPg } from '@prisma/adapter-pg';
 import { existsSync } from 'node:fs';
 import { PrismaClient } from '../generated/prisma/client.js';
@@ -6,6 +6,7 @@ import {
   AdminCreationError,
   assertNoAdmin,
   createAdmin,
+  parseRole,
 } from './create-admin.js';
 import { ask } from './prompt.js';
 
@@ -20,8 +21,19 @@ async function main(prisma: PrismaClient) {
       'À lancer dans un terminal interactif : le mot de passe est saisi masqué.',
     );
   }
-  // Avant les questions, pour ne rien faire saisir pour rien.
-  await assertNoAdmin(prisma, force);
+  const answer = await ask(
+    'Rôle : administrateur ou employé ? [administrateur] ',
+  );
+  const role = parseRole(answer);
+  if (!role) {
+    throw new AdminCreationError(
+      'Rôle inconnu : « administrateur » ou « employé ».',
+    );
+  }
+  // Avant les autres questions, pour ne rien faire saisir pour rien.
+  if (role === 'ADMIN') {
+    await assertNoAdmin(prisma, force);
+  }
 
   const email = await ask('E-mail : ');
   const name = await ask('Nom : ');
@@ -35,8 +47,16 @@ async function main(prisma: PrismaClient) {
   if (password !== confirmation) {
     throw new AdminCreationError('Les deux mots de passe diffèrent.');
   }
-  const admin = await createAdmin(prisma, { email, name, password, force });
-  console.log(`Administrateur créé : ${admin.email}`);
+  const admin = await createAdmin(prisma, {
+    email,
+    name,
+    password,
+    role,
+    force,
+  });
+  console.log(
+    `${role === 'ADMIN' ? 'Administrateur' : 'Employé'} créé : ${admin.email}`,
+  );
 }
 
 const prisma = new PrismaClient({

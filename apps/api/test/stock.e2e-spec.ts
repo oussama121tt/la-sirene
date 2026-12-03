@@ -25,7 +25,7 @@ describe('Stock (e2e)', () => {
     // Un vrai port : les envois simultanés partent ensemble.
     await app.listen(0);
     admin = await adminClient(app);
-    for (const role of ['CATALOG', 'PREPARATION', 'SUPPORT'] as const) {
+    for (const role of ['EMPLOYE'] as const) {
       const user = await createUser(prisma, role);
       others[role] = await createClient(app);
       await others[role].login(user.email).expect(200);
@@ -199,7 +199,7 @@ describe('Stock (e2e)', () => {
         'returns',
         { variantId: id, quantity: 1 },
         key,
-        others.PREPARATION,
+        others.EMPLOYE,
       ).expect(409);
       expect(await stockOf(id)).toBe(1);
     });
@@ -571,9 +571,9 @@ describe('Stock (e2e)', () => {
   });
 
   describe('rôles', () => {
-    it('PREPARATION réceptionne et corrige', async () => {
+    it('EMPLOYE réceptionne, corrige et marque les alertes comme lues', async () => {
       const { id } = await variant({ stock: 4 });
-      const client = others.PREPARATION;
+      const client = others.EMPLOYE;
       await operate(
         'receptions',
         { lines: [{ variantId: id, quantity: 2 }] },
@@ -587,11 +587,6 @@ describe('Stock (e2e)', () => {
         client,
       ).expect(200);
       expect(await stockOf(id)).toBe(5);
-    });
-
-    it('SUPPORT lit sans rien modifier', async () => {
-      const { id } = await variant({ stock: 4 });
-      const client = others.SUPPORT;
       for (const path of [
         `${STOCK}/variants`,
         `${STOCK}/lookup?code=SKU-${count}`,
@@ -601,15 +596,7 @@ describe('Stock (e2e)', () => {
       ]) {
         await client.get(path).expect(200);
       }
-      for (const [path, body] of [
-        ['receptions', { lines: [{ variantId: id, quantity: 1 }] }],
-        ['adjustments', { variantId: id, motif: 'LOSS', delta: -1 }],
-        ['returns', { variantId: id, quantity: 1 }],
-      ] as const) {
-        await operate(path, body, randomUUID(), client).expect(403);
-      }
-      await send(client, 'patch', `${NOTIFICATIONS}/read-all`).expect(403);
-      expect(await stockOf(id)).toBe(4);
+      await send(client, 'patch', `${NOTIFICATIONS}/read-all`).expect(204);
     });
 
     it('réserve les prix d’achat et la valeur à ADMIN', async () => {
@@ -618,7 +605,7 @@ describe('Stock (e2e)', () => {
         lines: [{ variantId: id, quantity: 1, costPrice: '6.000' }],
       }).expect(200);
 
-      for (const role of ['CATALOG', 'PREPARATION', 'SUPPORT'] as const) {
+      for (const role of ['EMPLOYE'] as const) {
         const client = others[role];
         await client.get(`${STOCK}/value`).expect(403);
         for (const path of ['variants', 'movements']) {
@@ -637,32 +624,11 @@ describe('Stock (e2e)', () => {
           'receptions',
           { lines: [{ variantId: id, quantity: 1, ...line }] },
           randomUUID(),
-          others.CATALOG,
+          others.EMPLOYE,
         ).expect(403);
       }
       const res = await admin.get(`${STOCK}/movements`).expect(200);
       expect(res.body.items[0].costPrice).toBe('6.000');
-    });
-
-    it('catégories et marques : lecture pour tous, écriture refusée', async () => {
-      for (const role of ['PREPARATION', 'SUPPORT'] as const) {
-        const client = others[role];
-        await client.get('/api/admin/categories').expect(200);
-        await client.get('/api/admin/brands').expect(200);
-        await send(client, 'post', '/api/admin/categories')
-          .send({ name: 'Non', type: 'FAMILY' })
-          .expect(403);
-        await send(client, 'patch', `/api/admin/categories/${family}`)
-          .send({ name: 'Non' })
-          .expect(403);
-        await send(client, 'delete', `/api/admin/categories/${family}`).expect(
-          403,
-        );
-        await send(client, 'post', '/api/admin/brands')
-          .send({ name: 'Non' })
-          .expect(403);
-        await send(client, 'delete', '/api/admin/brands/x').expect(403);
-      }
     });
 
     it('exige une session et le jeton CSRF', async () => {
@@ -747,7 +713,7 @@ describe('Stock (e2e)', () => {
       const byId = await admin.get(`${STOCK}/variants/${low.id}`).expect(200);
       expect(byId.body).toMatchObject({ variantId: low.id, stock: 2 });
       await admin.get(`${STOCK}/variants/inconnue`).expect(404);
-      const prep = await others.PREPARATION.get(
+      const prep = await others.EMPLOYE.get(
         `${STOCK}/variants/${low.id}`,
       ).expect(200);
       expect(prep.body.costPrice).toBeUndefined();
@@ -765,7 +731,7 @@ describe('Stock (e2e)', () => {
         'returns',
         { variantId: a.id, quantity: 1 },
         randomUUID(),
-        others.PREPARATION,
+        others.EMPLOYE,
       ).expect(200);
       // Un mouvement d'hier à 23 h 30, heure de Tunis.
       await prisma.stockMovement.updateMany({

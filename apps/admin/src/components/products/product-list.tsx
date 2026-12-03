@@ -27,7 +27,6 @@ import {
 } from '../../lib/products';
 import { useIsDesktop } from '../../lib/use-media';
 import { Alert } from '../alert';
-import { useAdmin } from '../auth-gate';
 import { CONTROL } from '../field';
 import { StatusBadge, StockBadge } from './badges';
 import {
@@ -135,8 +134,7 @@ function Actions({
 }
 
 export function ProductList() {
-  const { role } = useAdmin();
-  const canWrite = role === 'ADMIN' || role === 'CATALOG';
+  const canWrite = true;
   const desktop = useIsDesktop();
   const router = useRouter();
   const params = useSearchParams();

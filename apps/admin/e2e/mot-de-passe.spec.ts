@@ -13,7 +13,7 @@ test('changer son mot de passe : contrôles puis déconnexion des autres apparei
   await context.addCookies([
     {
       name: 'admin_session',
-      value: E2E_SESSIONS.SUPPORT,
+      value: E2E_SESSIONS.EMPLOYE_MOT_DE_PASSE,
       domain: 'localhost',
       path: '/',
     },
@@ -35,7 +35,9 @@ test('changer son mot de passe : contrôles puis déconnexion des autres apparei
 
   // Contrôles faits dans le navigateur.
   await fill(E2E_ADMIN.password, 'Nouveau2026', 'Nouveau2027');
-  await expect(alert).toContainText('Les deux mots de passe ne correspondent pas.');
+  await expect(alert).toContainText(
+    'Les deux mots de passe ne correspondent pas.',
+  );
   await fill(E2E_ADMIN.password, E2E_ADMIN.password, E2E_ADMIN.password);
   await expect(alert).toContainText('doit être différent de l’actuel');
 

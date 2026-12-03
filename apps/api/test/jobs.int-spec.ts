@@ -251,7 +251,7 @@ describe('Worker', () => {
   }, 40_000);
 
   it('la file des échecs est réservée à l’administrateur', async () => {
-    const other = await createUser(prisma, 'SUPPORT');
+    const other = await createUser(prisma, 'EMPLOYE');
     const client = await createClient(app);
     await client.login(other.email).expect(200);
     await client.get('/api/admin/jobs/failed').expect(403);

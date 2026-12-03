@@ -6,10 +6,9 @@ export const SESSION_FILE = 'e2e/.auth/admin.json';
  * limité à 5 essais par minute.
  */
 export const E2E_SESSIONS = {
-  CATALOG: 'e2e-session-fictive-catalogue',
-  PREPARATION: 'e2e-session-fictive-preparation',
+  EMPLOYE: 'e2e-session-fictive-employe',
   // Réservée au test du changement de mot de passe.
-  SUPPORT: 'e2e-session-fictive-support',
+  EMPLOYE_MOT_DE_PASSE: 'e2e-session-fictive-employe-mot-de-passe',
 };
 
 export const E2E_ADMIN = {

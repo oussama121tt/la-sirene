@@ -72,7 +72,15 @@ export function SettingsForm() {
   }
 
   useEffect(() => {
-    settingsApi.get().then(load, (cause) => setLoadError(errorMessage(cause)));
+    settingsApi
+      .get()
+      .then(load, (cause) =>
+        setLoadError(
+          cause instanceof ApiError && cause.kind === 'forbidden'
+            ? 'Cette page est réservée aux administrateurs.'
+            : errorMessage(cause),
+        ),
+      );
   }, []);
 
   if (loadError) {

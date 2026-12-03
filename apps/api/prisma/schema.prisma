@@ -93,9 +93,7 @@ enum ImportStatus {
 
 enum AdminRole {
   ADMIN
-  CATALOG
-  PREPARATION
-  SUPPORT
+  EMPLOYE
 }
 
 model Category {

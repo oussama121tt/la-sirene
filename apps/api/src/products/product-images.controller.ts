@@ -20,7 +20,7 @@ import { UploadThrottle } from '../common/throttle.js';
 import { ImageAltDto, ReorderImagesDto } from './product-images.dto.js';
 import { ProductImagesService } from './product-images.service.js';
 
-@Roles('ADMIN', 'CATALOG')
+@Roles('ADMIN', 'EMPLOYE')
 @Controller('admin/products/:id/images')
 export class ProductImagesController {
   constructor(

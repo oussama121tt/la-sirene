@@ -110,7 +110,7 @@ const query = (path: string, values: Record<string, string>) => {
 };
 
 export function ExportCards() {
-  const { role, id: userId } = useAdmin();
+  const { id: userId } = useAdmin();
   const [categories, setCategories] = useState<Category[]>([]);
   const [brands, setBrands] = useState<Brand[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -193,63 +193,61 @@ export function ExportCards() {
           <p className="text-sm">Stock, seuil et état de chaque variante.</p>
         </Card>
 
-        {role !== 'SUPPORT' && (
-          <Card
-            title="Historique des mouvements"
-            path={() =>
-              query('/api/admin/exports/movements', {
-                reason,
-                from,
-                to,
-                productId: product?.id ?? '',
-                actorId: mine ? userId : '',
-              })
-            }
-          >
-            <Select
-              label="Raison des mouvements"
-              value={reason}
-              onChange={setReason}
-              empty="Toutes"
-              options={Object.entries(REASON_NAMES).map(([id, name]) => ({
-                id,
-                name,
-              }))}
+        <Card
+          title="Historique des mouvements"
+          path={() =>
+            query('/api/admin/exports/movements', {
+              reason,
+              from,
+              to,
+              productId: product?.id ?? '',
+              actorId: mine ? userId : '',
+            })
+          }
+        >
+          <Select
+            label="Raison des mouvements"
+            value={reason}
+            onChange={setReason}
+            empty="Toutes"
+            options={Object.entries(REASON_NAMES).map(([id, name]) => ({
+              id,
+              name,
+            }))}
+          />
+          <div className="grid grid-cols-1 gap-2">
+            {date('Du', from, setFrom)}
+            {date('Au', to, setTo)}
+          </div>
+          {product ? (
+            <Button
+              variant="secondary"
+              className="max-w-full rounded-full text-sm"
+              aria-label={`Retirer le produit ${product.name}`}
+              onClick={() => setProduct(null)}
+            >
+              <span data-name>{product.name}</span>{' '}
+              <span aria-hidden="true">×</span>
+            </Button>
+          ) : (
+            <VariantSearch
+              label="Produit (facultatif)"
+              action="Choisir"
+              onPick={(item) =>
+                setProduct({ id: item.productId, name: item.productName })
+              }
             />
-            <div className="grid grid-cols-1 gap-2">
-              {date('Du', from, setFrom)}
-              {date('Au', to, setTo)}
-            </div>
-            {product ? (
-              <Button
-                variant="secondary"
-                className="max-w-full rounded-full text-sm"
-                aria-label={`Retirer le produit ${product.name}`}
-                onClick={() => setProduct(null)}
-              >
-                <span data-name>{product.name}</span>{' '}
-                <span aria-hidden="true">×</span>
-              </Button>
-            ) : (
-              <VariantSearch
-                label="Produit (facultatif)"
-                action="Choisir"
-                onPick={(item) =>
-                  setProduct({ id: item.productId, name: item.productName })
-                }
-              />
-            )}
-            <label className="flex min-h-11 items-center gap-3">
-              <input
-                type="checkbox"
-                className="size-6 shrink-0 accent-brand-navy"
-                checked={mine}
-                onChange={(event) => setMine(event.target.checked)}
-              />
-              Seulement mes opérations
-            </label>
-          </Card>
-        )}
+          )}
+          <label className="flex min-h-11 items-center gap-3">
+            <input
+              type="checkbox"
+              className="size-6 shrink-0 accent-brand-navy"
+              checked={mine}
+              onChange={(event) => setMine(event.target.checked)}
+            />
+            Seulement mes opérations
+          </label>
+        </Card>
       </div>
     </div>
   );

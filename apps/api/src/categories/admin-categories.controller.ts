@@ -28,7 +28,7 @@ import { CategoryImageService } from './category-image.service.js';
 
 // Session et CSRF sont exigés par les guards globaux.
 
-@Roles('ADMIN', 'CATALOG')
+@Roles('ADMIN', 'EMPLOYE')
 @Controller('admin/categories')
 export class AdminCategoriesController {
   constructor(
@@ -57,7 +57,7 @@ export class AdminCategoriesController {
   }
 
   // Lecture pour tous les rôles (filtres des listes) ; écritures inchangées.
-  @Roles('ADMIN', 'CATALOG', 'PREPARATION', 'SUPPORT')
+  @Roles('ADMIN', 'EMPLOYE')
   @Get()
   list() {
     return this.categories.adminTree();

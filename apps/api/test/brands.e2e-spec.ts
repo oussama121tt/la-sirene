@@ -149,7 +149,7 @@ describe('Marques (e2e)', () => {
     expect(
       await prisma.auditLog.findMany({ where: { action: 'BRAND_REORDERED' } }),
     ).toMatchObject([{ entity: 'Brand', after: { ids: [c.id, b.id, a.id] } }]);
-    const user = await createUser(prisma, 'PREPARATION');
+    const user = await createUser(prisma, 'EMPLOYE');
     const client = await createClient(app);
     await client.login(user.email).expect(200);
     await client.agent
@@ -157,7 +157,7 @@ describe('Marques (e2e)', () => {
       .set('Origin', 'http://localhost:3002')
       .set('X-CSRF-Token', client.csrfToken)
       .send({ ids: [a.id, b.id, c.id] })
-      .expect(403);
+      .expect(204);
   });
 
   it('ajoute, remplace et supprime le logo, fichiers compris', async () => {
@@ -233,20 +233,12 @@ describe('Marques (e2e)', () => {
     });
   });
 
-  it('PREPARATION lit sans écrire ; CATALOG écrit ; sans CSRF : 403', async () => {
-    for (const [role, status] of [
-      ['PREPARATION', 403],
-      ['CATALOG', 200],
-    ] as const) {
-      const user = await createUser(prisma, role);
-      const client = await createClient(app);
-      await client.login(user.email).expect(200);
-      await client.get(URL_).expect(200);
-      await client
-        .post(URL_)
-        .send({ name: `Marque ${role}` })
-        .expect(status === 200 ? 201 : 403);
-    }
+  it('ADMIN et EMPLOYE lisent et écrivent ; sans CSRF : 403 ; sans session : 401', async () => {
+    const user = await createUser(prisma, 'EMPLOYE');
+    const client = await createClient(app);
+    await client.login(user.email).expect(200);
+    await client.get(URL_).expect(200);
+    await client.post(URL_).send({ name: 'Marque employé' }).expect(201);
     await admin.agent.post(URL_).send({ name: 'Sans jeton' }).expect(403);
     await request(app.getHttpServer()).get(URL_).expect(401);
   });

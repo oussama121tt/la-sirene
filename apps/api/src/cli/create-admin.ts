@@ -1,10 +1,20 @@
-// Création d'un administrateur. Réservé à la ligne de commande : aucun module
+// Création d'un compte de l'équipe (administrateur ou employé). Réservé à la ligne de commande : aucun module
 // HTTP n'importe ce fichier.
 import { isEmail } from 'class-validator';
 import { hashPassword, passwordError } from '../auth/password.js';
 import type { PrismaClient } from '../generated/prisma/client.js';
 
 export class AdminCreationError extends Error {}
+
+export type TeamRole = 'ADMIN' | 'EMPLOYE';
+
+/** « administrateur », « employé »… → le rôle ; vide = administrateur. */
+export function parseRole(answer: string): TeamRole | null {
+  const text = answer.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  if (['', 'a', 'admin', 'administrateur'].includes(text)) return 'ADMIN';
+  if (['e', 'employe', 'employee'].includes(text)) return 'EMPLOYE';
+  return null;
+}
 
 export async function assertNoAdmin(
   prisma: PrismaClient,
@@ -19,9 +29,20 @@ export async function assertNoAdmin(
 
 export async function createAdmin(
   prisma: PrismaClient,
-  input: { email: string; name: string; password: string; force?: boolean },
+  input: {
+    email: string;
+    name: string;
+    password: string;
+    /** Par défaut : administrateur. */
+    role?: TeamRole;
+    force?: boolean;
+  },
 ) {
-  await assertNoAdmin(prisma, input.force ?? false);
+  const role = input.role ?? 'ADMIN';
+  // Le garde-fou concerne les administrateurs : un employé se crée librement.
+  if (role === 'ADMIN') {
+    await assertNoAdmin(prisma, input.force ?? false);
+  }
   const email = input.email.trim().toLowerCase();
   const name = input.name.trim();
   if (!isEmail(email)) {
@@ -41,7 +62,7 @@ export async function createAdmin(
     data: {
       email,
       name,
-      role: 'ADMIN',
+      role,
       passwordHash: await hashPassword(input.password),
     },
     select: { id: true, email: true, role: true },

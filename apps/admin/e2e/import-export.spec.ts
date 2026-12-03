@@ -120,14 +120,14 @@ test('modèle, fichier avec une erreur, correction, import, produits', async () 
   ).toBeVisible();
 });
 
-test('PREPARATION exporte mais n’importe pas', async ({ browser }) => {
+test('EMPLOYE exporte et importe comme ADMIN', async ({ browser }) => {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
   });
   await context.addCookies([
     {
       name: 'admin_session',
-      value: E2E_SESSIONS.PREPARATION,
+      value: E2E_SESSIONS.EMPLOYE,
       domain: 'localhost',
       path: '/',
     },
@@ -138,7 +138,7 @@ test('PREPARATION exporte mais n’importe pas', async ({ browser }) => {
     other.getByRole('button', { name: 'Télécharger : Catalogue' }),
   ).toBeVisible();
   await expect(
-    other.getByRole('heading', { name: 'Importer', exact: true }),
-  ).toHaveCount(0);
+    other.locator('#import-title'),
+  ).toBeVisible();
   await context.close();
 });

@@ -129,7 +129,7 @@ const keepKnown = (values: AttributeValues, defs: AttributeDefinition[]) =>
 export function ProductCreator() {
   const { role } = useAdmin();
   const admin = role === 'ADMIN';
-  const allowed = role === 'ADMIN' || role === 'CATALOG';
+  const allowed = true;
   const desktop = useIsDesktop();
 
   const [form, setForm] = useState<InfoForm>(EMPTY);

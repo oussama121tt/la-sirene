@@ -445,21 +445,15 @@ describe('Catégories (e2e)', () => {
     expect(logs[4].after).toBeNull();
   });
 
-  it('tous les rôles lisent ; seuls ADMIN et CATALOG écrivent', async () => {
-    for (const [role, status] of [
-      ['CATALOG', 200],
-      ['PREPARATION', 403],
-      ['SUPPORT', 403],
-    ] as const) {
-      const user = await createUser(prisma, role);
-      const client = await createClient(app);
-      await client.login(user.email).expect(200);
-      await client.get(ADMIN).expect(200);
-      await client
-        .post(ADMIN)
-        .send({ name: `Test ${role}`, type: 'TECHNIQUE' })
-        .expect(status === 200 ? 201 : 403);
-    }
+  it('ADMIN et EMPLOYE lisent et écrivent', async () => {
+    const user = await createUser(prisma, 'EMPLOYE');
+    const client = await createClient(app);
+    await client.login(user.email).expect(200);
+    await client.get(ADMIN).expect(200);
+    await client
+      .post(ADMIN)
+      .send({ name: 'Test EMPLOYE', type: 'TECHNIQUE' })
+      .expect(201);
     expect(await prisma.category.count()).toBe(1);
   });
 
