@@ -6,14 +6,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { errorMessage } from '../lib/error-message';
 import { notificationsApi, type Notification } from '../lib/stock';
 import { Alert } from './alert';
-import { useAdmin } from './auth-gate';
 import { BackLink } from './back-link';
 import { NotificationItem } from './notification-item';
 
 export function NotificationsList() {
-  const { role } = useAdmin();
-  // SUPPORT consulte : « lu » vaut pour toute l'équipe.
-  const canMark = role !== 'SUPPORT';
+  // « Lu » vaut pour toute l'équipe.
+  const canMark = true;
   const [items, setItems] = useState<Notification[] | null>(null);
   const [total, setTotal] = useState(0);
   const [pages, setPages] = useState(1);

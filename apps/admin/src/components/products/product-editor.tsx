@@ -84,9 +84,9 @@ export function ProductEditor({
 }) {
   const { role } = useAdmin();
   const admin = role === 'ADMIN';
-  const readOnly = role !== 'ADMIN' && role !== 'CATALOG';
-  // PREPARATION corrige le stock sans pouvoir modifier la fiche.
-  const canOperate = role !== 'SUPPORT';
+  // Toute l'équipe modifie les fiches et corrige le stock.
+  const readOnly = false;
+  const canOperate = true;
   const desktop = useIsDesktop();
   const router = useRouter();
 

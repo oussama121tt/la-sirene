@@ -14,7 +14,7 @@ import { actorOf } from '../common/audit.js';
 import { NotificationsService } from './notifications.service.js';
 import { NotificationsQueryDto } from './stock.dto.js';
 
-@Roles('ADMIN', 'CATALOG', 'PREPARATION', 'SUPPORT')
+@Roles('ADMIN', 'EMPLOYE')
 @Controller('admin/notifications')
 export class NotificationsController {
   constructor(private readonly notifications: NotificationsService) {}
@@ -29,16 +29,16 @@ export class NotificationsController {
     return this.notifications.unreadCount();
   }
 
-  // Marquer comme lu change l'état pour tous : pas pour SUPPORT.
+  // « Lu » vaut pour toute l'équipe.
   @Patch('read-all')
-  @Roles('ADMIN', 'CATALOG', 'PREPARATION')
+  @Roles('ADMIN', 'EMPLOYE')
   @HttpCode(HttpStatus.NO_CONTENT)
   async readAll(@Req() request: AdminRequest) {
     await this.notifications.readAll(actorOf(request));
   }
 
   @Patch(':id/read')
-  @Roles('ADMIN', 'CATALOG', 'PREPARATION')
+  @Roles('ADMIN', 'EMPLOYE')
   @HttpCode(HttpStatus.NO_CONTENT)
   async read(@Param('id') id: string, @Req() request: AdminRequest) {
     await this.notifications.read(id, actorOf(request));

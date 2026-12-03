@@ -37,10 +37,10 @@ const author = (request: AdminRequest): Author => ({
   role: request.auth!.user.role,
 });
 
-/** Lecture pour tous les rôles ; écriture : ADMIN et CATALOG. */
-const Writers = () => Roles('ADMIN', 'CATALOG');
+/** ADMIN et EMPLOYE : le catalogue est ouvert à toute l'équipe. */
+const Writers = () => Roles('ADMIN', 'EMPLOYE');
 
-@Roles('ADMIN', 'CATALOG', 'PREPARATION', 'SUPPORT')
+@Roles('ADMIN', 'EMPLOYE')
 @UseInterceptors(ReconcileAlertsInterceptor)
 @Controller('admin/products')
 export class ProductsController {

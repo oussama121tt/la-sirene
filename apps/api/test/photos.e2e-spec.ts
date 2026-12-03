@@ -397,20 +397,11 @@ describe('Photos (e2e)', () => {
     expect(logs.every((log) => log.actorId === adminId)).toBe(true);
   });
 
-  it('PREPARATION : 403 ; sans CSRF : 403 ; sans session : 401', async () => {
-    const user = await createUser(prisma, 'PREPARATION');
-    const preparation = await createClient(app);
-    await preparation.login(user.email).expect(200);
-    const file = await picture('jpeg', 100, 100);
-
-    await preparation.agent
-      .put(`${CATEGORIES}/${categoryId}/image`)
-      .set('Origin', ORIGIN)
-      .set('X-CSRF-Token', preparation.csrfToken)
-      .attach('file', file, 'a.jpg')
-      .expect(403);
-    await preparation.post(imagesUrl()).expect(403);
-    await preparation.get(imagesUrl()).expect(403);
+  it('EMPLOYE : accès ; sans CSRF : 403 ; sans session : 401', async () => {
+    const user = await createUser(prisma, 'EMPLOYE');
+    const employee = await createClient(app);
+    await employee.login(user.email).expect(200);
+    await employee.get(imagesUrl()).expect(200);
 
     await admin.agent.post(imagesUrl()).set('Origin', ORIGIN).expect(403);
     await admin.agent

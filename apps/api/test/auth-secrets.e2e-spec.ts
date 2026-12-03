@@ -44,21 +44,17 @@ describe('Secrets (e2e)', () => {
     const login = await client.login(user.email);
     const token = sessionToken(login);
     const me = await client.get('/api/admin/auth/me');
-    const changed = await client
-      .post('/api/admin/auth/password')
-      .send({
-        currentPassword: PASSWORD,
-        newPassword: 'Nouveau2026',
-        confirmPassword: 'Nouveau2026',
-      });
-    const invalid = await client
-      .post('/api/admin/auth/password')
-      .send({
-        currentPassword: PASSWORD,
-        newPassword: 'court',
-        confirmPassword: 'court',
-        extra: 1,
-      });
+    const changed = await client.post('/api/admin/auth/password').send({
+      currentPassword: PASSWORD,
+      newPassword: 'Nouveau2026',
+      confirmPassword: 'Nouveau2026',
+    });
+    const invalid = await client.post('/api/admin/auth/password').send({
+      currentPassword: PASSWORD,
+      newPassword: 'court',
+      confirmPassword: 'court',
+      extra: 1,
+    });
     // Provoque une erreur 500 pendant une connexion.
     const failure = vi
       .spyOn(prisma.adminSession, 'create')

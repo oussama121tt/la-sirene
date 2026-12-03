@@ -76,7 +76,7 @@ describe('Import et export Excel (e2e)', () => {
     app = await createTestApp();
     prisma = app.get(PrismaService);
     admin = await adminClient(app);
-    for (const role of ['CATALOG', 'PREPARATION', 'SUPPORT'] as const) {
+    for (const role of ['EMPLOYE'] as const) {
       const user = await createUser(prisma, role);
       others[role] = await createClient(app);
       await others[role].login(user.email).expect(200);
@@ -245,7 +245,7 @@ describe('Import et export Excel (e2e)', () => {
     });
 
     it('réserve le prix d’achat et la valeur à ADMIN', async () => {
-      for (const role of ['CATALOG', 'PREPARATION', 'SUPPORT'] as const) {
+      for (const role of ['EMPLOYE'] as const) {
         const book = await workbook(`${EXPORTS}/catalog`, others[role]);
         for (const sheet of book.worksheets) {
           expect(
@@ -261,8 +261,7 @@ describe('Import et export Excel (e2e)', () => {
       expect(headers(stock.worksheets[0])).toContain(
         'Valeur au prix d’achat (DT)',
       );
-      await others.SUPPORT.get(`${EXPORTS}/movements`).expect(403);
-      await others.PREPARATION.get(`${EXPORTS}/movements`).expect(200);
+      await others.EMPLOYE.get(`${EXPORTS}/movements`).expect(200);
     });
 
     it('état du stock : une ligne par variante', async () => {
@@ -385,16 +384,13 @@ describe('Import et export Excel (e2e)', () => {
       expect(text).toContain('même « Code produit »');
       expect(text).toContain('Exemple');
 
-      // CATALOG n'a pas la colonne du prix d'achat.
+      // EMPLOYE n'a pas la colonne du prix d'achat.
       const limited = await workbook(
         `${IMPORTS}/template?familyId=${await family('cannes')}`,
-        others.CATALOG,
+        others.EMPLOYE,
       );
       expect(headers(limited.getWorksheet('Produits')!).join()).not.toContain(
         'achat',
-      );
-      await others.PREPARATION.get(`${IMPORTS}/template?familyId=x`).expect(
-        403,
       );
     });
 
@@ -684,11 +680,11 @@ describe('Import et export Excel (e2e)', () => {
       expect(messages).toContain('Colonne inconnue : « Couleur du ciel ».');
     });
 
-    it('refuse le prix d’achat envoyé par CATALOG', async () => {
+    it('refuse le prix d’achat envoyé par EMPLOYE', async () => {
       const content = await filled('cannes', [
         rod('P1', { 'Prix d’achat': 50 }),
       ]);
-      const plan = await preview(content, others.CATALOG);
+      const plan = await preview(content, others.EMPLOYE);
       expect(plan.errors).toEqual([
         {
           sheet: 'Produits',
@@ -697,9 +693,6 @@ describe('Import et export Excel (e2e)', () => {
           message: 'Seul un administrateur peut saisir le prix d’achat.',
         },
       ]);
-      await upload(`${IMPORTS}/preview`, content, others.PREPARATION).expect(
-        403,
-      );
     });
 
     it('annule tout si la base a changé depuis l’aperçu', async () => {
@@ -778,8 +771,8 @@ describe('Import et export Excel (e2e)', () => {
 
       const different = await confirm(plan.previewId, other).expect(409);
       expect(different.body.message).toContain('n’est pas celui de l’aperçu');
-      await confirm(plan.previewId, content, false, others.CATALOG).expect(404);
-      await others.CATALOG.get(
+      await confirm(plan.previewId, content, false, others.EMPLOYE).expect(404);
+      await others.EMPLOYE.get(
         `${IMPORTS}/${plan.previewId}/errors.xlsx`,
       ).expect(404);
       await prisma.importJob.update({

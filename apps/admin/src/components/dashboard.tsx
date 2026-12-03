@@ -14,9 +14,7 @@ import { useAdmin, type Admin } from './auth-gate';
 
 const ROLES: Record<Admin['role'], string> = {
   ADMIN: 'Administrateur',
-  CATALOG: 'Catalogue',
-  PREPARATION: 'Préparation',
-  SUPPORT: 'Support',
+  EMPLOYE: 'Employé',
 };
 
 export function Dashboard() {

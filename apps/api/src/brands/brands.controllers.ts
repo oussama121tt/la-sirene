@@ -44,7 +44,7 @@ export class BrandsController {
 }
 
 // Session et CSRF sont exigés par les guards globaux.
-@Roles('ADMIN', 'CATALOG')
+@Roles('ADMIN', 'EMPLOYE')
 @Controller('admin/brands')
 export class AdminBrandsController {
   constructor(
@@ -53,7 +53,7 @@ export class AdminBrandsController {
   ) {}
 
   // Lecture pour tous les rôles (filtres des listes) ; écritures inchangées.
-  @Roles('ADMIN', 'CATALOG', 'PREPARATION', 'SUPPORT')
+  @Roles('ADMIN', 'EMPLOYE')
   @Get()
   list() {
     return this.brands.adminList();

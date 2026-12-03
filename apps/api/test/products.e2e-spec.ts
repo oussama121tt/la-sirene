@@ -64,7 +64,7 @@ describe('Produits (e2e)', () => {
     app = await createTestApp();
     prisma = app.get(PrismaService);
     admin = await adminClient(app);
-    for (const role of ['CATALOG', 'PREPARATION', 'SUPPORT'] as const) {
+    for (const role of ['EMPLOYE'] as const) {
       const user = await createUser(prisma, role);
       others[role] = await createClient(app);
       await others[role].login(user.email).expect(200);
@@ -893,7 +893,7 @@ describe('Produits (e2e)', () => {
     it('montre le prix d’achat à ADMIN seulement', async () => {
       const product = await create(withCost);
       expect(product.variants[0].costPrice).toBe('6.000');
-      for (const role of ['CATALOG', 'PREPARATION', 'SUPPORT'] as const) {
+      for (const role of ['EMPLOYE'] as const) {
         const seen = await get(product.id, others[role]);
         expect(seen.variants[0]).not.toHaveProperty('costPrice');
         expect(JSON.stringify(seen)).not.toContain('6.000');
@@ -902,8 +902,8 @@ describe('Produits (e2e)', () => {
       }
     });
 
-    it('refuse (403) un prix d’achat envoyé par CATALOG', async () => {
-      const catalog = others.CATALOG;
+    it('refuse (403) un prix d’achat envoyé par EMPLOYE', async () => {
+      const catalog = others.EMPLOYE;
       await post(withCost, catalog).expect(403);
       const product = (
         await post({ variants: [{ price: '10' }] }, catalog).expect(201)
@@ -934,30 +934,16 @@ describe('Produits (e2e)', () => {
       expect((await get(other.id)).variants[0].costPrice).toBe('6.000');
     });
 
-    it.each(['PREPARATION', 'SUPPORT'] as const)(
-      '%s lit mais ne modifie rien',
-      async (role) => {
-        const client = others[role];
-        const product = await create();
-        const variant = product.variants[0].id;
-        await get(product.id, client);
-        await client.get(BASE).expect(200);
-
-        await post({}, client).expect(403);
-        await patch(product, { name: 'Non' }, client).expect(403);
-        await patchVariant(product, variant, {}, client).expect(403);
-        await addVariant(product, {}, client).expect(403);
-        for (const [method, url] of [
-          ['delete', `${BASE}/${product.id}`],
-          ['post', `${BASE}/${product.id}/duplicate`],
-          ['patch', `${BASE}/${product.id}/status`],
-          ['patch', `${BASE}/${product.id}/variants/reorder`],
-          ['delete', `${BASE}/${product.id}/variants/${variant}`],
-        ] as const) {
-          await send(client, method, url).expect(403);
-        }
-      },
-    );
+    it('EMPLOYE crée et modifie le catalogue comme ADMIN', async () => {
+      const client = others.EMPLOYE;
+      const created = (
+        await post({ variants: [{ price: '10' }] }, client).expect(201)
+      ).body as Detail;
+      await patch(created, { name: 'Renommé par un employé' }, client).expect(
+        200,
+      );
+      await client.get(BASE).expect(200);
+    });
 
     it('refuse (401) sans session', async () => {
       const anonymous = await createClient(app);
@@ -1062,13 +1048,13 @@ describe('Produits (e2e)', () => {
       expect(await get(product.id)).toEqual(product);
     });
 
-    it('refuse le stock, plusieurs variantes et le prix d’achat de CATALOG', async () => {
+    it('refuse le stock, plusieurs variantes et le prix d’achat de EMPLOYE', async () => {
       const product = await create();
       await patch(product, { defaultVariant: { stock: 3 } }).expect(400);
       await patch(
         product,
         { defaultVariant: { costPrice: '5' } },
-        others.CATALOG,
+        others.EMPLOYE,
       ).expect(403);
       const two = await create({
         variants: [

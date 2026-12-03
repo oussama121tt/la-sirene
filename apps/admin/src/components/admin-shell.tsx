@@ -23,8 +23,8 @@ const ENTRIES: Entry[] = [
   { href: '/tableau-de-bord', label: 'Tableau de bord' },
   { href: '/produits', label: 'Produits' },
   { href: '/stock', label: 'Stock' },
-  { href: '/categories', label: 'Catégories', roles: ['ADMIN', 'CATALOG'] },
-  { href: '/marques', label: 'Marques', roles: ['ADMIN', 'CATALOG'] },
+  { href: '/categories', label: 'Catégories' },
+  { href: '/marques', label: 'Marques' },
   { href: '/import-export', label: 'Import / Export' },
   // Réservé à l'administrateur : numéro, textes, livraison, alertes.
   { href: '/reglages', label: 'Réglages', roles: ['ADMIN'] },

@@ -135,17 +135,18 @@ await prisma.category.create({
   },
 });
 await createAdmin(prisma, { email, name, password, force: true });
-// Autres rôles, avec une session déjà ouverte (jetons fictifs, base jetable).
-for (const role of ['CATALOG', 'PREPARATION', 'SUPPORT'] as const) {
-  const token = process.env[`E2E_${role}_SESSION`];
+// Des employés, avec une session déjà ouverte (jetons fictifs, base jetable) :
+// l'un pour les tests de droits, l'autre réservé au changement de mot de passe.
+for (const key of ['EMPLOYE', 'EMPLOYE_MOT_DE_PASSE'] as const) {
+  const token = process.env[`E2E_${key}_SESSION`];
   if (!token) {
     continue;
   }
   await prisma.adminUser.create({
     data: {
-      email: `e2e-${role.toLowerCase()}@example.com`,
-      name: `Test ${role}`,
-      role,
+      email: `e2e-${key.toLowerCase().replaceAll('_', '-')}@example.com`,
+      name: `Test ${key}`,
+      role: 'EMPLOYE',
       passwordHash: await hashPassword(password),
       sessions: {
         create: {

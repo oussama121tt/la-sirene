@@ -21,7 +21,7 @@ import {
 } from './attributes.dto.js';
 import { AttributesService } from './attributes.service.js';
 
-@Roles('ADMIN', 'CATALOG')
+@Roles('ADMIN', 'EMPLOYE')
 @Controller('admin/categories/:id/attributes')
 export class AttributesController {
   constructor(

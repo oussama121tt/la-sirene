@@ -1,6 +1,6 @@
 // Réglages de la boutique (ADMIN), sur un écran de téléphone.
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { SESSION_FILE } from './admin';
+import { E2E_SESSIONS, SESSION_FILE } from './admin';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -103,4 +103,33 @@ test('une modification faite ailleurs est refusée', async () => {
   await expect(
     page.getByRole('alert').filter({ hasText: /modifiés/ }),
   ).toBeVisible();
+});
+
+test('un employé ne voit pas les Réglages et ne peut pas les ouvrir', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+  });
+  await context.addCookies([
+    {
+      name: 'admin_session',
+      value: E2E_SESSIONS.EMPLOYE,
+      domain: 'localhost',
+      path: '/',
+    },
+  ]);
+  const other = await context.newPage();
+  await other.goto('/tableau-de-bord');
+  await other.getByRole('button', { name: 'Menu' }).click();
+  const menu = other.getByRole('dialog', { name: 'Menu' });
+  await expect(menu.getByRole('link', { name: 'Produits' })).toBeVisible();
+  await expect(menu.getByRole('link', { name: 'Réglages' })).toHaveCount(0);
+  // Par l'adresse : l'API refuse, la page l'explique.
+  await other.goto('/reglages');
+  await expect(
+    other.getByText('Cette page est réservée aux administrateurs.'),
+  ).toBeVisible();
+  await expect(other.getByLabel('Téléphone')).toHaveCount(0);
+  await context.close();
 });

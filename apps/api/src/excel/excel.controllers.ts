@@ -35,7 +35,7 @@ const download = (content: Buffer, name: string) =>
     length: content.length,
   });
 
-@Roles('ADMIN', 'CATALOG', 'PREPARATION', 'SUPPORT')
+@Roles('ADMIN', 'EMPLOYE')
 @Controller('admin/exports')
 export class ExportsController {
   constructor(private readonly exports: ExportsService) {}
@@ -60,7 +60,7 @@ export class ExportsController {
   }
 
   @Get('movements')
-  @Roles('ADMIN', 'CATALOG', 'PREPARATION')
+  @Roles('ADMIN', 'EMPLOYE')
   async movements(
     @Query() query: MovementsQueryDto,
     @Req() request: AdminRequest,
@@ -121,7 +121,7 @@ const author = (request: AdminRequest): Author => ({
   name: request.auth!.user.name,
 });
 
-@Roles('ADMIN', 'CATALOG')
+@Roles('ADMIN', 'EMPLOYE')
 @Controller('admin/imports')
 export class ImportsController {
   constructor(

@@ -1,6 +1,7 @@
 import { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { familyDefinitions } from '../src/attributes/definitions.js';
 import { validateAttributeValues } from '../src/attributes/validate-values.js';
+import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createClient, createUser } from './admin-helpers.js';
 import { resetCatalog } from './catalog-reset.js';
@@ -351,12 +352,16 @@ describe('Caractéristiques (e2e)', () => {
     });
   });
 
-  it('PREPARATION : 403 ; sans CSRF : 403', async () => {
-    const user = await createUser(prisma, 'PREPARATION');
+  it('EMPLOYE : même accès que ADMIN ; sans CSRF : 403 ; sans session : 401', async () => {
+    const user = await createUser(prisma, 'EMPLOYE');
     const client = await createClient(app);
     await client.login(user.email).expect(200);
-    await client.get(url()).expect(403);
-    await client.post(url()).send({ label: 'Test' }).expect(403);
+    await client.get(url()).expect(200);
+    await client
+      .post(url())
+      .send({ type: 'TEXT', level: 'PRODUCT', label: 'Employé' })
+      .expect(201);
     await admin.agent.post(url()).send({ label: 'Test' }).expect(403);
+    await request(app.getHttpServer()).get(url()).expect(401);
   });
 });

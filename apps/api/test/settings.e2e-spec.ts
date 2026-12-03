@@ -172,8 +172,8 @@ describe('Réglages de la boutique', () => {
     expect(log).toMatchObject({ entity: 'ShopSettings', entityId: 'shop' });
   });
 
-  it('seul ADMIN lit et modifie (les autres rôles : 403, sans session : 401)', async () => {
-    for (const role of ['CATALOG', 'PREPARATION', 'SUPPORT'] as const) {
+  it('seul ADMIN lit et modifie (EMPLOYE : 403, sans session : 401)', async () => {
+    for (const role of ['EMPLOYE'] as const) {
       const client = await createClient(app);
       await client.login((await createUser(prisma, role)).email).expect(200);
       await client.get('/api/admin/settings').expect(403);

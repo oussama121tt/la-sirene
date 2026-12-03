@@ -191,9 +191,11 @@ describe('Authentification admin (e2e)', () => {
   });
 
   it('répond 403 si le rôle n’est pas autorisé', async () => {
-    const support = await loggedIn((await createUser(prisma, 'SUPPORT')).email);
-    await support.get('/api/admin/test/any').expect(200);
-    await support.get('/api/admin/test/admins-only').expect(403);
+    const employee = await loggedIn(
+      (await createUser(prisma, 'EMPLOYE')).email,
+    );
+    await employee.get('/api/admin/test/any').expect(200);
+    await employee.get('/api/admin/test/admins-only').expect(403);
 
     const admin = await loggedIn((await createUser(prisma)).email);
     await admin.get('/api/admin/test/admins-only').expect(200);

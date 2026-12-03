@@ -1,13 +1,12 @@
 'use client';
 
-import { useAdmin } from '../auth-gate';
 import { ExportCards } from './export-cards';
 import { ImportSteps } from './import-steps';
 
 export function ImportExport() {
-  const { role } = useAdmin();
-  // L'import est réservé à ADMIN et CATALOG (l'API le vérifie).
-  const canImport = role === 'ADMIN' || role === 'CATALOG';
+  // Toute l'équipe (ADMIN et EMPLOYE) importe et exporte ; seuls les prix
+  // d'achat sont réservés à ADMIN (l'API le vérifie).
+  const canImport = true;
   return (
     <div data-wide className="space-y-4">
       <h1 className="text-title font-semibold">Import / Export</h1>

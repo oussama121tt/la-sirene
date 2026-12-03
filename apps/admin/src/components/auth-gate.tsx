@@ -20,7 +20,7 @@ export interface Admin {
   id: string;
   name: string;
   email: string;
-  role: 'ADMIN' | 'CATALOG' | 'PREPARATION' | 'SUPPORT';
+  role: 'ADMIN' | 'EMPLOYE';
 }
 
 const AdminContext = createContext<Admin | null>(null);
