@@ -34,7 +34,10 @@ jobs:
   verifier:
     name: Lint, types, tests, build et audit
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # L'installation de Chromium (sans cache) peut dépasser 15 minutes à elle
+    # seule selon la charge du réseau des runners GitHub : marge au-delà du
+    # temps observé avec le cache ajouté ci-dessous.
+    timeout-minutes: 30
 
     services:
       postgres:
@@ -114,6 +117,18 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+      # Le binaire Chromium (le téléchargement, pas les paquets système —
+      # les runners repartent de zéro à chaque fois, eux ne se mettent pas en
+      # cache) a déjà pris plus de 15 minutes sans cache, ce qui a fait
+      # échouer la CI par dépassement du délai : clé sur la version
+      # verrouillée de Playwright. --with-deps détecte le binaire déjà
+      # présent et ne retélécharge pas.
+      - name: Mettre en cache le binaire Chromium de Playwright
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
 
       - name: Installer Chromium pour Playwright
         run: pnpm --filter admin exec playwright install --with-deps chromium
