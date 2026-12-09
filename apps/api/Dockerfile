@@ -43,10 +43,13 @@ COPY packages/ui/package.json packages/ui/package.json
 RUN pnpm install --frozen-lockfile --prod --filter api
 
 FROM node:24-alpine AS runtime
-RUN apk add --no-cache curl && corepack enable
+RUN apk add --no-cache curl
 WORKDIR /app
 ENV NODE_ENV=production
 RUN addgroup -S lasirene && adduser -S lasirene -G lasirene
+# npm (donc son node-tar) ne sert jamais ici : seul "node dist/main.js"
+# tourne. On l'enlève plutôt que d'attendre un correctif de l'image de base.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 COPY --from=build /app/apps/api/dist ./dist
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=prod-deps /app/apps/api/node_modules ./apps/api/node_modules

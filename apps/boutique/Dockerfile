@@ -32,6 +32,8 @@ RUN apk add --no-cache curl
 WORKDIR /app
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 NEXT_TELEMETRY_DISABLED=1
 RUN addgroup -S lasirene && adduser -S lasirene -G lasirene
+# npm (donc son node-tar) ne sert jamais ici : seul "node server.js" tourne.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 COPY --from=build /app/apps/boutique/.next/standalone ./
 COPY --from=build /app/apps/boutique/.next/static ./apps/boutique/.next/static
 COPY --from=build /app/apps/boutique/public ./apps/boutique/public
