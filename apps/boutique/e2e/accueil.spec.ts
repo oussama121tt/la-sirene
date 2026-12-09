@@ -18,7 +18,7 @@ test.describe('page d’accueil', () => {
     });
     await expect(search).toBeVisible();
     await expect(search).toContainText('Rechercher une canne, une turlutte…');
-    // 2. La bannière : du texte, aucune image.
+    // 2. La bannière : du texte (sans photo en base, le dégradé seul).
     const banner = page.getByRole('region', {
       name: 'Tout pour la pêche en mer',
     });

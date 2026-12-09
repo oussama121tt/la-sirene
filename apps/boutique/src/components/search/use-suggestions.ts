@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { SuggestData } from '../../lib/api/types';
+import { withSameOriginMedia } from '../../lib/media';
 
 /** Deux caractères au minimum, 200 ms après la dernière frappe. */
 export const MIN_CHARS = 2;
@@ -39,7 +40,9 @@ export function useSuggestions(query: string): SuggestState {
           { signal: controller.signal },
         );
         if (!response.ok) throw new Error('suggestions indisponibles');
-        const data = (await response.json()) as SuggestData;
+        const data = withSameOriginMedia(
+          (await response.json()) as SuggestData,
+        );
         if (!controller.signal.aborted) setState({ status: 'ready', data });
       } catch {
         if (!controller.signal.aborted)

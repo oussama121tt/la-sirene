@@ -52,7 +52,10 @@ export function productJsonLd(product: ProductData, path: string) {
     description: product.shortDescription ?? product.seo.description,
     url: absoluteUrl(path),
     ...(product.images.length
-      ? { image: product.images.map((image) => image.urls['1600']) }
+      ? {
+          // Adresses complètes : les moteurs ne connaissent pas la page.
+          image: product.images.map((image) => absoluteUrl(image.urls['1600'])),
+        }
       : {}),
     ...(product.brand
       ? { brand: { '@type': 'Brand', name: product.brand.name } }

@@ -1,4 +1,5 @@
 import { buttonVariants } from '@la-sirene/ui/button';
+import { cn } from '@la-sirene/ui/cn';
 import Link from 'next/link';
 import type { HomeData } from '../../lib/api/types';
 import { phoneDisplay, phoneHref } from '../../lib/shop';
@@ -7,31 +8,65 @@ import { HorizontalScroller } from '../catalogue/HorizontalScroller';
 import { ProductCard, ProductImagePlaceholder } from '../catalogue/ProductCard';
 import { SectionHeader } from '../catalogue/SectionHeader';
 import { HomeSearchButton } from '../search/home-search-button';
+import { HeroSlides } from './hero-banner';
 
 const LINK =
   'rounded-ui focus-visible:ring-2 focus-visible:ring-brand-teal focus-visible:ring-offset-2';
 
+/** Sur ordinateur, l'en-tête a déjà son champ : celui-ci ferait doublon. */
 export function SearchBox() {
-  return <HomeSearchButton />;
+  return (
+    <div className="lg:hidden">
+      <HomeSearchButton />
+    </div>
+  );
 }
 
-/** Du texte seulement : affichée sans attendre le moindre fichier. */
-export function Banner() {
+type HeroPhoto = NonNullable<HomeData['hero']>[number];
+
+/**
+ * Le texte s'affiche sans attendre ; avec des photos, elles défilent derrière.
+ * Sans photo, le dégradé de la marque.
+ */
+export function Banner({ photos = [] }: { photos?: HeroPhoto[] }) {
+  const hasPhotos = photos.length > 0;
   return (
     <section
       aria-labelledby="banniere-titre"
-      className="overflow-hidden rounded-ui bg-gradient-brand-text text-white"
+      className={cn(
+        'relative overflow-hidden rounded-ui bg-gradient-brand-text text-white',
+        // Avec des photos : d'un bord à l'autre de l'écran, sans arrondi.
+        hasPhotos && 'hero-banner mx-[calc(50%-50cqw)] rounded-none',
+      )}
     >
-      <div className="px-4 py-8 text-center sm:py-12">
-        <h1
-          id="banniere-titre"
-          className="font-display text-hero font-semibold"
+      {hasPhotos && <HeroSlides photos={photos} />}
+      <div
+        className={cn(
+          'relative px-4 py-8 text-center sm:py-12',
+          hasPhotos && 'py-12 sm:py-16 lg:py-20',
+        )}
+      >
+        {/*
+         * Panneau opaque, pas le voile de la photo : le contraste du texte
+         * ne doit pas dépendre de la photo choisie par l'admin.
+         */}
+        <div
+          className={cn(
+            'inline-block',
+            hasPhotos &&
+              'rounded-ui bg-brand-navy/80 px-6 py-5 backdrop-blur-sm',
+          )}
         >
-          Tout pour la pêche en mer
-        </h1>
-        <p className="mt-2 text-lg">
-          Livraison partout en Tunisie · Paiement à la livraison
-        </p>
+          <h1
+            id="banniere-titre"
+            className="font-display text-hero font-semibold"
+          >
+            Tout pour la pêche en mer
+          </h1>
+          <p className="mt-2 text-lg">
+            Livraison partout en Tunisie · Paiement à la livraison
+          </p>
+        </div>
         <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
           <Link
             prefetch={false}
@@ -49,30 +84,42 @@ export function Banner() {
         </div>
       </div>
       {/* Décoratif : le dégradé complet, avec son cyan, n'a pas de texte. */}
-      <div aria-hidden="true" className="h-1.5 bg-gradient-brand" />
+      <div aria-hidden="true" className="relative h-1.5 bg-gradient-brand" />
     </section>
   );
 }
 
-function Techniques({ data }: { data: HomeData['techniques'] }) {
+function Techniques({
+  data,
+  priorityFirst = true,
+}: {
+  data: HomeData['techniques'];
+  priorityFirst?: boolean;
+}) {
   if (!data.length) {
     return null;
   }
   return (
     <div id="techniques" className="scroll-mt-4">
-      <HorizontalScroller title="Nos techniques" ariaLabel="Nos techniques">
+      <HorizontalScroller
+        title="Nos techniques"
+        ariaLabel="Nos techniques"
+        arrowGutter
+      >
         {data.map((technique, index) => (
           <li key={technique.slug}>
             <Link
               prefetch={false}
               href={`/categorie/${technique.slug}`}
-              className={`${LINK} flex min-h-11 flex-col items-center gap-2 py-1 text-center font-semibold text-brand-navy`}
+              className={`${LINK} flex min-h-11 flex-col items-center gap-2 py-1 text-center md:pt-3 lg:pt-4 font-semibold text-brand-navy`}
             >
               <CategoryImage
                 image={technique.image}
                 name={technique.name}
+                // 96 px sur téléphone, plus grand sur tablette et ordinateur.
+                className="md:size-32 lg:size-40"
                 // La première image visible de la page.
-                priority={index === 0}
+                priority={priorityFirst && index === 0}
               />
               <span data-name className="wrap-anywhere">
                 {technique.name}
@@ -230,8 +277,12 @@ export function HomeSections({
   return (
     <div className="space-y-10">
       <SearchBox />
-      <Banner />
-      <Techniques data={data.techniques} />
+      <Banner photos={data.hero} />
+      <Techniques
+        data={data.techniques}
+        // Avec des photos, la bannière est la première image visible.
+        priorityFirst={!data.hero?.length}
+      />
       {/* Sans promotion, la section n'existe pas. */}
       {data.promotions.length > 0 && (
         <HorizontalScroller

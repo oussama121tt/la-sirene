@@ -38,7 +38,12 @@ function Row({
       <CategoryImage
         image={entry.imageUrl}
         name={entry.name}
-        className={child ? 'size-10 p-[2px]' : 'size-14 p-[2px]'}
+        // Plus grandes sur ordinateur ; inchangées sur téléphone.
+        className={
+          child
+            ? 'size-10 p-[2px] lg:size-14'
+            : 'size-14 p-[2px] lg:size-20'
+        }
       />
       <span className="min-w-0 flex-1">
         <span
@@ -87,6 +92,8 @@ export default async function Page() {
                   <CategoryImage
                     image={technique.imageUrl}
                     name={technique.name}
+                    // 96 px sur téléphone, comme à l'accueil sur tablette et ordinateur.
+                    className="md:size-32 lg:size-40"
                     priority={index === 0}
                   />
                   <span data-name className="wrap-anywhere">
