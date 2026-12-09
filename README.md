@@ -95,6 +95,91 @@ Le projet n'envoie pas de télémétrie.
 - **Prisma** : désactivée dans `apps/api/prisma.config.ts`.
 - **Meilisearch** : `MEILI_NO_ANALYTICS` dans `docker-compose.yml` et la CI.
 
+## Production (cloud-native)
+
+`docker-compose.prod.yml` démarre une pile complète, sans état propre à une
+instance : Postgres, Meilisearch, Valkey (limitation de débit partagée),
+MinIO (stockage S3 des images), Mailpit, une migration à usage unique, deux
+répliques de l'API, le processus de tâches de fond, deux répliques de la
+boutique, l'administration, et Caddy en répartiteur (TLS automatique par
+domaine).
+
+```sh
+mkdir -p secrets
+# voir secrets/README.md : un fichier par secret, une seule ligne
+cp .env.prod.example .env.prod   # puis adapter les domaines
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+```
+
+Points clés :
+
+- **Stockage** : `STORAGE_DRIVER=s3` bascule `StorageService` sur
+  `S3StorageService` (`apps/api/src/media/s3-storage.service.ts`), qui parle
+  à MinIO (ou tout S3 compatible) au lieu du disque local. Les images sont
+  toujours servies à `/media/<dossier>/<fichier>` : seul ce qu'il y a
+  derrière cette adresse change (`apps/api/src/media/register-media.ts`
+  bascule entre fichiers statiques et relais dynamique). Migration d'une
+  installation existante : lancer `pnpm --filter api run media:migrate-s3`
+  une fois (compare par clé, ne retransmet jamais un fichier déjà présent).
+- **Limitation de débit** : sans `VALKEY_URL`, le compteur reste en mémoire,
+  donc propre à chaque réplique de l'API — correct avec une seule instance
+  seulement. Avec `VALKEY_URL` (mis par `docker-compose.prod.yml`), le
+  compteur est partagé entre toutes les répliques via
+  `@nest-lab/throttler-storage-redis`.
+- **Cache de la boutique (ISR Next.js)** : **écart assumé**, documenté ici
+  plutôt qu'improvisé. Un cache Next partagé (un « cacheHandler » personnalisé
+  posé sur Valkey) n'a pas été posé : son contrat interne (format exact des
+  entrées, clés, génération « stale-while-revalidate ») n'est pas assez
+  stable d'une version de Next à l'autre pour l'écrire sans risque de
+  corruption silencieuse en production, dans le temps disponible pour cette
+  session. À la place, `BOUTIQUE_INTERNAL_URLS` (liste d'adresses, une par
+  réplique) fait que `CacheInvalidationService` prévient **chacune** des
+  répliques après un changement (prix, stock, catégorie, réglages, photos) :
+  chaque réplique garde son propre cache ISR, mais toutes se régénèrent au
+  même moment. Limite connue : juste après le déploiement d'une nouvelle
+  réplique (ou son redémarrage), son cache est froid jusqu'au prochain
+  changement ou à la première visite de chaque page.
+- **Tâches de fond (pg-boss)** : déjà sûr à plusieurs instances sans rien
+  changer — pg-boss verrouille les tâches au niveau de Postgres
+  (`SKIP LOCKED`), ce qui reste correct quel que soit le nombre de processus
+  `worker` démarrés.
+- **Santé** : `/api/health/live` (le processus répond, sans dépendance — sonde
+  de redémarrage) et `/api/health/ready` (base, recherche, stockage et,
+  si configuré, Valkey — sonde avant de recevoir du trafic). `/api/health`
+  reste tel quel (compatibilité).
+- **Arrêt propre** : déjà en place (`app.enableShutdownHooks()`), API comme
+  processus de tâches de fond — un SIGTERM laisse les requêtes et tâches en
+  cours se terminer avant de fermer la base.
+- **Journaux** : JSON (pino, `nestjs-pino`), un identifiant de requête par
+  appel (en-tête `X-Request-Id`, repris s'il existe déjà), cookies/jetons/mots
+  de passe toujours masqués. Niveau : `LOG_LEVEL` (`silent` pendant les tests).
+- **`TRUST_PROXY`** : à `true` seulement derrière Caddy/nginx (déjà le cas
+  dans `docker-compose.prod.yml`) — sinon un en-tête `X-Forwarded-For` forgé
+  tromperait la limitation de débit par IP.
+- **Secrets** : toute variable sensible accepte aussi `<NOM>_FILE` (chemin
+  d'un fichier, convention Docker/Kubernetes) — voir `secrets/README.md`.
+- **Images** : chaque application a son propre `Dockerfile` (construction en
+  plusieurs étapes, utilisateur non-root, `HEALTHCHECK`). Boutique et
+  administration utilisent la sortie `standalone` de Next.js.
+- **CI** : en plus de `pnpm verify`, un travail (`images`) construit les trois
+  images et les passe à Trivy (failles hautes/critiques, échoue la CI), puis
+  démarre la pile de production (`docker-compose.prod.yml`, secrets fictifs)
+  et attend que les sondes `/api/health/ready`, boutique et administration
+  répondent, directement (sans Caddy : les domaines ne sont pas publics en
+  CI, le HTTPS automatique n'a rien à y faire) ; le `Caddyfile` est seulement
+  validé syntaxiquement (`caddy validate`).
+
+Écarts et limites connus (voir aussi ci-dessus) :
+
+- Le relais d'images de la boutique (`/media/[dossier]/[fichier]`) appelle une
+  seule instance de l'API (`API_INTERNAL_URL`), pas les deux : en cas de panne
+  de cette instance précise, les photos ne s'affichent plus le temps que
+  Docker la redémarre, même si la seconde répond. Un répartiteur interne
+  dédié réglerait cela ; non fait, pour rester dans le temps imparti.
+- `docker-compose.prod.yml` sert à vérifier la pile localement ou sur une
+  seule machine ; un vrai déploiement (plusieurs machines, sauvegardes,
+  rotation des secrets, domaines réels) reste à concevoir à part.
+
 ## À faire avant la mise en ligne
 
 - Remplacer le numéro factice dans `apps/boutique/src/lib/shop.ts`.
