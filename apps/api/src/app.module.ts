@@ -1,3 +1,4 @@
+import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
@@ -17,6 +18,7 @@ import { EmailModule } from './email/email.module.js';
 import { ExcelModule } from './excel/excel.module.js';
 import { JobsModule } from './jobs/jobs.module.js';
 import { HealthModule } from './health/health.module.js';
+import { AppLoggingModule } from './logging/logging.module.js';
 import { MediaModule } from './media/media.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ProductsModule } from './products/products.module.js';
@@ -33,16 +35,25 @@ import { SearchModule } from './search/search.module.js';
       // Les tests ne lisent jamais le .env de développement.
       envFilePath: process.env.NODE_ENV === 'test' ? '.env.test' : '.env',
     }),
+    AppLoggingModule,
     ThrottlerModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (config: ConfigService<Env, true>) => ({
-        throttlers: [
-          {
-            limit: config.get('THROTTLE_LIMIT', { infer: true }),
-            ttl: config.get('THROTTLE_TTL_MS', { infer: true }),
-          },
-        ],
-      }),
+      useFactory: (config: ConfigService<Env, true>) => {
+        const valkeyUrl = config.get('VALKEY_URL', { infer: true });
+        return {
+          throttlers: [
+            {
+              limit: config.get('THROTTLE_LIMIT', { infer: true }),
+              ttl: config.get('THROTTLE_TTL_MS', { infer: true }),
+            },
+          ],
+          // Sans Valkey : stockage en mémoire, par instance seulement (voir
+          // README — à n'utiliser qu'avec une seule instance de l'API).
+          storage: valkeyUrl
+            ? new ThrottlerStorageRedisService(valkeyUrl)
+            : undefined,
+        };
+      },
     }),
     PrismaModule,
     CacheInvalidationModule,
