@@ -11,8 +11,37 @@ import {
   validateSync,
   ValidateBy,
 } from 'class-validator';
+import { readFileSync } from 'node:fs';
 import { isIP } from 'node:net';
 import { resolve, sep } from 'node:path';
+
+/**
+ * Secrets acceptés aussi sous la forme « NOM_FILE » (chemin d'un fichier) :
+ * convention Docker/Kubernetes, pour ne jamais écrire le secret dans
+ * l'environnement du conteneur. Le fichier l'emporte s'il est présent.
+ */
+const FILE_SECRETS = [
+  'DATABASE_URL',
+  'MEILI_API_KEY',
+  'REVALIDATE_SECRET',
+  'SMTP_PASSWORD',
+  'S3_ACCESS_KEY_ID',
+  'S3_SECRET_ACCESS_KEY',
+  'VALKEY_URL',
+] as const;
+
+export function resolveFileSecrets(
+  config: Record<string, unknown>,
+): Record<string, unknown> {
+  const values = { ...config };
+  for (const name of FILE_SECRETS) {
+    const path = values[`${name}_FILE`];
+    if (typeof path === 'string' && path.trim() !== '') {
+      values[name] = readFileSync(path, 'utf8').trim();
+    }
+  }
+  return values;
+}
 
 export function parseOrigins(value: string): string[] {
   return value.split(',').map((origin) => origin.trim());
@@ -126,6 +155,68 @@ export class Env {
   )
   BOUTIQUE_INTERNAL_URL: string;
 
+  /**
+   * Facultatif : plusieurs instances de la boutique (une par réplique), pour
+   * que chacune régénère son propre cache ISR après un changement. Sans
+   * cette variable, seule BOUTIQUE_INTERNAL_URL est prévenue.
+   */
+  @IsOptional()
+  @Check(
+    'origins',
+    (v) => parseOrigins(v).every(isOrigin),
+    'doit être une liste d’URL séparées par des virgules',
+  )
+  BOUTIQUE_INTERNAL_URLS?: string;
+
+  // Stockage des images : disque local (défaut, dev) ou S3 (MinIO, prod).
+  @IsIn(['local', 's3'], { message: 'doit valoir local ou s3' })
+  STORAGE_DRIVER: 'local' | 's3' = 'local';
+
+  @IsOptional()
+  @Check(
+    'httpUrl',
+    (v) => ['http:', 'https:'].includes(URL.parse(v)?.protocol ?? ''),
+    'doit être une URL http(s)',
+  )
+  S3_ENDPOINT?: string;
+
+  @IsOptional()
+  @IsString()
+  S3_REGION?: string = 'us-east-1';
+
+  @IsOptional()
+  @Matches(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/, {
+    message: 'doit être un nom de compartiment S3 valide',
+  })
+  S3_BUCKET?: string;
+
+  @IsOptional()
+  @IsString()
+  S3_ACCESS_KEY_ID?: string;
+
+  @IsOptional()
+  @IsString()
+  S3_SECRET_ACCESS_KEY?: string;
+
+  // MinIO (et la plupart des S3 compatibles hors AWS) : style à chemin.
+  @Transform(({ value }) => value === true || value === 'true')
+  S3_FORCE_PATH_STYLE: boolean = true;
+
+  // Limitation de débit partagée (Valkey/Redis). Absente : stockage en
+  // mémoire, qui ne protège qu'une seule instance (voir README).
+  @IsOptional()
+  @Matches(/^rediss?:\/\/.+/, { message: 'doit être une URL redis(s)://' })
+  VALKEY_URL?: string;
+
+  // Confiance aux en-têtes X-Forwarded-* : seulement derrière le proxy prévu.
+  @Transform(({ value }) => value === true || value === 'true')
+  TRUST_PROXY: boolean = false;
+
+  @IsIn(['fatal', 'error', 'warn', 'info', 'debug', 'trace'], {
+    message: 'doit être fatal, error, warn, info, debug ou trace',
+  })
+  LOG_LEVEL: string = 'info';
+
   @IsString({ message: 'est obligatoire' })
   @MinLength(32, { message: 'doit contenir au moins 32 caractères' })
   REVALIDATE_SECRET: string;
@@ -210,7 +301,8 @@ export class Env {
   ADMIN_IP_THROTTLE_LIMIT: number = 1500;
 }
 
-export function validateEnv(config: Record<string, unknown>): Env {
+export function validateEnv(rawConfig: Record<string, unknown>): Env {
+  const config = resolveFileSecrets(rawConfig);
   const values = { ...config };
   // Les workflows/tests hérités peuvent créer .env.test eux-mêmes. Leurs
   // seules valeurs absentes reçoivent des URL locales et un secret jetable.
@@ -221,6 +313,15 @@ export function validateEnv(config: Record<string, unknown>): Env {
   }
   const env = plainToInstance(Env, values);
   const errors = validateSync(env);
+  if (env.STORAGE_DRIVER === 's3') {
+    for (const name of ['S3_ENDPOINT', 'S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'] as const) {
+      if (!env[name]) {
+        throw new Error(
+          `Configuration invalide, l'API refuse de démarrer : ${name} est obligatoire avec STORAGE_DRIVER=s3.`,
+        );
+      }
+    }
+  }
   if (errors.length > 0) {
     // On ne cite jamais les valeurs reçues : elles peuvent être secrètes.
     const lines = errors.map((error) => {
