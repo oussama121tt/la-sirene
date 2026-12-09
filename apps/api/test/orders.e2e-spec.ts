@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { NestFastifyApplication } from '@nestjs/platform-fastify';
 import request from 'supertest';
+import { Prisma } from '../src/generated/prisma/client.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { resetCatalog } from './catalog-reset.js';
 import { createTestApp } from './create-test-app.js';
@@ -144,6 +145,8 @@ describe('Commande (e2e)', () => {
       delivery,
       email: 'client@exemple.com',
     };
+    // Compte avant, pas après : rien ne vide emailLog entre les tests.
+    const before = await prisma.emailLog.count({ where: { template: 'commande-recue' } });
 
     const first = await create(body);
     const second = await create(body);
@@ -151,9 +154,8 @@ describe('Commande (e2e)', () => {
     expect(first.status).toBe(201);
     expect(second.status).toBe(201);
     expect(await prisma.order.count()).toBe(1);
-    expect(await prisma.emailLog.count({ where: { template: 'commande-recue' } })).toBe(
-      1,
-    );
+    const after = await prisma.emailLog.count({ where: { template: 'commande-recue' } });
+    expect(after - before).toBe(1);
   });
 
   it('deux envois simultanés avec la même clé ne créent qu’une commande', async () => {
@@ -241,6 +243,37 @@ describe('Commande (e2e)', () => {
       couponCode: 'INCONNU',
     });
     expect(bad.status).toBe(400);
+  });
+
+  it('calcule les frais de livraison après la remise, comme le récapitulatif affiché', async () => {
+    const variantId = await variant(5, '100.000');
+    await prisma.coupon.create({
+      data: { code: 'SOUS100', type: 'AMOUNT', value: '20' },
+    });
+    await prisma.shopSettings.upsert({
+      where: { id: 'shop' },
+      create: { id: 'shop', defaultFee: '7.000', freeAbove: '90.000' },
+      update: {
+        defaultFee: '7.000',
+        freeAbove: '90.000',
+        feePerGovernorate: Prisma.JsonNull,
+      },
+    });
+    try {
+      // Sous-total 100 (gratuit), mais 100 - 20 = 80 (sous le seuil) :
+      // les frais doivent être calculés sur l'après-remise, pas sur 100.
+      const response = await create({
+        clientRequestId: randomUUID(),
+        items: [{ variantId, quantity: 1 }],
+        delivery,
+        couponCode: 'SOUS100',
+      });
+      expect(response.status).toBe(201);
+      // 100 - 20 + 7 = 87.000
+      expect(response.body.total).toBe('87.000');
+    } finally {
+      await prisma.shopSettings.deleteMany();
+    }
   });
 
   it('un code à usage unique utilisé deux fois en parallèle ne réussit qu’une fois', async () => {

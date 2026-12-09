@@ -62,7 +62,11 @@ export const BOUTIQUE_ROUTES: PageRoute[] = [
   { path: '/panier', heading: 'Panier' },
   { path: '/commande/livraison', heading: 'Livraison' },
   { path: '/commande/recapitulatif', heading: 'Récapitulatif' },
-  { path: '/commande/confirmation', heading: 'Commande enregistrée' },
+  {
+    path: '/commande/confirmation/[numero]',
+    url: '/commande/confirmation/LS-2026-000000',
+    heading: 'Commande enregistrée',
+  },
   { path: '/compte', heading: 'Compte' },
   { path: '/livraison-paiement', heading: 'Livraison et paiement' },
   { path: '/contact', heading: 'Contact' },

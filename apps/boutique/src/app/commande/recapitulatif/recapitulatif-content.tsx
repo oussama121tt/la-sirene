@@ -81,6 +81,18 @@ export function RecapitulatifContent() {
     return <GoTo href="/panier" label="Votre panier est vide." />;
   }
   if (!priced) {
+    if (error) {
+      return (
+        <div className="space-y-3 rounded-ui border border-line bg-white p-4">
+          <p role="alert" className="text-sm font-medium text-brand-orange-dark">
+            {error}
+          </p>
+          <Link href="/panier" className={buttonVariants({})}>
+            Retour au panier
+          </Link>
+        </div>
+      );
+    }
     return (
       <div
         aria-busy="true"
@@ -115,7 +127,7 @@ export function RecapitulatifContent() {
     });
     clearCheckoutDraft();
     clear();
-    router.push('/commande/confirmation');
+    router.push(`/commande/confirmation/${encodeURIComponent(result.order.orderNumber)}`);
   }
 
   return (

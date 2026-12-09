@@ -121,16 +121,20 @@ export class OrdersService {
         coupon = result.coupon;
       }
 
+      const afterDiscount = subtotal.sub(discount ?? 0);
       const settings = await tx.shopSettings.findUnique({
         where: { id: 'shop' },
         select: { defaultFee: true, freeAbove: true, feePerGovernorate: true },
       });
+      // Même base que /api/cart/price (après remise) : sinon, un code promo
+      // qui fait franchir le seuil de gratuité donnerait un total différent
+      // de celui montré au récapitulatif.
       const deliveryFee = deliveryFeeFor(
         settings,
         dto.delivery.governorate,
-        subtotal,
+        afterDiscount,
       );
-      const total = subtotal.sub(discount ?? 0).add(deliveryFee);
+      const total = afterDiscount.add(deliveryFee);
 
       // Toujours le même ordre (celui des lignes déjà triées par
       // priceItems) : jamais d'interblocage entre deux commandes qui
