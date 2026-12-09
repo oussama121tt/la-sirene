@@ -135,3 +135,113 @@ jobs:
 
       - name: Audit des dépendances (failles hautes ou critiques)
         run: pnpm audit --audit-level high
+
+  images:
+    name: Images de production, Trivy et pile complète
+    needs: verifier
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      SITE_DOMAIN: site.ci.test
+      ADMIN_DOMAIN: admin.ci.test
+      API_DOMAIN: api.ci.test
+      S3_BUCKET: la-sirene-media
+      S3_ACCESS_KEY_ID: ci_access_key_factice
+      POSTGRES_USER: ci
+      POSTGRES_DB: peche
+
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Construire le répartiteur
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v4.4.1
+
+      - name: Construire l'image de l'API
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          tags: la-sirene-api:ci
+          load: true
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+
+      - name: Construire l'image de la boutique
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/boutique/Dockerfile
+          tags: la-sirene-boutique:ci
+          load: true
+          build-args: |
+            NEXT_PUBLIC_API_URL=https://api.ci.test
+            SITE_URL=https://site.ci.test
+          cache-from: type=gha,scope=boutique
+          cache-to: type=gha,mode=max,scope=boutique
+
+      - name: Construire l'image de l'administration
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/admin/Dockerfile
+          tags: la-sirene-admin:ci
+          load: true
+          build-args: |
+            NEXT_PUBLIC_API_URL=https://api.ci.test
+          cache-from: type=gha,scope=admin
+          cache-to: type=gha,mode=max,scope=admin
+
+      - name: Analyse Trivy (failles hautes ou critiques)
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        with:
+          image-ref: la-sirene-api:ci,la-sirene-boutique:ci,la-sirene-admin:ci
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          ignore-unfixed: true
+
+      - name: Valider le Caddyfile
+        run: |
+          docker run --rm -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile
+
+      - name: Secrets factices pour la pile de production
+        run: |
+          mkdir -p secrets
+          echo -n "postgresql://ci:ci_valeur_factice@postgres:5432/peche" > secrets/database_url
+          echo -n "ci_valeur_factice" > secrets/postgres_password
+          echo -n "ci_valeur_factice_meilisearch_min16" > secrets/meili_master_key
+          echo -n "ci_valeur_factice_minio_min8" > secrets/s3_secret_access_key
+          echo -n "ci_valeur_factice_revalidate_secret_0123456789" > secrets/revalidate_secret
+
+      - name: Démarrer la pile de production (sans Caddy, domaines non publics en CI)
+        run: |
+          docker compose -f docker-compose.prod.yml up -d \
+            postgres meilisearch valkey minio mailpit migrate \
+            api-1 api-2 worker boutique-1 boutique-2 admin
+
+      - name: Attendre les sondes de disponibilité
+        run: |
+          for port in 3001 3000 3002; do
+            for i in $(seq 1 30); do
+              if curl -fsS "http://127.0.0.1:${port}/" > /dev/null 2>&1 \
+                || curl -fsS "http://127.0.0.1:${port}/api/health/ready" > /dev/null 2>&1; then
+                echo "port ${port} : prêt"
+                break
+              fi
+              if [ "$i" = 30 ]; then
+                echo "::error::port ${port} jamais devenu disponible"
+                docker compose -f docker-compose.prod.yml logs
+                exit 1
+              fi
+              sleep 2
+            done
+          done
+          curl -fsS http://127.0.0.1:3001/api/health/ready
+
+      - name: Arrêter la pile
+        if: always()
+        run: docker compose -f docker-compose.prod.yml down
