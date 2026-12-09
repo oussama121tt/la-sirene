@@ -4,6 +4,7 @@ import { ImagesService } from '../media/images.service.js';
 import { publicImage, publicStatus } from '../public-catalog/card.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { evaluateCoupon } from '../orders/coupon.js';
+import { deliveryFeeFor } from '../orders/delivery-fee.js';
 import type { CartLineDto } from './cart.dto.js';
 
 const variantWithProduct = {
@@ -34,7 +35,10 @@ type VariantRow = Prisma.ProductVariantGetPayload<{
   select: typeof variantWithProduct;
 }>;
 /** Un client Prisma normal, ou la transaction en cours (OrdersService). */
-export type Queryable = Pick<PrismaService, 'productVariant' | 'coupon'>;
+export type Queryable = Pick<
+  PrismaService,
+  'productVariant' | 'coupon' | 'shopSettings'
+>;
 
 // Même forme que CartLine côté boutique (src/components/commande/types.ts) :
 // un article qu'on ne peut plus vendre reste affiché, en rupture (maxQuantity
@@ -58,7 +62,9 @@ export interface PricedCartTotals {
   subtotal: string;
   discount?: string | null;
   couponCode?: string | null;
-  deliveryFee: null;
+  // null si le gouvernorat n'a pas encore été indiqué (page panier, avant
+  // la livraison) : seule la page de livraison connaît le vrai montant.
+  deliveryFee: string | null;
   total: string;
 }
 
@@ -114,6 +120,7 @@ export async function priceItems(
   images: ImagesService,
   items: CartLineDto[],
   couponCode?: string,
+  governorate?: string,
 ): Promise<PricedCart> {
   // Une seule ligne par variante : la dernière quantité demandée gagne.
   const requested = new Map(items.map((item) => [item.variantId, item.quantity]));
@@ -151,14 +158,23 @@ export async function priceItems(
       couponError = result.message;
     }
   }
-  const total = money(discount ? subtotal.sub(discount) : subtotal);
+  const afterDiscount = discount ? subtotal.sub(discount) : subtotal;
+  let deliveryFee: Prisma.Decimal | null = null;
+  if (governorate) {
+    const settings = await client.shopSettings.findUnique({
+      where: { id: 'shop' },
+      select: { defaultFee: true, freeAbove: true, feePerGovernorate: true },
+    });
+    deliveryFee = deliveryFeeFor(settings, governorate, afterDiscount);
+  }
+  const total = money(deliveryFee ? afterDiscount.add(deliveryFee) : afterDiscount);
   return {
     items: results,
     totals: {
       subtotal: money(subtotal),
       discount: discount ? money(discount) : null,
       couponCode: appliedCode,
-      deliveryFee: null,
+      deliveryFee: deliveryFee ? money(deliveryFee) : null,
       total,
     },
     unknownIds,
@@ -174,7 +190,11 @@ export class CartService {
     private readonly images: ImagesService,
   ) {}
 
-  price(items: CartLineDto[], couponCode?: string): Promise<PricedCart> {
-    return priceItems(this.prisma, this.images, items, couponCode);
+  price(
+    items: CartLineDto[],
+    couponCode?: string,
+    governorate?: string,
+  ): Promise<PricedCart> {
+    return priceItems(this.prisma, this.images, items, couponCode, governorate);
   }
 }

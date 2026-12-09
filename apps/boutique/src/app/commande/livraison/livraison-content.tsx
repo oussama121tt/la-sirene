@@ -3,7 +3,7 @@
 import { buttonVariants } from '@la-sirene/ui/button';
 import { Input } from '@la-sirene/ui/input';
 import Link from 'next/link';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCart } from '../../../components/cart-provider';
 import {
@@ -15,14 +15,26 @@ import {
   ensureClientRequestId,
   loadCheckoutDraft,
   saveCheckoutDraft,
+  type CheckoutDraft,
 } from '../../../lib/commande/checkout-storage';
 
 export function LivraisonContent() {
   const router = useRouter();
   const { items, status } = useCart();
-  const draft = useRef(loadCheckoutDraft());
-  const [email, setEmail] = useState(draft.current?.email ?? '');
+  // null jusqu'à l'effet qui suit l'hydratation : le serveur n'a pas accès
+  // à sessionStorage, et lire pendant le rendu désynchroniserait le premier
+  // rendu client de celui du serveur.
+  const [draft, setDraft] = useState<CheckoutDraft | null>(null);
+  const [email, setEmail] = useState('');
   const emailId = useId();
+
+  useEffect(() => {
+    const existing = loadCheckoutDraft();
+    if (existing) {
+      setDraft(existing);
+      setEmail(existing.email ?? '');
+    }
+  }, []);
 
   // Jamais de redirection automatique : une page ouverte directement (lien
   // partagé, retour arrière) reste utilisable plutôt que de surprendre.
@@ -68,7 +80,8 @@ export function LivraisonContent() {
       </div>
 
       <DeliveryForm
-        initialValues={draft.current?.delivery}
+        key={draft ? 'rempli' : 'vide'}
+        initialValues={draft?.delivery}
         onSubmit={handleSubmit}
         submitLabel="Continuer"
       />

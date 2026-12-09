@@ -3,15 +3,17 @@
 import { Button, buttonVariants } from '@la-sirene/ui/button';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useCart } from '../../../components/cart-provider';
 import { OrderRecap } from '../../../components/commande/OrderRecap';
 import { PaymentMethod } from '../../../components/commande/PaymentMethod';
+import { priceCart, type PricedCart } from '../../../lib/commande/cart-api';
 import { placeOrder } from '../../../lib/commande/order-api';
 import {
   clearCheckoutDraft,
   loadCheckoutDraft,
   savePlacedOrderReceipt,
+  type CheckoutDraft,
 } from '../../../lib/commande/checkout-storage';
 
 function GoTo({ href, label }: { href: string; label: string }) {
@@ -27,15 +29,47 @@ function GoTo({ href, label }: { href: string; label: string }) {
 
 export function RecapitulatifContent() {
   const router = useRouter();
-  const { items, priced, couponCode, clear } = useCart();
-  const draft = useRef(loadCheckoutDraft());
+  const { items, couponCode, clear } = useCart();
+  // null jusqu'à l'effet qui suit l'hydratation (voir livraison-content.tsx) ;
+  // undefined une fois lu s'il n'y a aucune adresse enregistrée.
+  const [draft, setDraft] = useState<CheckoutDraft | null | undefined>(null);
+  // Prix avec le vrai frais de livraison (le panier, lui, ne connaît pas
+  // encore le gouvernorat) : recalculé ici dès que l'adresse est connue.
+  const [priced, setPriced] = useState<PricedCart | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    setDraft(loadCheckoutDraft() ?? undefined);
+  }, []);
+
+  useEffect(() => {
+    if (!draft || items.length === 0) return;
+    let cancelled = false;
+    priceCart(items, couponCode ?? undefined, draft.delivery.governorate)
+      .then((result) => {
+        if (!cancelled) setPriced(result);
+      })
+      .catch(() => {
+        if (!cancelled) setError('Le récapitulatif n’a pas pu être calculé.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [draft, items, couponCode]);
+
   // Jamais de redirection automatique (voir livraison-content.tsx) : une
   // étape manquante affiche un message plutôt que de naviguer d'elle-même.
-  if (!draft.current) {
+  if (draft === null) {
+    return (
+      <div
+        aria-busy="true"
+        className="h-40 animate-pulse rounded-ui border border-line bg-white"
+      />
+    );
+  }
+  if (!draft) {
     return (
       <GoTo
         href="/commande/livraison"
@@ -56,14 +90,14 @@ export function RecapitulatifContent() {
   }
 
   async function handleConfirm() {
-    if (submitting || !draft.current) return;
+    if (submitting || !draft) return;
     setSubmitting(true);
     setError(null);
     const result = await placeOrder({
-      clientRequestId: draft.current.clientRequestId,
+      clientRequestId: draft.clientRequestId,
       items,
-      delivery: draft.current.delivery,
-      email: draft.current.email,
+      delivery: draft.delivery,
+      email: draft.email,
       couponCode: couponCode ?? undefined,
     });
     if (!result.ok) {
@@ -76,8 +110,8 @@ export function RecapitulatifContent() {
     }
     savePlacedOrderReceipt({
       orderNumber: result.order.orderNumber,
-      phone: draft.current.delivery.phone,
-      email: draft.current.email ?? null,
+      phone: draft.delivery.phone,
+      email: draft.email ?? null,
     });
     clearCheckoutDraft();
     clear();
@@ -88,7 +122,7 @@ export function RecapitulatifContent() {
     <div className="space-y-4">
       <OrderRecap
         lines={priced.items}
-        address={draft.current.delivery}
+        address={draft.delivery}
         totals={priced.totals}
         editHref="/commande/livraison"
       />

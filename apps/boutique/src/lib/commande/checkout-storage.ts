@@ -75,10 +75,13 @@ export function savePlacedOrderReceipt(receipt: PlacedOrderReceipt): void {
   }
 }
 
-export function takePlacedOrderReceipt(): PlacedOrderReceipt | null {
+/** Ne retire rien : en mode strict de React, le composant s'exécute deux
+ *  fois au montage, et une lecture destructive y perdrait la commande dès
+ *  la deuxième exécution. C'est à l'appelant d'effacer (useEffect, au
+ *  démontage), jamais pendant le rendu. */
+export function peekPlacedOrderReceipt(): PlacedOrderReceipt | null {
   if (typeof window === 'undefined') return null;
   const raw = window.sessionStorage.getItem(RECEIPT_KEY);
-  window.sessionStorage.removeItem(RECEIPT_KEY);
   if (!raw) return null;
   try {
     const value = JSON.parse(raw) as Partial<PlacedOrderReceipt>;
@@ -88,4 +91,9 @@ export function takePlacedOrderReceipt(): PlacedOrderReceipt | null {
   } catch {
     return null;
   }
+}
+
+export function clearPlacedOrderReceipt(): void {
+  if (typeof window === 'undefined') return;
+  window.sessionStorage.removeItem(RECEIPT_KEY);
 }

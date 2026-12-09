@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   ArrayNotEmpty,
   IsArray,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -11,6 +12,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { GOVERNORATES } from '../settings/governorates.js';
 
 export class CartLineDto {
   @IsString()
@@ -38,4 +40,10 @@ export class PriceCartDto {
   @IsString()
   @MaxLength(30)
   couponCode?: string;
+
+  // Pour afficher le vrai montant des frais de livraison avant que la
+  // commande soit validée (sinon, seul le total après coup le révèle).
+  @IsOptional()
+  @IsIn(GOVERNORATES)
+  governorate?: string;
 }

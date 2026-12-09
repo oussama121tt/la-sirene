@@ -18,6 +18,6 @@ export class CartController {
   @Post('price')
   @HttpCode(200)
   price(@Body() dto: PriceCartDto) {
-    return this.cart.price(dto.items, dto.couponCode);
+    return this.cart.price(dto.items, dto.couponCode, dto.governorate);
   }
 }

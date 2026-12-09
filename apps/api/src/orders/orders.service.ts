@@ -10,6 +10,7 @@ import {
 import { CacheInvalidationService } from '../cache-invalidation/cache-invalidation.service.js';
 import { priceItems } from '../cart/cart.service.js';
 import { evaluateCoupon } from './coupon.js';
+import { deliveryFeeFor } from './delivery-fee.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { CouponRow } from './coupon.js';
 import { ImagesService } from '../media/images.service.js';
@@ -28,35 +29,7 @@ export interface OrderPlaced {
 
 const money = (value: Prisma.Decimal) => value.toFixed(3);
 const orderNumber = (createdAt: Date, seq: number) =>
-  `CMD-${createdAt.getUTCFullYear()}-${String(seq).padStart(4, '0')}`;
-
-/** Gratuite au-dessus du seuil, sinon le tarif du gouvernorat ou, à défaut,
- *  le tarif par défaut (0 si aucun des deux n'est réglé). */
-function deliveryFeeFor(
-  settings: {
-    defaultFee: Prisma.Decimal | null;
-    freeAbove: Prisma.Decimal | null;
-    feePerGovernorate: Prisma.JsonValue;
-  } | null,
-  governorate: string,
-  subtotal: Prisma.Decimal,
-): Prisma.Decimal {
-  if (!settings) return new Prisma.Decimal(0);
-  if (settings.freeAbove && subtotal.greaterThanOrEqualTo(settings.freeAbove)) {
-    return new Prisma.Decimal(0);
-  }
-  const perGovernorate =
-    settings.feePerGovernorate &&
-    typeof settings.feePerGovernorate === 'object' &&
-    !Array.isArray(settings.feePerGovernorate)
-      ? (settings.feePerGovernorate as Record<string, string>)
-      : {};
-  const specific = perGovernorate[governorate];
-  if (specific) {
-    return new Prisma.Decimal(specific);
-  }
-  return settings.defaultFee ?? new Prisma.Decimal(0);
-}
+  `LS-${createdAt.getUTCFullYear()}-${String(seq).padStart(6, '0')}`;
 
 /** Incrémente l'usage sous garde : jamais au-delà de la limite, même en cas
  *  de deux commandes simultanées avec le même code. */
@@ -96,7 +69,7 @@ export class OrdersService {
         where: { clientRequestId: dto.clientRequestId },
         select: { seq: true, createdAt: true, total: true },
       });
-      placed = existing;
+      placed = { ...existing, created: false };
     }
 
     const result: OrderPlaced = {
@@ -105,19 +78,23 @@ export class OrdersService {
       status: 'PENDING',
     };
 
-    if (dto.email) {
+    // Un renvoi (même clientRequestId) a déjà reçu son e-mail la première
+    // fois : ne jamais le renvoyer, pour ne pas doubler la confirmation.
+    if (dto.email && placed.created) {
       await this.notify(dto.email, result);
     }
 
     return result;
   }
 
-  private async place(dto: CreateOrderDto) {
+  private async place(
+    dto: CreateOrderDto,
+  ): Promise<{ seq: number; createdAt: Date; total: Prisma.Decimal; created: boolean }> {
     const existing = await this.prisma.order.findUnique({
       where: { clientRequestId: dto.clientRequestId },
       select: { seq: true, createdAt: true, total: true },
     });
-    if (existing) return existing;
+    if (existing) return { ...existing, created: false };
 
     const order = await this.prisma.$transaction(async (tx) => {
       const priced = await priceItems(tx, this.images, dto.items);
@@ -224,7 +201,7 @@ export class OrdersService {
     // Une vente a toujours fait bouger le stock : la liste publique (statut,
     // quantités) doit être relue par les prochaines requêtes.
     this.cache.invalidate();
-    return order;
+    return { ...order, created: true };
   }
 
   /** Jamais fatal pour la commande : elle existe déjà, l'e-mail n'est qu'un

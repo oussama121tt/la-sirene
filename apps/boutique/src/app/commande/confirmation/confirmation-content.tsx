@@ -2,16 +2,37 @@
 
 import { buttonVariants } from '@la-sirene/ui/button';
 import Link from 'next/link';
-import { useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { OrderConfirmation } from '../../../components/commande/OrderConfirmation';
-import { takePlacedOrderReceipt } from '../../../lib/commande/checkout-storage';
+import {
+  clearPlacedOrderReceipt,
+  peekPlacedOrderReceipt,
+  type PlacedOrderReceipt,
+} from '../../../lib/commande/checkout-storage';
 
 export function ConfirmationContent() {
-  // Lue une seule fois : un rechargement de cette page n'a plus rien à
-  // montrer (la commande n'est plus « en cours »).
-  const receipt = useRef(takePlacedOrderReceipt());
+  // null = pas encore lu (le serveur n'a pas accès à sessionStorage) ;
+  // undefined = lu, rien à montrer. Lue dans un effet, jamais pendant le
+  // rendu, pour ne rien effacer deux fois en mode strict.
+  const [receipt, setReceipt] = useState<PlacedOrderReceipt | null | undefined>(
+    null,
+  );
 
-  if (!receipt.current) {
+  useEffect(() => {
+    setReceipt(peekPlacedOrderReceipt() ?? undefined);
+    return () => clearPlacedOrderReceipt();
+  }, []);
+
+  if (receipt === null) {
+    return (
+      <div
+        aria-busy="true"
+        className="h-40 animate-pulse rounded-ui border border-line bg-white"
+      />
+    );
+  }
+
+  if (!receipt) {
     return (
       <div className="space-y-3 rounded-ui border border-line bg-white p-4 text-center">
         <p className="text-stock-order">Aucune commande à afficher.</p>
@@ -24,9 +45,9 @@ export function ConfirmationContent() {
 
   return (
     <OrderConfirmation
-      orderNumber={receipt.current.orderNumber}
-      phone={receipt.current.phone}
-      email={receipt.current.email}
+      orderNumber={receipt.orderNumber}
+      phone={receipt.phone}
+      email={receipt.email}
     />
   );
 }

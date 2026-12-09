@@ -43,6 +43,7 @@ export interface PricedCart {
 function post(
   items: CartItem[],
   couponCode: string | undefined,
+  governorate: string | undefined,
   token: string,
 ): Promise<Response> {
   return fetch(`${apiBase()}/api/cart/price`, {
@@ -52,15 +53,21 @@ function post(
       'Content-Type': 'application/json',
       'X-CSRF-Token': token,
     },
-    body: JSON.stringify(couponCode ? { items, couponCode } : { items }),
+    body: JSON.stringify({
+      items,
+      ...(couponCode ? { couponCode } : {}),
+      ...(governorate ? { governorate } : {}),
+    }),
   });
 }
 
-/** Recalcule le panier (et, si fourni, l'effet d'un code promo) ; retente
- *  une fois avec un jeton CSRF neuf si le premier a expiré (403). */
+/** Recalcule le panier (et, si fournis, l'effet d'un code promo et les
+ *  frais de livraison d'un gouvernorat) ; retente une fois avec un jeton
+ *  CSRF neuf si le premier a expiré (403). */
 export async function priceCart(
   items: CartItem[],
   couponCode?: string,
+  governorate?: string,
 ): Promise<PricedCart> {
   if (items.length === 0) {
     return {
@@ -72,9 +79,9 @@ export async function priceCart(
   }
   let response: Response;
   try {
-    response = await post(items, couponCode, await getCsrfToken());
+    response = await post(items, couponCode, governorate, await getCsrfToken());
     if (response.status === 403) {
-      response = await post(items, couponCode, await getCsrfToken(true));
+      response = await post(items, couponCode, governorate, await getCsrfToken(true));
     }
   } catch {
     throw new CartPriceError(

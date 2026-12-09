@@ -68,7 +68,7 @@ describe('Commande (e2e)', () => {
 
     expect(response.status).toBe(201);
     expect(response.body).toEqual({
-      orderNumber: expect.stringMatching(/^CMD-\d{4}-\d{4}$/),
+      orderNumber: expect.stringMatching(/^LS-\d{4}-\d{6}$/),
       total: '99.800',
       status: 'PENDING',
     });
@@ -133,6 +133,27 @@ describe('Commande (e2e)', () => {
       select: { stock: true },
     });
     expect(stock.stock).toBe(3);
+  });
+
+  it('ne renvoie pas une seconde fois l’e-mail de confirmation en cas de rejeu', async () => {
+    const variantId = await variant(5);
+    const clientRequestId = randomUUID();
+    const body = {
+      clientRequestId,
+      items: [{ variantId, quantity: 1 }],
+      delivery,
+      email: 'client@exemple.com',
+    };
+
+    const first = await create(body);
+    const second = await create(body);
+
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(201);
+    expect(await prisma.order.count()).toBe(1);
+    expect(await prisma.emailLog.count({ where: { template: 'commande-recue' } })).toBe(
+      1,
+    );
   });
 
   it('deux envois simultanés avec la même clé ne créent qu’une commande', async () => {
