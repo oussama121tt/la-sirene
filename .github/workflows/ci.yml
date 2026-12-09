@@ -197,10 +197,26 @@ jobs:
           cache-from: type=gha,scope=admin
           cache-to: type=gha,mode=max,scope=admin
 
-      - name: Analyse Trivy (failles hautes ou critiques)
+      - name: Analyse Trivy de l'image API (failles hautes ou critiques)
         uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
         with:
-          image-ref: la-sirene-api:ci,la-sirene-boutique:ci,la-sirene-admin:ci
+          image-ref: la-sirene-api:ci
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          ignore-unfixed: true
+
+      - name: Analyse Trivy de l'image boutique (failles hautes ou critiques)
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        with:
+          image-ref: la-sirene-boutique:ci
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          ignore-unfixed: true
+
+      - name: Analyse Trivy de l'image administration (failles hautes ou critiques)
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        with:
+          image-ref: la-sirene-admin:ci
           severity: HIGH,CRITICAL
           exit-code: '1'
           ignore-unfixed: true
