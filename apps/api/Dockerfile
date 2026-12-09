@@ -27,7 +27,10 @@ RUN pnpm --filter api run build
 # docker-compose.prod.yml l'exécute une fois, avant de démarrer l'API.
 FROM build AS migrate
 WORKDIR /app/apps/api
-CMD ["pnpm", "exec", "prisma", "migrate", "deploy"]
+# DATABASE_URL_FILE (secret Docker) : ici, rien ne lance le bootstrap Nest
+# qui le résout d'habitude (voir src/config/env.validation.ts) — le lire
+# soi-même avant d'appeler Prisma.
+CMD ["sh", "-c", "export DATABASE_URL=\"$(cat \"$DATABASE_URL_FILE\")\" && pnpm exec prisma migrate deploy"]
 
 # Dépendances de production seulement, dans un dossier à part. Les autres
 # package.json du dépôt sont nécessaires à pnpm pour reconnaître l'espace de
