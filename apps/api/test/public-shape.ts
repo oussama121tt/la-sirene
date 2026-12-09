@@ -62,6 +62,7 @@ const FORBIDDEN = new Set([
 
 const ALLOWED_KEYS: Record<string, Set<string>> = {
   home: new Set([
+    'hero',
     'techniques',
     'families',
     'brands',
@@ -69,6 +70,7 @@ const ALLOWED_KEYS: Record<string, Set<string>> = {
     'promotions',
   ]),
   homeCategory: new Set(['name', 'slug', 'image']),
+  imageUrls: new Set(['400', '800', '1600']),
   homeBrand: new Set(['name', 'slug', 'logo']),
   card: new Set([
     'href',
@@ -166,6 +168,7 @@ const ALLOWED_KEYS: Record<string, Set<string>> = {
 
 /** Les clés dont le contenu diffère d'une réponse à l'autre. */
 const NESTED_BY_KIND: Record<string, Record<string, string>> = {
+  home: { hero: 'imageUrls' },
   search: { items: 'card', facets: 'facets' },
   facets: {
     brands: 'facetEntry',

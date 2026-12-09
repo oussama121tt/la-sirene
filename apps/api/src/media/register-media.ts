@@ -10,7 +10,7 @@ import { MAX_FILES } from './read-uploads.js';
 
 /** Seuls les fichiers produits par l'API sont servis. */
 const SERVED =
-  /^\/(categories|products|brands)\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}-(400|800|1600)\.webp$/;
+  /^\/(categories|products|brands|hero)\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}-(400|800|1600)\.webp$/;
 
 export async function registerMedia(
   app: NestFastifyApplication,

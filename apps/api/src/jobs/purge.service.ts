@@ -13,7 +13,7 @@ const REVOKED_KEEP_MS = 7 * DAY_MS;
 
 /** « products/<uuid>-400.webp » : seuls les fichiers fabriqués par l'API. */
 const IMAGE_FILE =
-  /^((?:products|categories|brands)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-(?:400|800|1600)\.webp$/;
+  /^((?:products|categories|brands|hero)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-(?:400|800|1600)\.webp$/;
 
 @Injectable()
 export class PurgeService {
@@ -57,7 +57,7 @@ export class PurgeService {
 
   /** Fichiers d'images de plus de 24 h que plus rien ne référence. */
   async orphanImages(now = new Date()): Promise<number> {
-    const [products, categories, brands, files] = await Promise.all([
+    const [products, categories, brands, hero, files] = await Promise.all([
       this.prisma.productImage.findMany({ select: { storageKey: true } }),
       this.prisma.category.findMany({
         where: { imageKey: { not: null } },
@@ -67,10 +67,12 @@ export class PurgeService {
         where: { logoKey: { not: null } },
         select: { logoKey: true },
       }),
+      this.prisma.heroImage.findMany({ select: { imageKey: true } }),
       this.storage.list(),
     ]);
     const used = new Set<string>([
       ...products.map((row) => row.storageKey),
+      ...hero.map((row) => row.imageKey),
       ...categories.flatMap((row) => (row.imageKey ? [row.imageKey] : [])),
       ...brands.flatMap((row) => (row.logoKey ? [row.logoKey] : [])),
     ]);

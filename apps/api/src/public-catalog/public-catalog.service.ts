@@ -61,44 +61,49 @@ export class PublicCatalogService {
   }
 
   async home() {
-    const [techniques, families, brands, products, promos] = await Promise.all([
-      this.prisma.category.findMany({
-        where: { isActive: true, type: 'TECHNIQUE', parentId: null },
-        orderBy: [{ position: 'asc' }, { name: 'asc' }],
-        select: { name: true, slug: true, imageKey: true },
-      }),
-      this.prisma.category.findMany({
-        where: { isActive: true, type: 'FAMILY', parentId: null },
-        orderBy: [{ position: 'asc' }, { name: 'asc' }],
-        select: { name: true, slug: true, imageKey: true },
-      }),
-      this.prisma.brand.findMany({
-        where: { isActive: true },
-        orderBy: [{ position: 'asc' }, { name: 'asc' }],
-        select: { name: true, slug: true, logoKey: true },
-      }),
-      this.prisma.product.findMany({
-        where: this.publicWhere(),
-        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-        take: 24,
-        include: cardInclude,
-      }),
-      this.prisma.product.findMany({
-        where: {
-          ...this.publicWhere(),
-          variants: {
-            some: {
-              isActive: true,
-              price: { not: null },
-              compareAtPrice: { not: null },
+    const [hero, techniques, families, brands, products, promos] =
+      await Promise.all([
+        this.prisma.heroImage.findMany({
+          orderBy: { slot: 'asc' },
+          select: { imageKey: true },
+        }),
+        this.prisma.category.findMany({
+          where: { isActive: true, type: 'TECHNIQUE', parentId: null },
+          orderBy: [{ position: 'asc' }, { name: 'asc' }],
+          select: { name: true, slug: true, imageKey: true },
+        }),
+        this.prisma.category.findMany({
+          where: { isActive: true, type: 'FAMILY', parentId: null },
+          orderBy: [{ position: 'asc' }, { name: 'asc' }],
+          select: { name: true, slug: true, imageKey: true },
+        }),
+        this.prisma.brand.findMany({
+          where: { isActive: true },
+          orderBy: [{ position: 'asc' }, { name: 'asc' }],
+          select: { name: true, slug: true, logoKey: true },
+        }),
+        this.prisma.product.findMany({
+          where: this.publicWhere(),
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          take: 24,
+          include: cardInclude,
+        }),
+        this.prisma.product.findMany({
+          where: {
+            ...this.publicWhere(),
+            variants: {
+              some: {
+                isActive: true,
+                price: { not: null },
+                compareAtPrice: { not: null },
+              },
             },
           },
-        },
-        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-        take: 48,
-        include: cardInclude,
-      }),
-    ]);
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          take: 48,
+          include: cardInclude,
+        }),
+      ]);
     const mapCategory = (c: {
       name: string;
       slug: string;
@@ -109,6 +114,8 @@ export class PublicCatalogService {
       image: c.imageKey ? this.images.publicUrls(c.imageKey) : null,
     });
     return {
+      // Photos de la bannière, dans l'ordre (aucune : la bannière en dégradé).
+      hero: hero.map((row) => this.images.publicUrls(row.imageKey)),
       techniques: techniques.map(mapCategory),
       families: families.map(mapCategory),
       brands: brands.map((b) => ({

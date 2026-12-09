@@ -123,6 +123,8 @@ describe('Purges', () => {
       [`products/${UUID(2)}-800.webp`, 3 * DAY],
       [`products/${UUID(3)}-400.webp`, 60 * 60_000], // orpheline mais récente
       [`categories/${UUID(4)}-1600.webp`, 2 * DAY], // orpheline, ancienne
+      [`hero/${UUID(5)}-1600.webp`, 3 * DAY], // bannière, référencée
+      [`hero/${UUID(6)}-800.webp`, 3 * DAY], // bannière orpheline, ancienne
       ['notes/reglement.txt', 5 * DAY], // pas une image de l'API
       ['products/fichier-a-moi.webp', 5 * DAY],
     ] as const;
@@ -134,18 +136,24 @@ describe('Purges', () => {
     const category = await prisma.category.create({
       data: { name: 'Photo', slug: 'photo', type: 'FAMILY', imageKey: used },
     });
+    await prisma.heroImage.deleteMany();
+    await prisma.heroImage.create({
+      data: { slot: 1, imageKey: `hero/${UUID(5)}` },
+    });
 
-    expect(await purge.orphanImages(NOW)).toBe(3);
+    expect(await purge.orphanImages(NOW)).toBe(4);
     const left = (await storage.list()).map((file) => file.key).sort();
     expect(left).toEqual(
       [
         `${used}-400.webp`,
+        `hero/${UUID(5)}-1600.webp`,
         `products/${UUID(3)}-400.webp`,
         'notes/reglement.txt',
         'products/fichier-a-moi.webp',
       ].sort(),
     );
     await prisma.category.delete({ where: { id: category.id } });
+    await prisma.heroImage.deleteMany();
   });
 
   it('la liste du stockage est vide quand le dossier n’existe pas', async () => {
