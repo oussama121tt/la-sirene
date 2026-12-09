@@ -8,6 +8,11 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import type { ProductData } from '../../lib/api/types';
 import { parseDescription } from '../../lib/description';
 import { phoneHref } from '../../lib/shop';
+import { useCart } from '../cart-provider';
+import {
+  AddToCartButton,
+  type AddToCartState,
+} from '../commande/AddToCartButton';
 import { useShop } from '../shop-provider';
 import {
   chooseValue,
@@ -83,6 +88,37 @@ function OrderAction({
     >
       {label}
     </a>
+  );
+}
+
+/** Ajoute la variante choisie au panier (recalculé par le serveur ensuite). */
+function AddToCart({
+  variantId,
+  outOfStock,
+}: {
+  variantId: string | null;
+  outOfStock: boolean;
+}) {
+  const { add } = useCart();
+  const [state, setState] = useState<AddToCartState>('idle');
+
+  useEffect(() => {
+    // Le choix de déclinaison change : on ne garde pas « Ajouté » affiché
+    // pour un autre produit.
+    setState('idle');
+  }, [variantId]);
+
+  if (!variantId) return null;
+
+  return (
+    <AddToCartButton
+      state={outOfStock ? 'disabled' : state}
+      onClick={() => {
+        add(variantId);
+        setState('added');
+        window.setTimeout(() => setState('idle'), 2000);
+      }}
+    />
   );
 }
 
@@ -291,6 +327,7 @@ export function ProductView({
           })}
 
           <div ref={action} className="space-y-2">
+            <AddToCart variantId={variant?.id ?? null} outOfStock={outOfStock} />
             <OrderAction outOfStock={outOfStock} sku={variant?.sku ?? null} />
             {shop.phone && variant && !outOfStock && (
               <p className="text-sm text-stock-order">

@@ -3,11 +3,14 @@
 import { cn } from '@la-sirene/ui/cn';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useCart } from './cart-provider';
+import { CartBadge } from './commande/CartBadge';
 import { isActive, NAV_ITEMS } from '../lib/navigation';
 
 /** Barre fixe en bas, masquée à partir de 1024 px. */
 export function BottomNav() {
   const pathname = usePathname();
+  const { count } = useCart();
   return (
     <nav
       aria-label="Navigation principale"
@@ -35,15 +38,24 @@ export function BottomNav() {
                     className="absolute inset-x-3 top-0 h-1 rounded-full bg-gradient-brand"
                   />
                 )}
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 24 24"
-                  className="size-6 fill-none stroke-current stroke-2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d={icon} />
-                </svg>
+                <span className="relative">
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    className="size-6 fill-none stroke-current stroke-2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d={icon} />
+                  </svg>
+                  {href === '/panier' && (
+                    <CartBadge
+                      count={count}
+                      label={`${count} article${count > 1 ? 's' : ''} dans le panier`}
+                      className="absolute -top-1 -right-2"
+                    />
+                  )}
+                </span>
                 {label}
               </Link>
             </li>
