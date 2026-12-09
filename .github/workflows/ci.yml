@@ -3,8 +3,10 @@ name: CI
 on:
   push:
     branches: [main]
+  # Toute pull request, quelle que soit sa branche de base : une branche
+  # empilée sur une autre (pas encore fusionnée dans main) doit aussi avoir
+  # sa CI.
   pull_request:
-    branches: [main]
 
 # Lecture seule : la CI n'écrit rien dans le dépôt.
 permissions:
