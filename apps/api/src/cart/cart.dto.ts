@@ -1,11 +1,13 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayNotEmpty,
   IsArray,
   IsInt,
+  IsOptional,
   IsString,
   Max,
+  MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -26,4 +28,14 @@ export class PriceCartDto {
   @ValidateNested({ each: true })
   @Type(() => CartLineDto)
   items!: CartLineDto[];
+
+  // Aperçu seulement : jamais incrémenté ni validé définitivement ici (voir
+  // orders.service.ts, qui revalide tout à la commande).
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
+  )
+  @IsString()
+  @MaxLength(30)
+  couponCode?: string;
 }

@@ -1,4 +1,5 @@
 import { Body, Controller, HttpCode, Post } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { Public } from '../auth/decorators.js';
 import { CartService } from './cart.service.js';
 import { PriceCartDto } from './cart.dto.js';
@@ -11,9 +12,12 @@ import { PriceCartDto } from './cart.dto.js';
 export class CartController {
   constructor(private readonly cart: CartService) {}
 
+  // Limite resserrée : un code promo accepté par cette route se devine
+  // sinon par essais successifs.
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Post('price')
   @HttpCode(200)
   price(@Body() dto: PriceCartDto) {
-    return this.cart.price(dto.items);
+    return this.cart.price(dto.items, dto.couponCode);
   }
 }

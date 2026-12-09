@@ -1,13 +1,24 @@
 'use client';
 
-import { Button } from '@la-sirene/ui/button';
+import { buttonVariants } from '@la-sirene/ui/button';
+import Link from 'next/link';
 import { useCart } from '../../components/cart-provider';
 import { CartLineItem } from '../../components/commande/CartLineItem';
 import { CartSummary } from '../../components/commande/CartSummary';
+import { CouponField } from '../../components/commande/CouponField';
 import { EmptyCart } from '../../components/commande/EmptyCart';
 
 export function PanierContent() {
-  const { items, priced, status, setQuantity, remove } = useCart();
+  const {
+    items,
+    priced,
+    status,
+    setQuantity,
+    remove,
+    couponCode,
+    applyCoupon,
+    removeCoupon,
+  } = useCart();
 
   if (items.length === 0) {
     return <EmptyCart />;
@@ -57,16 +68,20 @@ export function PanierContent() {
             />
           ))}
         </div>
+        <CouponField
+          appliedCode={couponCode}
+          onApply={applyCoupon}
+          onRemove={removeCoupon}
+        />
       </div>
 
       <CartSummary totals={priced.totals} className="lg:sticky lg:top-4">
-        <Button fullWidth disabled>
+        <Link
+          href="/commande/livraison"
+          className={buttonVariants({ fullWidth: true })}
+        >
           Passer la commande
-        </Button>
-        <p className="mt-2 text-xs text-stock-order">
-          La commande en ligne arrive bientôt. Pour l’instant, appelez-nous
-          avec le contenu de votre panier.
-        </p>
+        </Link>
       </CartSummary>
     </div>
   );

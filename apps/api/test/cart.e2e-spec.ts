@@ -65,6 +65,8 @@ describe('Panier (e2e)', () => {
     ]);
     expect(response.body.totals).toEqual({
       subtotal: '99.800',
+      discount: null,
+      couponCode: null,
       deliveryFee: null,
       total: '99.800',
     });

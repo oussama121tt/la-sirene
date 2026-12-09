@@ -5,6 +5,10 @@ export async function resetCatalog(prisma: PrismaClient) {
   if (!process.env.DATABASE_URL?.endsWith('_test')) {
     throw new Error('Refusé : ce n’est pas la base de test.');
   }
+  await prisma.orderStatusEvent.deleteMany();
+  await prisma.orderItem.deleteMany();
+  await prisma.order.deleteMany();
+  await prisma.coupon.deleteMany();
   await prisma.stockMovement.deleteMany();
   await prisma.stockOperation.deleteMany();
   await prisma.importJob.deleteMany();

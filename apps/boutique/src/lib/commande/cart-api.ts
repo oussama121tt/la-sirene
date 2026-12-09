@@ -11,13 +11,15 @@ import type { CartLine, CartTotals } from '../../components/commande/types';
 
 export class CartPriceError extends Error {}
 
-function apiBase(): string {
+/** Partagé avec order-api.ts. */
+export function apiBase(): string {
   return process.env.NEXT_PUBLIC_API_URL ?? '';
 }
 
 let csrfToken: string | null = null;
 
-async function getCsrfToken(fresh = false): Promise<string> {
+/** Partagé avec order-api.ts : un seul jeton CSRF pour toute la session de page. */
+export async function getCsrfToken(fresh = false): Promise<string> {
   if (csrfToken && !fresh) return csrfToken;
   const response = await fetch(`${apiBase()}/api/csrf`, {
     credentials: 'include',
@@ -35,9 +37,14 @@ export interface PricedCart {
   totals: CartTotals;
   unknownIds: string[];
   changed: boolean;
+  couponError?: string | null;
 }
 
-async function post(items: CartItem[], token: string): Promise<Response> {
+function post(
+  items: CartItem[],
+  couponCode: string | undefined,
+  token: string,
+): Promise<Response> {
   return fetch(`${apiBase()}/api/cart/price`, {
     method: 'POST',
     credentials: 'include',
@@ -45,13 +52,16 @@ async function post(items: CartItem[], token: string): Promise<Response> {
       'Content-Type': 'application/json',
       'X-CSRF-Token': token,
     },
-    body: JSON.stringify({ items }),
+    body: JSON.stringify(couponCode ? { items, couponCode } : { items }),
   });
 }
 
-/** Recalcule le panier ; retente une fois avec un jeton CSRF neuf si le
- *  premier a expiré (403). */
-export async function priceCart(items: CartItem[]): Promise<PricedCart> {
+/** Recalcule le panier (et, si fourni, l'effet d'un code promo) ; retente
+ *  une fois avec un jeton CSRF neuf si le premier a expiré (403). */
+export async function priceCart(
+  items: CartItem[],
+  couponCode?: string,
+): Promise<PricedCart> {
   if (items.length === 0) {
     return {
       items: [],
@@ -62,9 +72,9 @@ export async function priceCart(items: CartItem[]): Promise<PricedCart> {
   }
   let response: Response;
   try {
-    response = await post(items, await getCsrfToken());
+    response = await post(items, couponCode, await getCsrfToken());
     if (response.status === 403) {
-      response = await post(items, await getCsrfToken(true));
+      response = await post(items, couponCode, await getCsrfToken(true));
     }
   } catch {
     throw new CartPriceError(

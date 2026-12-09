@@ -236,6 +236,7 @@ model ProductVariant {
   product        Product             @relation(fields: [productId], references: [id], onDelete: Cascade)
   stockMovements StockMovement[]
   notifications  AdminNotification[]
+  orderItems     OrderItem[]
 
   // Sert aussi d'index sur productId.
   @@index([productId, position])
@@ -451,6 +452,122 @@ model HeroImage {
   slot      Int      @id
   imageKey  String
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PREPARING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  RETURNED
+}
+
+enum CouponType {
+  PERCENT
+  AMOUNT
+}
+
+// Un code promo. La boutique l'applique au panier ; l'administration le gère
+// (sprint 4.5). Le code est toujours en majuscules.
+model Coupon {
+  id           String    @id @default(cuid())
+  code         String    @unique
+  type         CouponType
+  // Pourcentage (0 à 100) ou montant fixe, selon « type ».
+  value        Decimal   @db.Decimal(12, 3)
+  active       Boolean   @default(true)
+  startsAt     DateTime? @db.Timestamptz(3)
+  endsAt       DateTime? @db.Timestamptz(3)
+  // Sous-total minimal (avant remise) pour pouvoir l'appliquer.
+  minSubtotal  Decimal?  @db.Decimal(12, 3)
+  // Nombre maximal de commandes ; null = illimité.
+  usageLimit   Int?
+  usedCount    Int       @default(0)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
+
+  orders Order[]
+
+  @@index([active])
+}
+
+// Le compte client arrive au sprint 4.4 : pour l'instant, toute commande est
+// une commande d'invité. L'adresse est recopiée ici (jamais de référence à un
+// carnet d'adresses) : une commande passée reste fixe même si le client la
+// change ensuite.
+model Order {
+  id            String      @id @default(cuid())
+  // Numéro affiché : « CMD-<année>-<seq> », calculé à la lecture.
+  seq           Int         @unique @default(autoincrement())
+  status        OrderStatus @default(PENDING)
+  // Un essai (double clic, coupure réseau) avec la même clé renvoie la
+  // commande déjà créée plutôt que d'en créer une seconde.
+  clientRequestId String    @unique
+
+  fullName    String
+  // 8 chiffres, sans indicatif.
+  phone       String
+  // Facultatif : sert aux e-mails de suivi, rien d'autre.
+  email       String?
+  governorate String
+  city        String
+  address     String
+  note        String?
+
+  subtotal       Decimal  @db.Decimal(12, 3)
+  discountAmount Decimal? @db.Decimal(12, 3)
+  couponId       String?
+  // Recopié : garde un sens même si le code est ensuite modifié ou supprimé.
+  couponCode     String?
+  deliveryFee    Decimal  @db.Decimal(12, 3)
+  total          Decimal  @db.Decimal(12, 3)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  coupon Coupon?            @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  items  OrderItem[]
+  events OrderStatusEvent[]
+
+  @@index([phone])
+  @@index([email])
+  @@index([status, createdAt])
+}
+
+// Figé à la commande : le prix et le nom affichés ne changent plus après
+// coup, même si le produit est ensuite modifié ou supprimé.
+model OrderItem {
+  id           String   @id @default(cuid())
+  orderId      String
+  variantId    String?
+  productSlug  String
+  productName  String
+  brand        String?
+  variantLabel String?
+  sku          String
+  unitPrice    Decimal  @db.Decimal(12, 3)
+  quantity     Int
+
+  order   Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([variantId])
+}
+
+// Historique des statuts, pour le suivi affiché au client.
+model OrderStatusEvent {
+  id        String      @id @default(cuid())
+  orderId   String
+  status    OrderStatus
+  note      String?
+  createdAt DateTime    @default(now()) @db.Timestamptz(3)
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
 }
 
 model ShopSettings {
