@@ -7,6 +7,7 @@ import { AdminAuthGuard } from './auth/admin-auth.guard.js';
 import { AttributesModule } from './attributes/attributes.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { BrandsModule } from './brands/brands.module.js';
+import { CartModule } from './cart/cart.module.js';
 import { CsrfGuard } from './auth/csrf.guard.js';
 import { RolesGuard } from './auth/roles.guard.js';
 import { CategoriesModule } from './categories/categories.module.js';
@@ -71,6 +72,7 @@ import { SearchModule } from './search/search.module.js';
     ExcelModule,
     SearchModule,
     SettingsModule,
+    CartModule,
   ],
   providers: [
     // L'ordre compte : débit par IP, CSRF, authentification, débit par
