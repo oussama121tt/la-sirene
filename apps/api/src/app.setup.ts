@@ -12,15 +12,22 @@ import { isAdminRequest } from './common/admin-route.js';
 import { validationError } from './common/validation-error.js';
 import { Env, parseOrigins } from './config/env.validation.js';
 import { registerMedia } from './media/register-media.js';
+import { StorageService } from './media/storage.service.js';
 
 export const BODY_LIMIT_BYTES = 1024 * 1024;
 
 export function createFastifyAdapter(
-  options: { logger?: boolean | { stream: NodeJS.WritableStream } } = {},
+  options: {
+    logger?: boolean | { stream: NodeJS.WritableStream };
+    trustProxy?: boolean;
+  } = {},
 ): FastifyAdapter {
   return new FastifyAdapter({
     logger: options.logger ?? false,
     bodyLimit: BODY_LIMIT_BYTES,
+    // Seulement derrière le répartiteur prévu (Caddy/nginx) : sinon un
+    // en-tête X-Forwarded-For forgé tromperait la limitation de débit par IP.
+    trustProxy: options.trustProxy ?? false,
   });
 }
 
@@ -43,7 +50,11 @@ export async function configureApp(app: NestFastifyApplication) {
   await app.register(fastifyCookie);
 
   // Après helmet : les images héritent des en-têtes de sécurité.
-  await registerMedia(app, config.get('UPLOAD_DIR', { infer: true }));
+  await registerMedia(
+    app,
+    app.get(StorageService),
+    config.get('UPLOAD_DIR', { infer: true }),
+  );
 
   // Deux listes d'origines : l'administration et la boutique ne se mélangent pas.
   const shop = parseOrigins(config.get('CORS_ORIGINS', { infer: true }));
