@@ -175,6 +175,11 @@ describe('Worker', () => {
   beforeAll(async () => {
     app = await createTestApp();
     prisma = app.get(PrismaService);
+    // Une exécution interrompue (Docker arrêté, suite tuée) peut laisser le
+    // schéma pgboss en place sans passer par afterAll : une tâche déjà en
+    // échec d'une fois précédente ferait croire qu'une nouvelle a échoué
+    // plus vite qu'en réalité. On repart donc d'un schéma vide.
+    await prisma.$executeRawUnsafe('DROP SCHEMA IF EXISTS pgboss CASCADE');
     const { WorkerModule } = await import('../src/worker/worker.module.js');
     moduleRef = await Test.createTestingModule({
       imports: [WorkerModule],
