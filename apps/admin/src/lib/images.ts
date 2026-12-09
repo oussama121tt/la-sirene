@@ -14,11 +14,12 @@ export interface ProductImage {
 
 export const MAX_PRODUCT_IMAGES = 10;
 
-/** Les chemins relatifs sont servis par l'API. */
+/**
+ * Les chemins relatifs (/media/…) sont relayés vers l'API par l'admin
+ * (next.config.ts) : ils s'utilisent tels quels.
+ */
 export function mediaUrl(path: string): string {
-  return path.startsWith('/')
-    ? `${process.env.NEXT_PUBLIC_API_URL}${path}`
-    : path;
+  return path;
 }
 
 function form(field: string, files: Blob[]): FormData {
@@ -65,4 +66,24 @@ export const productImagesApi = {
     }),
   remove: (id: string, imageId: string) =>
     api(`${product(id)}/${encodeURIComponent(imageId)}`, { method: 'DELETE' }),
+};
+
+/** Un emplacement de la bannière de l'accueil (1 à 3). */
+export interface HeroSlot {
+  slot: 1 | 2 | 3;
+  imageUrl: ImageUrls | null;
+}
+
+const hero = (slot: number) => `/api/admin/settings/hero/${slot}`;
+
+export const heroImagesApi = {
+  list: () => api<HeroSlot[]>('/api/admin/settings/hero'),
+  set: (slot: number, file: Blob, onProgress?: OnProgress) =>
+    upload<{ imageUrl: ImageUrls }>(
+      hero(slot),
+      'PUT',
+      form('file', [file]),
+      onProgress,
+    ),
+  remove: (slot: number) => api(hero(slot), { method: 'DELETE' }),
 };

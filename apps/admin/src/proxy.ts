@@ -37,5 +37,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
+  // /api et /media sont relayés vers l'API : ils gardent ses en-têtes.
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|api/|media/).*)'],
 };

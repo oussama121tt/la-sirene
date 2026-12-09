@@ -1,4 +1,5 @@
-const API = 'http://localhost:3001';
+// Même adresse que l'admin : /api est relayé vers l'API (next.config.ts).
+const API = '';
 
 function reply(status: number, body?: unknown) {
   return new Response(body === undefined ? null : JSON.stringify(body), {
