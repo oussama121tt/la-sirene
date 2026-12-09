@@ -1,0 +1,24 @@
+# Répartiteur de production : domaines séparés (boutique, admin, API),
+# chacun avec ses en-têtes de sécurité déjà posés par l'application ; Caddy
+# ajoute surtout le TLS automatique et la répartition entre répliques.
+{
+	admin off
+}
+
+{$SITE_DOMAIN} {
+	reverse_proxy boutique-1:3000 boutique-2:3000 {
+		lb_policy round_robin
+		health_uri /
+	}
+}
+
+{$ADMIN_DOMAIN} {
+	reverse_proxy admin:3002
+}
+
+{$API_DOMAIN} {
+	reverse_proxy api-1:3001 api-2:3001 {
+		lb_policy round_robin
+		health_uri /api/health/ready
+	}
+}
