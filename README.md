@@ -99,7 +99,7 @@ Le projet n'envoie pas de télémétrie.
 
 `docker-compose.prod.yml` démarre une pile complète, sans état propre à une
 instance : Postgres, Meilisearch, Valkey (limitation de débit partagée),
-MinIO (stockage S3 des images), Mailpit, une migration à usage unique, deux
+RustFS (stockage S3 des images), Mailpit, une migration à usage unique, deux
 répliques de l'API, le processus de tâches de fond, deux répliques de la
 boutique, l'administration, et Caddy en répartiteur (TLS automatique par
 domaine).
@@ -115,7 +115,7 @@ Points clés :
 
 - **Stockage** : `STORAGE_DRIVER=s3` bascule `StorageService` sur
   `S3StorageService` (`apps/api/src/media/s3-storage.service.ts`), qui parle
-  à MinIO (ou tout S3 compatible) au lieu du disque local. Les images sont
+  à RustFS (ou tout S3 compatible) au lieu du disque local. Les images sont
   toujours servies à `/media/<dossier>/<fichier>` : seul ce qu'il y a
   derrière cette adresse change (`apps/api/src/media/register-media.ts`
   bascule entre fichiers statiques et relais dynamique). Migration d'une

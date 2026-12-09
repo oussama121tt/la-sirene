@@ -232,16 +232,48 @@ jobs:
           echo -n "postgresql://ci:ci_valeur_factice@postgres:5432/peche" > secrets/database_url
           echo -n "ci_valeur_factice" > secrets/postgres_password
           echo -n "ci_valeur_factice_meilisearch_min16" > secrets/meili_master_key
-          echo -n "ci_valeur_factice_minio_min8" > secrets/s3_secret_access_key
+          echo -n "ci_valeur_factice_s3_min8" > secrets/s3_secret_access_key
           echo -n "ci_valeur_factice_revalidate_secret_0123456789" > secrets/revalidate_secret
 
       - name: Démarrer la pile de production (sans Caddy, domaines non publics en CI)
         run: |
           docker compose -f docker-compose.prod.yml up -d \
-            postgres meilisearch valkey minio mailpit migrate \
+            postgres meilisearch valkey s3 mailpit migrate \
             api-1 api-2 worker boutique-1 boutique-2 admin
 
-      - name: Attendre les sondes de disponibilité
+      # Délai maximal global (5 minutes) : un service qui ne devient jamais
+      # « en bonne santé » (image introuvable, erreur de démarrage…) ne doit
+      # jamais faire tourner la CI indéfiniment. Les journaux de CHAQUE
+      # conteneur sont affichés dès que ce délai est dépassé.
+      - name: Attendre que tous les conteneurs soient en bonne santé (5 min max)
+        run: |
+          deadline=$((SECONDS + 300))
+          services="postgres meilisearch valkey s3 mailpit api-1 api-2 worker boutique-1 boutique-2 admin"
+          while true; do
+            pending=""
+            for service in $services; do
+              status=$(docker compose -f docker-compose.prod.yml ps --format '{{.Health}}' "$service" 2>/dev/null)
+              if [ "$status" != "healthy" ] && [ -n "$status" ]; then
+                pending="$pending $service($status)"
+              fi
+            done
+            if [ -z "$pending" ]; then
+              echo "Tous les conteneurs avec sonde de santé sont « healthy »."
+              break
+            fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::toujours pas prêt après 5 minutes :$pending"
+              for service in $services; do
+                echo "::group::journal — $service"
+                docker compose -f docker-compose.prod.yml logs "$service" || true
+                echo "::endgroup::"
+              done
+              exit 1
+            fi
+            sleep 5
+          done
+
+      - name: Attendre les sondes HTTP de l'application
         run: |
           for port in 3001 3000 3002; do
             for i in $(seq 1 30); do

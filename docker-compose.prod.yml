@@ -53,19 +53,22 @@ services:
       timeout: 5s
       retries: 10
 
-  minio:
-    image: minio/minio:RELEASE.2026-11-20T00-00-00Z
+  # RustFS plutôt que MinIO : MinIO a retiré ses images communautaires de
+  # Docker Hub en octobre 2026 (minio/minio n'existe plus). RustFS est
+  # compatible S3 ; le code de l'API (@aws-sdk/client-s3) ne dépend d'aucun
+  # des deux en particulier.
+  s3:
+    image: rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
     restart: unless-stopped
-    command: ["server", "/data"]
     environment:
-      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID}
-      MINIO_ROOT_PASSWORD_FILE: /run/secrets/s3_secret_access_key
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY_ID}
+      RUSTFS_SECRET_KEY_FILE: /run/secrets/s3_secret_access_key
     volumes:
-      - minio_data:/data
+      - s3_data:/data
     secrets:
       - s3_secret_access_key
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/minio/health/live"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -111,7 +114,7 @@ services:
       CORS_ORIGINS: https://${SITE_DOMAIN}
       ADMIN_ORIGINS: https://${ADMIN_DOMAIN}
       STORAGE_DRIVER: s3
-      S3_ENDPOINT: http://minio:9000
+      S3_ENDPOINT: http://s3:9000
       S3_BUCKET: ${S3_BUCKET}
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
       S3_SECRET_ACCESS_KEY_FILE: /run/secrets/s3_secret_access_key
@@ -135,7 +138,7 @@ services:
         condition: service_completed_successfully
       valkey:
         condition: service_healthy
-      minio:
+      s3:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3001/api/health/live"]
@@ -230,7 +233,7 @@ volumes:
   postgres_data:
   meili_data:
   valkey_data:
-  minio_data:
+  s3_data:
   caddy_data:
   caddy_config:
 
