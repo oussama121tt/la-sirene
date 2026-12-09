@@ -175,6 +175,10 @@ services:
     environment:
       API_INTERNAL_URL: http://api-1:3001
       REVALIDATE_SECRET_FILE: /run/secrets/revalidate_secret
+      # Lue à nouveau à chaque requête (adresses canoniques, plan du site) :
+      # l'argument de construction ne suffit pas, il ne survit pas à l'étape
+      # d'exécution (image "runtime" du Dockerfile).
+      SITE_URL: https://${SITE_DOMAIN}
     secrets:
       - revalidate_secret
     depends_on:
