@@ -43,6 +43,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Image Docker : un dossier autonome, sans le reste du monorepo.
+  output: 'standalone',
   // Pas de fichiers d'instructions générés par « next dev ».
   agentRules: false,
   poweredByHeader: false,
