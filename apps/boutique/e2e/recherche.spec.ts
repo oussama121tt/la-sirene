@@ -326,16 +326,12 @@ test.describe('recherche sur ordinateur', () => {
     await expect(page).toHaveURL('/recherche?q=canne');
   });
 
-  test('le champ de l’accueil met le champ de l’en-tête en avant', async ({
+  test('le champ de l’accueil ne fait pas doublon avec celui de l’en-tête', async ({
     page,
   }) => {
     await page.goto('/');
-    await page
-      .getByRole('main')
-      .getByRole('button', { name: 'Rechercher' })
-      .click();
     await expect(
-      page.getByRole('banner').getByRole('combobox', { name: 'Rechercher' }),
-    ).toBeFocused();
+      page.getByRole('main').getByRole('button', { name: 'Rechercher' }),
+    ).toBeHidden();
   });
 });
