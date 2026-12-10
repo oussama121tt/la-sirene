@@ -16,6 +16,10 @@ export default defineConfig({
   testDir: './e2e',
   workers: 1,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  projects: [
+    { name: 'session', testMatch: /session\.setup\.ts/ },
+    { name: 'tests', dependencies: ['session'] },
+  ],
   use: {
     baseURL: 'http://localhost:3000',
     channel,

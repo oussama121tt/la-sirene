@@ -191,6 +191,38 @@ fonctionnalité seulement) avant de commit/push — les suites complètes et la
 CI restent vérifiées par l'autre agent. Toujours une seule suite lourde à la
 fois sur cette machine pour mes propres tests.
 
+### Mise à jour (même jour) : vérification dans ce dossier, PR #19 arrêtée
+
+Nouvelle consigne : l'agent de vérification travaillera dans **ce même
+dossier**, après moi (pas dans un dossier séparé comme annoncé plus haut).
+Je reste concentré sur les fonctionnalités (étapes E à N) ; lui fera CI,
+suites complètes, test capricieux, revue de code. Pour chaque étape :
+j'écris les tests, je lance seulement les tests rapides/ciblés (unitaires du
+paquet touché, typecheck, lint, e2e de la fonctionnalité neuve), puis
+commit/push/PR empilée/journal — sans attendre de CI ni programmer de
+reprise pour la surveiller. Chaque PR liste ce qui n'a pas été vérifié.
+
+**Arrêt du travail sur PR #19** (test de la pile de production), tel que
+demandé — état connu au moment de l'arrêt, pour l'agent de vérification :
+- Bugs déjà trouvés et corrigés par moi, reportés sur `infra/cloud-native`
+  (voir plus haut) : chemin `dist` du Dockerfile API (`@nestjs/config`
+  introuvable), chemin de `worker.js` dans `docker-compose.prod.yml`,
+  `UPLOAD_DIR` obligatoire sans condition, `MEILI_MASTER_KEY_FILE` non
+  compris par l'image Meilisearch officielle.
+- D'après les commentaires de la PR #19 (`gh pr view 19 --comments`,
+  compte `oussama121tt`, probablement le même agent de vérification ou un
+  précédent) : trois bugs supplémentaires déjà trouvés et corrigés de façon
+  indépendante, aussi sur `infra/cloud-native` — variables de domaine
+  manquantes à la validation du Caddyfile, `DATABASE_URL_FILE` jamais
+  résolu à l'étape `migrate` (Prisma appelé directement, sans passer par le
+  code `_FILE` de l'API), et `SITE_URL` de la boutique fixée seulement à la
+  construction de l'image (perdue à l'exécution).
+- Dernier état connu de la CI sur cette PR avant l'arrêt : non vérifié par
+  moi depuis le dernier report ci-dessus — à relancer par l'agent de
+  vérification.
+- Rien côté fonctionnalités (étapes E-N) ne touche à `docker-compose.prod.yml`
+  ni au Dockerfile : aucun conflit attendu avec ce travail d'infra.
+
 ## Étape D (commande d'invité, sprint 4.3) — travaux de cette session
 
 - Migration de `POST /api/orders` vers l'en-tête `Idempotency-Key` (plus
@@ -218,14 +250,76 @@ fois sur cette machine pour mes propres tests.
   reporter vers `infra/cloud-native`** (ce fichier y vit normalement, via le
   flux de travail établi par branches empilées).
 
+## Étape E (comptes clients, sprint 4.4) — branche `sprint4/comptes`
+
+Connexion par numéro de téléphone + code à usage unique par SMS, jamais de
+mot de passe côté boutique (repris de l'UX déjà dessinée dans la page de
+démonstration `apercu-compte`, jamais branchée jusqu'ici).
+
+- Schéma : `Customer` (téléphone unique), `CustomerSession` (même schéma
+  jeton/hachage que `AdminSession`), `CustomerAddress`, `OtpCode` (un code
+  par envoi, jamais réécrit). `Order.customerId` ajouté, facultatif :
+  commander sans compte reste toujours possible (voir le commentaire déjà
+  présent dans `orders.controller.ts`, écrit à l'étape D en anticipation de
+  cette étape).
+- Rattachement des commandes : pas de lien en temps réel à la commande
+  (le panier reste anonyme, hors sujet pour cette étape) — au contraire, à
+  la **première connexion réussie**, les commandes d'invité déjà passées
+  avec ce numéro sont rattachées au compte (`AccountService.findOrCreateByPhone`),
+  exactement comme anticipé par ce même commentaire.
+- `SmsService` : aucun fournisseur réel branché (aucune dépendance payante
+  ajoutée, pas demandée) — le code est seulement journalisé. À remplacer
+  avant la mise en ligne.
+- Code de test fixe (`123456`, seulement si `NODE_ENV=test`) pour permettre
+  une vraie connexion dans les tests e2e sans fournisseur SMS — même
+  principe que les autres raccourcis déjà présents côté test
+  (`E2E_ADMIN`, sessions fictives).
+- `CustomerAuthGuard` posé explicitement (`@UseGuards`) sur les routes du
+  compte, jamais globalement (contrairement à `AdminAuthGuard`) : les
+  routes `/api/account/**` restent, comme `/api/orders`, soumises au CSRF
+  global et au `ShopCsrfController` déjà existant, sans rien y changer.
+- Boutique : pages réelles `/compte`, `/compte/connexion`,
+  `/compte/informations`, `/compte/adresses`, `/compte/commandes`,
+  branchées sur les composants déjà construits (`PhoneLoginForm`, `OtpStep`,
+  `AccountMenu`, `ProfileForm`, `AddressForm`/`AddressList`,
+  `OrderSummaryCard`). Nouveau client `lib/compte/account-api.ts`, même
+  convention que `cart-api.ts`/`order-api.ts`.
+- Test anti-débordement : nouvelles pages ajoutées à
+  `packages/config/e2e-routes.ts`. Comme ces pages exigent une session,
+  `responsive.spec.ts` gagne (comme celui de l'admin) un projet Playwright
+  `session` (connexion une fois, état réutilisé) et une section « connecté »
+  pour les routes marquées `auth: true`.
+- **Hors périmètre, décidé seul et documenté** : liste d'envies (« Ma liste
+  d'envies », lien déjà présent dans `AccountMenu`) — composants déjà
+  construits (`WishlistButton`/`WishlistGrid`) mais nécessite son propre
+  modèle de données ; pas essentiel à l'identité/authentification du compte.
+  Reste une page à construire plus tard, hors étapes E-N si le temps
+  manque.
+- Page de démonstration `apercu-compte` (dev uniquement, invisible en
+  production) laissée telle quelle : sert toujours de référence visuelle,
+  aucun risque puisqu'elle n'existe pas en production.
+
+**Non vérifié par moi (pour l'agent de vérification)** : suite complète de
+l'API et de la boutique (seuls les tests ciblés ci-dessous ont tourné),
+matrice complète du test anti-débordement (seule la largeur 320 px a été
+vérifiée pour les nouvelles pages), CI.
+
+Tests exécutés avant commit (ciblés, machine locale) :
+- `apps/api` : `prisma generate && tsc --noEmit` (propre), `npx oxlint
+  src/account test/account.e2e-spec.ts` (propre, sans `--type-aware` —
+  voir plus haut le contournement Device Guard), suite Vitest complète
+  lancée par erreur de filtre (566/566 passés, dont les 4 nouveaux tests de
+  `account.e2e-spec.ts` — gardé comme preuve, mais pas la preuve ciblée
+  demandée par la nouvelle règle).
+- `apps/boutique` : `next typegen && tsc --noEmit` (propre), `npx oxlint`
+  sur les fichiers neufs (propre), `playwright test compte.spec.ts` (3/3),
+  `playwright test responsive.spec.ts -g "pages du compte"` à 320 px
+  seulement (2/2).
+
 ## Reste à faire (dans l'ordre)
 
-1. Confirmer le correctif du test capricieux (lot de vérification en cours).
-2. Relancer la suite complète de l'API seule pour confirmer que tout passe
-   ensemble (idempotence, anti-abus, notifications, alerte de stock).
-3. Reporter le correctif `BOUTIQUE_INTERNAL_URL`/`SITE_PUBLIC_URL` vers
-   `infra/cloud-native`.
-4. Commit, push, vérification CI sur la PR de `sprint4/commande`.
-5. Étapes E à N (comptes clients, commandes/codes promo admin, avis,
-   sécurité, accès téléphone, tableau de bord, ventes liées, pages légales,
-   sauvegardes, QA finale).
+1. Étapes F à N (commandes/codes promo admin, avis, sécurité, accès
+   téléphone, tableau de bord, ventes liées, pages légales, sauvegardes, QA
+   finale).
+2. Agent de vérification : CI, suites complètes, test capricieux, revue de
+   code — sur cette branche et sur PR #19 (voir l'état laissé plus haut).
