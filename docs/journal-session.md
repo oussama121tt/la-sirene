@@ -495,11 +495,15 @@ relance sa CI, puisque la base du diff change), puis `git push origin
   base, `infra/cloud-native`). Récupérée de la même façon ; sa CI relancée a
   d'abord échoué sur `apps/boutique/e2e/liste.spec.ts` (« filtrer Leurres… » —
   le compteur reste à « 1 produit » après « Tout effacer » au lieu de
-  revenir au total). Ce test n'a rien à voir avec le contenu de la PR
-  (panier/checkout) : relance en cours (`gh run rerun --failed`) pour
-  confirmer qu'il s'agit du test capricieux déjà connu de cette session (voir
-  plus haut, « Le test capricieux ») et non d'une régression réelle, avant de
-  fusionner.
+  revenir au total). **Ce n'est pas le test capricieux déjà connu de cette
+  session** (celui-ci est `recherche.spec.ts`, pour une autre raison, décrite
+  plus haut) — correction du journal : c'est un nouveau cas, sans lien
+  apparent avec le contenu de la PR (panier/checkout). Relancé une fois
+  (`gh run rerun --failed`) : repassé au vert à la deuxième tentative, donc
+  traité comme capricieux (course entre le rechargement de la page et la
+  lecture du compteur) plutôt que comme une régression réelle — mais si ce
+  test échoue à nouveau ailleurs dans cette session, le traiter comme une
+  vraie régression de `sprint4/panier`, pas comme du bruit.
 - PR #21 et la base de #22 (`sprint4/commande`) : pas encore touchées à ce
   stade — #21 a `sprint4/panier` pour base (la tête de #20), donc à
   anticiper comme fermeture automatique dès que #20 sera fusionnée avec
