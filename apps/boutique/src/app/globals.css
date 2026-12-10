@@ -1,2 +1,44 @@
 @import 'tailwindcss';
 @import '@la-sirene/ui/styles.css';
+
+/*
+ * Bannière de l'accueil : la première photo reste dessous, les suivantes
+ * apparaissent en fondu (6 s chacune, 1,5 s de fondu). Le retard de chaque
+ * photo est donné par le composant.
+ */
+@keyframes hero-fade-2 {
+  0% { opacity: 0; }
+  12.5% { opacity: 1; }
+  50% { opacity: 1; }
+  62.5% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes hero-fade-3 {
+  0% { opacity: 0; }
+  8.333% { opacity: 1; }
+  33.333% { opacity: 1; }
+  41.667% { opacity: 0; }
+  100% { opacity: 0; }
+}
+.hero-slide-2 {
+  animation: hero-fade-2 12s linear infinite both;
+}
+.hero-slide-3 {
+  animation: hero-fade-3 18s linear infinite both;
+}
+/* Mouvement réduit : seule la première photo, sans fondu. */
+@media (prefers-reduced-motion: reduce) {
+  .hero-slide-2,
+  .hero-slide-3 {
+    animation: none;
+    opacity: 0;
+  }
+}
+/*
+ * Survol ou clavier dans la bannière : le défilement se met en pause (le
+ * bouton fait de même, par une variable posée sur chaque photo).
+ */
+.hero-banner:hover img,
+.hero-banner:focus-within img {
+  --hero-play-state: paused;
+}

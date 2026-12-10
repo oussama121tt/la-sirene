@@ -93,6 +93,63 @@ describe('page d’accueil', () => {
     expect(eager[0]).toHaveAttribute('src', IMAGE['400']);
   });
 
+  describe('bannière avec photos', () => {
+    const photo = (name: string) => ({
+      '400': `http://api/hero/${name}-400.webp`,
+      '800': `http://api/hero/${name}-800.webp`,
+      '1600': `http://api/hero/${name}-1600.webp`,
+    });
+    const WITH_HERO: HomeData = {
+      ...DATA,
+      hero: [photo('a'), photo('b'), photo('c')],
+    };
+    const bannerImages = (container: HTMLElement) =>
+      container.querySelectorAll<HTMLImageElement>(
+        'section[aria-labelledby="banniere-titre"] img',
+      );
+
+    it('montre les photos, décoratives, derrière le même texte', () => {
+      const { container } = render(<HomeSections data={WITH_HERO} />);
+      const images = bannerImages(container);
+      expect(images).toHaveLength(3);
+      for (const image of images) {
+        expect(image).toHaveAttribute('alt', '');
+        expect(image.getAttribute('srcset')).toContain('1600w');
+      }
+      const banner = screen.getByRole('region', {
+        name: 'Tout pour la pêche en mer',
+      });
+      expect(within(banner).queryByRole('img')).toBeNull();
+      expect(
+        within(banner).getByRole('link', { name: 'Voir les promos' }),
+      ).toBeInTheDocument();
+    });
+
+    it('la première photo est la seule image prioritaire', () => {
+      const { container } = render(<HomeSections data={WITH_HERO} />);
+      const eager = container.querySelectorAll('img[fetchpriority="high"]');
+      expect(eager).toHaveLength(1);
+      expect(eager[0]).toHaveAttribute('src', photo('a')['800']);
+    });
+
+    it('les photos suivantes s’enchaînent en fondu, chacune à son tour', () => {
+      const { container } = render(<HomeSections data={WITH_HERO} />);
+      const [first, second, third] = Array.from(bannerImages(container));
+      expect(first.className).not.toContain('hero-slide');
+      expect(second).toHaveClass('hero-slide-3');
+      expect(third).toHaveClass('hero-slide-3');
+      expect(second.style.animationDelay).toBe('4.5s');
+      expect(third.style.animationDelay).toBe('10.5s');
+    });
+
+    it('avec deux photos, le cycle à deux', () => {
+      const { container } = render(
+        <HomeSections data={{ ...DATA, hero: [photo('a'), photo('b')] }} />,
+      );
+      expect(bannerImages(container)[1]).toHaveClass('hero-slide-2');
+    });
+  });
+
   it('relie techniques, familles, marques et nouveautés', () => {
     render(<HomeSections data={DATA} />);
     const href = (name: string | RegExp) =>

@@ -9,6 +9,7 @@ import type {
   SettingsData,
   SitemapData,
 } from './types';
+import { withSameOriginMedia } from '../media';
 
 if (typeof window !== 'undefined') {
   throw new Error('Les données du catalogue sont réservées au serveur.');
@@ -45,7 +46,8 @@ async function api<T>(path: string, tags: string[]): Promise<T> {
     );
   }
   if (!response.ok) throw new CatalogError(response.status);
-  return response.json() as Promise<T>;
+  // Les images passent par la boutique (même adresse que la page).
+  return withSameOriginMedia((await response.json()) as T);
 }
 export const getHome = () => api<HomeData>('/api/home', []);
 export const getCategories = () => api<CategoriesData>('/api/categories', []);

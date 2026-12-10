@@ -3,13 +3,20 @@
 import { Button, buttonVariants } from '@la-sirene/ui/button';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useRef, useSyncExternalStore, type MouseEvent } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import {
+  Suspense,
+  useRef,
+  useSyncExternalStore,
+  type MouseEvent,
+} from 'react';
 import { trapTab } from '../lib/dialog';
 import type { MenuData } from '../lib/menu';
 import { phoneHref } from '../lib/shop';
 import { Logo } from './logo';
 import { useShop } from './shop-provider';
 import { MenuContent } from './menu-drawer';
+import { SiteTabs } from './site-tabs';
 import { HEADER_SEARCH_ID, useSearch } from './search/search-provider';
 
 // Le champ de l'en-tête n'existe qu'à partir de 1024 px : sur téléphone, son
@@ -26,6 +33,29 @@ const subscribeWide = (notify: () => void) => {
   return () => query.removeEventListener('change', notify);
 };
 const isWide = () => window.matchMedia(WIDE).matches;
+
+/**
+ * Le champ de l'en-tête (ordinateur). Sur la page des résultats, il garde la
+ * recherche en cours : c'est là qu'on la modifie.
+ */
+function HeaderSearch({
+  techniques,
+}: {
+  techniques: NonNullable<MenuData>['techniques'];
+}) {
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const query = pathname === '/recherche' ? (params.get('q') ?? '') : '';
+  return (
+    <SearchCombobox
+      key={query}
+      variant="inline"
+      inputId={HEADER_SEARCH_ID}
+      initialQuery={query}
+      techniques={techniques}
+    />
+  );
+}
 
 export function Header({ menu }: { menu: MenuData | null }) {
   // <dialog> natif : focus piégé, Échap, et retour du focus sur le bouton.
@@ -75,11 +105,9 @@ export function Header({ menu }: { menu: MenuData | null }) {
         </Link>
         <div className="hidden min-h-11 min-w-0 lg:block lg:px-4">
           {wide && (
-            <SearchCombobox
-              variant="inline"
-              inputId={HEADER_SEARCH_ID}
-              techniques={menu?.techniques ?? []}
-            />
+            <Suspense>
+              <HeaderSearch techniques={menu?.techniques ?? []} />
+            </Suspense>
           )}
         </div>
         <div className="flex items-center justify-self-end">
@@ -111,6 +139,8 @@ export function Header({ menu }: { menu: MenuData | null }) {
       </div>
 
       <div aria-hidden="true" className="h-[3px] bg-gradient-brand" />
+
+      <SiteTabs />
 
       <dialog
         ref={drawer}

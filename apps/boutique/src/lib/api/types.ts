@@ -4,6 +4,8 @@ import type {
 } from '../../components/catalogue/types';
 
 export interface HomeData {
+  /** Photos de la bannière (400, 800, 1600 px), dans l'ordre ; peut être vide. */
+  hero?: Record<'400' | '800' | '1600', string>[];
   techniques: {
     name: string;
     slug: string;

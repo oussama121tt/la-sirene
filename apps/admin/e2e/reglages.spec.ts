@@ -105,6 +105,59 @@ test('une modification faite ailleurs est refusée', async () => {
   ).toBeVisible();
 });
 
+// Photo panoramique (3 pour 1), fabriquée dans le navigateur.
+async function makeWidePhoto(color: string) {
+  const data = await page.evaluate((fill) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1600;
+    canvas.height = 533;
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = fill;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg').split(',')[1];
+  }, color);
+  return {
+    name: 'banniere.jpg',
+    mimeType: 'image/jpeg',
+    buffer: Buffer.from(data, 'base64'),
+  };
+}
+
+// Vrai affichage : ni la CSP ni les en-têtes de l'API ne bloquent l'image.
+const loaded = (locator: ReturnType<Page['getByRole']>) =>
+  expect
+    .poll(() =>
+      locator.evaluate((img) => (img as HTMLImageElement).naturalWidth),
+    )
+    .toBeGreaterThan(0);
+
+test('ajouter, remplacer puis supprimer une photo de la bannière', async () => {
+  const section = page.getByRole('region', { name: 'Photos de la bannière' });
+  const image = section.getByRole('img', {
+    name: 'Photo 1 actuelle de la bannière',
+  });
+  const input = section.locator('fieldset').first().locator('input[type="file"]');
+
+  await input.setInputFiles(await makeWidePhoto('#144e76'));
+  await loaded(image);
+  const first = await image.getAttribute('src');
+  expect(first).toMatch(/\/media\/hero\/.+-800\.webp$/);
+
+  await input.setInputFiles(await makeWidePhoto('#0d7b95'));
+  await expect(image).not.toHaveAttribute('src', first!);
+  await loaded(image);
+
+  await section
+    .getByRole('button', { name: 'Supprimer la photo' })
+    .first()
+    .click();
+  await section
+    .getByRole('button', { name: 'Confirmer la suppression' })
+    .click();
+  await expect(image).toHaveCount(0);
+  await expect(section.getByText('Aucune photo.').first()).toBeVisible();
+});
+
 test('un employé ne voit pas les Réglages et ne peut pas les ouvrir', async ({
   browser,
 }) => {

@@ -444,6 +444,15 @@ model EmailLog {
 
 // Les réglages de la boutique : une seule ligne (id « shop »). Les textes sont
 // du texte brut ; un champ vide est simplement masqué sur la boutique.
+// Photos de la bannière de l'accueil : jusqu'à trois, en fondu enchaîné.
+// Séparées des réglages pour ne pas changer leur date de modification.
+model HeroImage {
+  // Emplacement 1 à 3, dans l'ordre d'affichage.
+  slot      Int      @id
+  imageKey  String
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+}
+
 model ShopSettings {
   id                  String   @id @default("shop")
   name                String   @default("La Sirène")

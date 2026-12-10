@@ -88,7 +88,7 @@ describe('ProductImagesManager', () => {
     expect(image.getAttribute('loading')).toBe('lazy');
     expect(image.getAttribute('width')).toBe('800');
     expect(image.getAttribute('height')).toBe('600');
-    expect(image.getAttribute('src')).toBe('http://localhost:3001/media/a');
+    expect(image.getAttribute('src')).toBe('/media/a');
   });
 
   it('ajoute une photo', async () => {

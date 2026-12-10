@@ -444,7 +444,8 @@ export function SearchCombobox({
       <p role="status" aria-live="polite" className="sr-only">
         {status}
       </p>
-      {panel}
+      {/* En ligne, une boîte vide masquerait les onglets en dessous. */}
+      {(variant === 'surface' || showList || showIdle) && panel}
     </div>
   );
 }

@@ -18,6 +18,8 @@ export interface HorizontalScrollerProps {
   children: ReactNode;
   ariaLabel: string;
   className?: string;
+  /** Marge de chaque côté sur ordinateur : les flèches ne couvrent pas les cartes. */
+  arrowGutter?: boolean;
 }
 
 /**
@@ -30,6 +32,7 @@ export function HorizontalScroller({
   children,
   ariaLabel,
   className,
+  arrowGutter = false,
 }: HorizontalScrollerProps) {
   const list = useRef<HTMLUListElement>(null);
   const frame = useRef(0);
@@ -88,7 +91,10 @@ export function HorizontalScroller({
           ref={list}
           tabIndex={0}
           aria-label={ariaLabel}
-          className="relative flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth pb-2 [scrollbar-width:none] focus-visible:-outline-offset-3 [&::-webkit-scrollbar]:hidden [&>li]:w-[42%] [&>li]:shrink-0 [&>li]:snap-start sm:[&>li]:w-[30%] lg:[&>li]:w-[23%]"
+          className={cn(
+            'relative flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth pb-2 [scrollbar-width:none] focus-visible:-outline-offset-3 [&::-webkit-scrollbar]:hidden [&>li]:w-[42%] [&>li]:shrink-0 [&>li]:snap-start sm:[&>li]:w-[30%] lg:[&>li]:w-[23%]',
+            arrowGutter && 'lg:scroll-px-12 lg:px-12',
+          )}
         >
           {children}
         </ul>

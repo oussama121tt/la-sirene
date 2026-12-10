@@ -1,7 +1,8 @@
 // Fichiers Excel : téléchargements, envoi et import.
 import { api, ApiError, DATA_CHANGED, upload } from './api';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
+// Même adresse que l'admin : /api est relayé vers l'API (next.config.ts).
+const API_URL = '';
 // La génération d'un gros fichier peut prendre du temps.
 const DOWNLOAD_TIMEOUT_MS = 120_000;
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;

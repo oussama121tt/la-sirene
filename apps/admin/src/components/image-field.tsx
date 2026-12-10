@@ -22,6 +22,7 @@ export function ImageField({
   remove,
   onChange,
   contain = false,
+  wide = false,
   preview,
   advice,
 }: {
@@ -39,6 +40,8 @@ export function ImageField({
   onChange: () => void;
   /** Un logo se montre entier ; une photo remplit le carré. */
   contain?: boolean;
+  /** Une photo panoramique (bannière) : aperçu large, non recadré en carré. */
+  wide?: boolean;
   preview?: (src: string) => ReactNode;
   advice?: string;
 }) {
@@ -62,24 +65,35 @@ export function ImageField({
     <fieldset>
       <legend className="mx-auto font-semibold">{legend}</legend>
       {/* Aperçu et boutons : même colonne centrée, même largeur. */}
-      <div className="mx-auto mt-2 w-full max-w-60 space-y-3">
+      <div
+        className={cn(
+          'mx-auto mt-2 w-full space-y-3',
+          wide ? 'max-w-md' : 'max-w-60',
+        )}
+      >
         {urls ? (
           <>
             <img
-              src={mediaUrl(urls['400'])}
+              src={mediaUrl(urls[wide ? '800' : '400'])}
               alt={alt}
-              width={240}
-              height={240}
+              width={wide ? 448 : 240}
+              height={wide ? 149 : 240}
               loading="lazy"
               className={cn(
-                'aspect-square h-auto w-full rounded-ui border border-line bg-white',
+                'h-auto w-full rounded-ui border border-line bg-white',
+                wide ? 'aspect-[3/1]' : 'aspect-square',
                 contain ? 'object-contain p-2' : 'object-cover',
               )}
             />
             {preview?.(mediaUrl(urls['400']))}
           </>
         ) : (
-          <p className="flex aspect-square w-full items-center justify-center rounded-ui border border-dashed border-line text-sm text-stock-order">
+          <p
+            className={cn(
+              'flex w-full items-center justify-center rounded-ui border border-dashed border-line text-sm text-stock-order',
+              wide ? 'aspect-[3/1]' : 'aspect-square',
+            )}
+          >
             {emptyText}
           </p>
         )}

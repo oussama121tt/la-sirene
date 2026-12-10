@@ -54,7 +54,9 @@ export default async function RootLayout({
   const [menu, shop] = await Promise.all([getMenu(), getShop()]);
   return (
     <html lang="fr" className={`${inter.variable} ${oswald.variable}`}>
-      <body className="min-h-dvh antialiased">
+      {/* Conteneur de page : une section peut s'étendre sur toute la largeur
+          visible (unités cqw), sans compter la barre de défilement. */}
+      <body className="@container/page min-h-dvh antialiased">
         <ShopProvider value={{ name: shop.name, phone: shop.phone }}>
           <SearchProvider techniques={menu?.techniques ?? []}>
             <AnnouncementBar />

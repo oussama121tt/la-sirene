@@ -54,6 +54,11 @@ const nextConfig: NextConfig = {
   transpilePackages: ['@la-sirene/ui', '@la-sirene/format'],
   // Le CSS (9 ko) est placé dans la page : une requête de moins avant l'affichage.
   experimental: { inlineCss: true },
+  // Les images de l'API sont servies à l'adresse de la boutique (voir
+  // src/app/media/[folder]/[file]/route.ts, qui choisit ce qu'il relaie au
+  // lieu de tout transmettre comme le ferait une réécriture) : elles
+  // s'affichent quelle que soit l'adresse du site, et l'URL interne reste
+  // côté serveur, jamais envoyée au navigateur.
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

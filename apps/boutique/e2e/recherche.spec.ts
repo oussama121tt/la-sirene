@@ -142,7 +142,16 @@ test.describe('recherche sur téléphone', () => {
     await expect(
       page.getByRole('heading', { name: 'Aucun résultat pour « zzqqxx »' }),
     ).toBeVisible();
-    await expect(page.getByText(/Vérifiez l’orthographe/)).toBeVisible();
+    // Portée à <main> : la route a un loading.tsx, donc une limite Suspense
+    // implicite. Sous charge, le flux SSR peut laisser un nœud de
+    // remplacement caché (hors de <main>, absent de l'arbre d'accessibilité)
+    // portant le même texte ; getByText seul le trouverait aussi (il ignore
+    // la visibilité pour la résolution stricte) et ferait échouer le test à
+    // tort. Même portée que les autres assertions de ce test (liste
+    // « Nos techniques », lien « Appeler »).
+    await expect(
+      page.getByRole('main').getByText(/Vérifiez l’orthographe/),
+    ).toBeVisible();
     await expect(
       page
         .getByRole('list', { name: 'Nos techniques' })
@@ -326,16 +335,12 @@ test.describe('recherche sur ordinateur', () => {
     await expect(page).toHaveURL('/recherche?q=canne');
   });
 
-  test('le champ de l’accueil met le champ de l’en-tête en avant', async ({
+  test('le champ de l’accueil ne fait pas doublon avec celui de l’en-tête', async ({
     page,
   }) => {
     await page.goto('/');
-    await page
-      .getByRole('main')
-      .getByRole('button', { name: 'Rechercher' })
-      .click();
     await expect(
-      page.getByRole('banner').getByRole('combobox', { name: 'Rechercher' }),
-    ).toBeFocused();
+      page.getByRole('main').getByRole('button', { name: 'Rechercher' }),
+    ).toBeHidden();
   });
 });

@@ -1,5 +1,7 @@
 // Seul point d'accès à l'API : cookies, jeton CSRF et erreurs.
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
+// Même adresse que l'admin : /api est relayé vers l'API (next.config.ts). Le
+// cookie de session reste ainsi celui du site, quelle que soit son adresse.
+const API_URL = '';
 const TIMEOUT_MS = 10_000;
 const UPLOAD_TIMEOUT_MS = 120_000;
 const CSRF_PATH = '/api/admin/auth/csrf';
