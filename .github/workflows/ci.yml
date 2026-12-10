@@ -308,6 +308,37 @@ jobs:
           done
           curl -fsS http://127.0.0.1:3001/api/health/ready
 
+      # La sonde de santé de la boutique (curl / en 200) n'y suffit pas :
+      # la page d'erreur « catalogue injoignable » répond aussi en 200, donc
+      # « healthy » ne prouve pas que la boutique parle vraiment à l'API.
+      - name: Vérifier que la boutique affiche bien le catalogue (pas l'erreur)
+        run: |
+          body=$(curl -fsS http://127.0.0.1:3000/)
+          if echo "$body" | grep -qi "ne parvient pas à joindre le catalogue"; then
+            echo "::error::la boutique affiche l'erreur « catalogue injoignable » malgré une sonde de santé « healthy »"
+            docker compose -f docker-compose.prod.yml logs boutique-1 boutique-2 api-1 api-2
+            exit 1
+          fi
+
+      # Le worker n'a pas de sonde de santé (aucun serveur HTTP, voir
+      # docker-compose.prod.yml) : sans ce contrôle, un worker qui boucle en
+      # échec (restart: unless-stopped) passerait la CI sans être détecté.
+      - name: Vérifier que le worker tourne (pas de sonde de santé)
+        run: |
+          state=$(docker compose -f docker-compose.prod.yml ps worker --format '{{.State}}')
+          restarts=$(docker inspect --format '{{.RestartCount}}' "$(docker compose -f docker-compose.prod.yml ps -q worker)")
+          if [ "$state" != "running" ] || [ "$restarts" != "0" ]; then
+            echo "::error::worker : état « $state », redémarrages : $restarts"
+            docker compose -f docker-compose.prod.yml logs worker
+            exit 1
+          fi
+          if ! docker compose -f docker-compose.prod.yml logs worker | grep -q "Worker prêt"; then
+            echo "::error::worker : jamais vu « Worker prêt » dans ses journaux"
+            docker compose -f docker-compose.prod.yml logs worker
+            exit 1
+          fi
+          echo "worker : en cours d'exécution, 0 redémarrage, démarrage confirmé."
+
       - name: Arrêter la pile
         if: always()
         run: docker compose -f docker-compose.prod.yml down
