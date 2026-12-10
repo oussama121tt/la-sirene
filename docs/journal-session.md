@@ -217,9 +217,11 @@ demandé — état connu au moment de l'arrêt, pour l'agent de vérification :
   résolu à l'étape `migrate` (Prisma appelé directement, sans passer par le
   code `_FILE` de l'API), et `SITE_URL` de la boutique fixée seulement à la
   construction de l'image (perdue à l'exécution).
-- Dernier état connu de la CI sur cette PR avant l'arrêt : non vérifié par
-  moi depuis le dernier report ci-dessus — à relancer par l'agent de
-  vérification.
+- Dernier état connu de la CI sur cette PR avant l'arrêt (lecture simple,
+  `gh pr checks 19`, pas de surveillance) : « Lint, types, tests, build et
+  audit » passe ; « Images de production, Trivy et pile complète » échoue
+  encore — probablement un bug restant après les six déjà corrigés
+  ci-dessus, à investiguer par l'agent de vérification.
 - Rien côté fonctionnalités (étapes E-N) ne touche à `docker-compose.prod.yml`
   ni au Dockerfile : aucun conflit attendu avec ce travail d'infra.
 
@@ -299,22 +301,54 @@ démonstration `apercu-compte`, jamais branchée jusqu'ici).
   production) laissée telle quelle : sert toujours de référence visuelle,
   aucun risque puisqu'elle n'existe pas en production.
 
-**Non vérifié par moi (pour l'agent de vérification)** : suite complète de
-l'API et de la boutique (seuls les tests ciblés ci-dessous ont tourné),
-matrice complète du test anti-débordement (seule la largeur 320 px a été
-vérifiée pour les nouvelles pages), CI.
+### Durcissement après relecture (même branche, deuxième commit)
 
-Tests exécutés avant commit (ciblés, machine locale) :
+Avant de passer à l'étape F, relecture de ce qui précède et corrections :
+- Hachage du code OTP : `sha256` nu remplacé par `scrypt` (coût élevé,
+  adapté à une valeur à faible entropie — un code à 6 chiffres se teste en
+  un rien de temps avec un simple SHA-256, même avec un sel). Voir
+  `hashLowEntropy`/`safeEqualLowEntropy` dans `auth/crypto.ts`.
+- Comptage des essais rendu atomique (`updateMany` conditionnel), plafond
+  de 5 envois par heure par numéro ajouté, et un nouvel envoi invalide
+  désormais le code précédent encore valide.
+- `SmsService` ne journalise plus le code en clair quand `NODE_ENV=production`.
+- Plafond de 5 adresses vérifié côté serveur (`AccountService`), pas
+  seulement dans `AddressList` (affichage).
+- Bug trouvé : une commande passée alors que le client est connecté
+  n'était rattachée qu'à la connexion suivante (le rattachement au
+  numéro), jamais à la création. Corrigé : `OrdersController` lit
+  maintenant la session client (facultative, aucun garde — commander sans
+  compte reste possible) et la transmet à `OrdersService.create`.
+- Session client : durée propre (30 jours / 14 jours d'inactivité) au lieu
+  de réutiliser celle de l'admin (30 min d'inactivité, 8 h max), qui aurait
+  forcé un nouveau code SMS à presque chaque visite.
+- Bug trouvé : les pages `/compte/**` utilisaient `<main>`, alors que le
+  gabarit racine (`layout.tsx`) en pose déjà un — `<main>` imbriqué,
+  invalide. Corrigé en `<div>`, comme les autres pages (`a-propos`).
+- Lien mort retiré d'`AccountMenu` (liste d'envies, hors périmètre) ; test
+  unitaire mis à jour.
+- Tests ajoutés : essais bloqués après 5 erreurs, invalidation du code
+  précédent par un nouvel envoi, plafond d'envois par heure, isolation
+  entre deux comptes sur les adresses, plafond de 5 adresses.
+
+**Non vérifié par moi (pour l'agent de vérification)** : suite complète de
+l'API et de la boutique, matrice complète du test anti-débordement (seule
+la largeur 320 px a été vérifiée pour les nouvelles pages), CI.
+
+Tests exécutés avant chaque commit (ciblés, machine locale) :
 - `apps/api` : `prisma generate && tsc --noEmit` (propre), `npx oxlint
-  src/account test/account.e2e-spec.ts` (propre, sans `--type-aware` —
-  voir plus haut le contournement Device Guard), suite Vitest complète
-  lancée par erreur de filtre (566/566 passés, dont les 4 nouveaux tests de
-  `account.e2e-spec.ts` — gardé comme preuve, mais pas la preuve ciblée
-  demandée par la nouvelle règle).
+  src/account src/orders src/auth/crypto.ts test/account.e2e-spec.ts`
+  (propre, sans `--type-aware` — voir plus haut le contournement Device
+  Guard), `vitest run test/account.e2e-spec.ts` (8/8, ciblé — la première
+  fois le filtre de `pnpm test` n'avait pas pris, lançant par erreur toute
+  la suite ; 566/566 passés quand même, gardé comme preuve), `vitest run
+  test/orders.e2e-spec.ts` (20/20, pour vérifier le rattachement en
+  création).
 - `apps/boutique` : `next typegen && tsc --noEmit` (propre), `npx oxlint`
-  sur les fichiers neufs (propre), `playwright test compte.spec.ts` (3/3),
-  `playwright test responsive.spec.ts -g "pages du compte"` à 320 px
-  seulement (2/2).
+  sur les fichiers neufs (propre), `vitest run
+  src/components/compte/AccountMenu.test.tsx` (5/5), `playwright test
+  compte.spec.ts` (3/3), `playwright test responsive.spec.ts -g "pages du
+  compte"` à 320 px seulement (2/2).
 
 ## Reste à faire (dans l'ordre)
 
