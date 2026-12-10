@@ -121,7 +121,11 @@ services:
       S3_FORCE_PATH_STYLE: "true"
       VALKEY_URL: redis://valkey:6379
       MEDIA_PUBLIC_URL: https://${API_DOMAIN}
+      # BOUTIQUE_INTERNAL_URL (obligatoire, sans défaut hors test) : la
+      # première réplique, prévenue même si BOUTIQUE_INTERNAL_URLS manquait.
+      BOUTIQUE_INTERNAL_URL: http://boutique-1:3000
       BOUTIQUE_INTERNAL_URLS: http://boutique-1:3000,http://boutique-2:3000
+      SITE_PUBLIC_URL: https://${SITE_DOMAIN}
       REVALIDATE_SECRET_FILE: /run/secrets/revalidate_secret
       NODE_ENV: production
       TRUST_PROXY: "true"
