@@ -50,6 +50,10 @@ export function ModerationScreen() {
 
   return (
     <div className="space-y-4">
+      <h1 className="font-display text-title font-semibold text-brand-navy">
+        Avis
+      </h1>
+
       {error && <Alert tone="error">{error}</Alert>}
 
       <ModerationFilters value={filters} onChange={(patch) => setFilters((v) => ({ ...v, ...patch }))} counts={counts} />

@@ -39,6 +39,7 @@ export const ADMIN_ROUTES: PageRoute[] = [
     from: { page: '/commandes', link: 'LS-' },
   },
   { path: '/codes-promo', heading: 'Codes promo', auth: true },
+  { path: '/avis', heading: 'Avis', auth: true },
   { path: '/stock', heading: 'Stock', auth: true },
   { path: '/import-export', heading: 'Import / Export', auth: true },
   { path: '/notifications', heading: 'Notifications', auth: true },
