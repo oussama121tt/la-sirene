@@ -18,6 +18,14 @@ async function main() {
       'STORAGE_DRIVER doit valoir s3 dans l’environnement pour migrer vers S3.',
     );
   }
+  // UPLOAD_DIR est facultative dans la configuration de l'API (inutile une
+  // fois migré), mais ce script lit encore l'ancien dossier local : il la
+  // lui faut, même si l'environnement de destination (S3) ne l'exige plus.
+  if (!env.UPLOAD_DIR) {
+    throw new Error(
+      'UPLOAD_DIR doit désigner le dossier local à migrer vers S3.',
+    );
+  }
   const local = new LocalStorageService(env.UPLOAD_DIR);
   const s3 = new S3StorageService({
     endpoint: env.S3_ENDPOINT!,
