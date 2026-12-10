@@ -180,6 +180,17 @@ Ce correctif a fait avancer la pile de production assez loin pour révéler
    lue (33 caractères) et que Meilisearch démarre avec « A master key has
    been set ».
 
+## Changement d'organisation (10/12/2026)
+
+Un deuxième agent prend en charge la CI et la vérification de la pile de
+production (PR #19), dans un autre dossier. À partir de maintenant : plus
+d'attente/surveillance de la CI de ma part, PR #19 n'est plus suivie par
+moi, et pour chaque étape je n'exécute que des tests rapides et ciblés
+(tests unitaires du paquet touché, typecheck, e2e de la nouvelle
+fonctionnalité seulement) avant de commit/push — les suites complètes et la
+CI restent vérifiées par l'autre agent. Toujours une seule suite lourde à la
+fois sur cette machine pour mes propres tests.
+
 ## Étape D (commande d'invité, sprint 4.3) — travaux de cette session
 
 - Migration de `POST /api/orders` vers l'en-tête `Idempotency-Key` (plus
