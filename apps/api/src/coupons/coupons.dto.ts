@@ -14,7 +14,10 @@ import {
 import { CouponType } from '../generated/prisma/client.js';
 import { IsMoney } from '../products/money.js';
 
-const given = (_: object, value: unknown) => value !== undefined;
+// null veut dire « aucune valeur » (champ facultatif laissé vide) : ne pas
+// le soumettre aux validateurs (IsMoney, IsISO8601…) qui n'acceptent que le
+// type attendu, jamais null lui-même.
+const given = (_: object, value: unknown) => value !== undefined && value !== null;
 const CODE = /^[A-Z0-9]{3,12}$/;
 const CODE_ERROR = 'Code de 3 à 12 lettres ou chiffres.';
 const code = ({ value }: { value: unknown }) =>

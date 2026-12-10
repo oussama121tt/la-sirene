@@ -25,7 +25,9 @@ test.afterAll(async () => {
 test('liste, détail, changement de statut et note interne', async () => {
   await page.goto('/commandes');
   await expect(page.getByRole('heading', { name: 'Commandes' })).toBeVisible();
-  await expect(page.getByText('Hichem E2E Test')).toBeVisible();
+  // Les deux affichages (cartes et tableau) coexistent dans le DOM, basculés
+  // par CSS selon la largeur : viser la carte, seule visible sur téléphone.
+  await expect(page.getByRole('list').getByText('Hichem E2E Test')).toBeVisible();
 
   await page.getByRole('link', { name: /LS-/ }).click();
   await expect(page.getByRole('heading', { name: /Commande LS-/ })).toBeVisible();
@@ -42,7 +44,7 @@ test('liste, détail, changement de statut et note interne', async () => {
   await expect(page.getByText('Client prévenu par téléphone.')).toBeVisible();
 
   await page.getByRole('button', { name: 'Voir le bon de livraison' }).click();
-  await expect(page.getByText('Hichem E2E Test')).toBeVisible();
+  await expect(page.getByText('Client : Hichem E2E Test')).toBeVisible();
 });
 
 test('codes promo : création, modification, désactivation', async () => {
@@ -50,11 +52,13 @@ test('codes promo : création, modification, désactivation', async () => {
   await expect(page.getByRole('heading', { name: 'Codes promo' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Nouveau code' }).click();
-  await page.getByLabel('Code').fill('E2E10');
+  await page.getByLabel('Code', { exact: true }).fill('E2E10');
   await page.getByLabel('Valeur').fill('10');
   await page.getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(page.getByText('E2E10')).toBeVisible();
+  // Cartes et tableau coexistent dans le DOM : viser la carte (téléphone).
+  const card = page.getByRole('listitem').filter({ hasText: 'E2E10' });
+  await expect(card).toBeVisible();
 
-  await page.getByRole('button', { name: 'Désactiver' }).click();
-  await expect(page.getByText('Désactivé')).toBeVisible();
+  await card.getByRole('button', { name: 'Désactiver' }).click();
+  await expect(card.getByText('Désactivé')).toBeVisible();
 });
