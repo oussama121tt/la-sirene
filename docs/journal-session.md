@@ -161,7 +161,24 @@ Ce correctif a fait avancer la pile de production assez loin pour révéler
    démarrer en production, pour une raison indépendante du bug n°1 qui la
    masquait. Corrigée : `UPLOAD_DIR` devient facultative, puis vérifiée
    seulement quand `STORAGE_DRIVER=local` (même schéma que les variables
-   S3, déjà conditionnelles à `STORAGE_DRIVER=s3`).
+   S3, déjà conditionnelles à `STORAGE_DRIVER=s3`). Effet de bord trouvé par
+   la CI (contrôle des types) : `src/cli/media-migrate-s3.ts` (script
+   ponctuel de migration local → S3) utilisait `UPLOAD_DIR` en le supposant
+   toujours défini ; corrigé par une vérification explicite, puisque ce
+   script-là en a toujours besoin pour lire l'ancien dossier local.
+
+3. Une fois les deux premiers bugs corrigés, un troisième est apparu :
+   Meilisearch refusait de démarrer (« You must provide a master key »).
+   `docker-compose.prod.yml` lui passait `MEILI_MASTER_KEY_FILE` (la
+   convention « secret en fichier » que notre propre API comprend, voir
+   `env.validation.ts`), mais l'image officielle `getmeili/meilisearch` ne
+   comprend que la variable `MEILI_MASTER_KEY` elle-même — elle ignorait
+   silencieusement le fichier et démarrait sans clé. Corrigé par un point
+   d'entrée (`entrypoint`) qui lit le secret et l'exporte avant de lancer
+   Meilisearch. Vérifié localement (Docker disponible sur cette machine) :
+   un script de test monté dans le conteneur confirme que la clé est bien
+   lue (33 caractères) et que Meilisearch démarre avec « A master key has
+   been set ».
 
 ## Étape D (commande d'invité, sprint 4.3) — travaux de cette session
 
