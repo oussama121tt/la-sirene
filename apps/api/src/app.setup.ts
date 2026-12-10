@@ -53,7 +53,7 @@ export async function configureApp(app: NestFastifyApplication) {
   await registerMedia(
     app,
     app.get(StorageService),
-    config.get('UPLOAD_DIR', { infer: true }),
+    config.get('UPLOAD_DIR', { infer: true }) ?? '',
   );
 
   // Deux listes d'origines : l'administration et la boutique ne se mélangent pas.

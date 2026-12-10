@@ -27,7 +27,7 @@ import { StorageService } from './storage.service.js';
             }),
           });
         }
-        return new LocalStorageService(config.get('UPLOAD_DIR', { infer: true }));
+        return new LocalStorageService(config.get('UPLOAD_DIR', { infer: true })!);
       },
     },
     ImagesService,
