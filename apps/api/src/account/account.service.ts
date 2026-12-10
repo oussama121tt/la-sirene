@@ -1,0 +1,124 @@
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import type { AddressDto, UpdateProfileDto } from './account.dto.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import type { CustomerProfile } from '../auth/http.js';
+
+@Injectable()
+export class AccountService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * Crée le client au premier code vérifié, sinon le retrouve. Rattache au
+   * passage les commandes d'invité déjà passées avec ce numéro (jamais
+   * l'inverse : commander reste toujours possible sans compte, voir
+   * orders.controller.ts).
+   */
+  async findOrCreateByPhone(phone: string): Promise<CustomerProfile> {
+    const customer = await this.prisma.customer.upsert({
+      where: { phone },
+      create: { phone },
+      update: {},
+      select: { id: true, fullName: true, phone: true, email: true },
+    });
+    await this.prisma.order.updateMany({
+      where: { phone, customerId: null },
+      data: { customerId: customer.id },
+    });
+    return customer;
+  }
+
+  async updateProfile(
+    customerId: string,
+    dto: UpdateProfileDto,
+  ): Promise<CustomerProfile> {
+    if (dto.email) {
+      const existing = await this.prisma.customer.findUnique({
+        where: { email: dto.email },
+        select: { id: true },
+      });
+      if (existing && existing.id !== customerId) {
+        throw new ConflictException('Cet e-mail est déjà utilisé.');
+      }
+    }
+    return this.prisma.customer.update({
+      where: { id: customerId },
+      data: {
+        ...(dto.fullName !== undefined ? { fullName: dto.fullName } : {}),
+        ...(dto.email !== undefined ? { email: dto.email } : {}),
+      },
+      select: { id: true, fullName: true, phone: true, email: true },
+    });
+  }
+
+  listAddresses(customerId: string) {
+    return this.prisma.customerAddress.findMany({
+      where: { customerId },
+      orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }],
+    });
+  }
+
+  async createAddress(customerId: string, dto: AddressDto) {
+    return this.prisma.$transaction(async (tx) => {
+      if (dto.isDefault) {
+        await tx.customerAddress.updateMany({
+          where: { customerId },
+          data: { isDefault: false },
+        });
+      }
+      const count = await tx.customerAddress.count({ where: { customerId } });
+      return tx.customerAddress.create({
+        data: { ...dto, customerId, isDefault: dto.isDefault ?? count === 0 },
+      });
+    });
+  }
+
+  async updateAddress(customerId: string, id: string, dto: AddressDto) {
+    await this.ensureOwnAddress(customerId, id);
+    return this.prisma.$transaction(async (tx) => {
+      if (dto.isDefault) {
+        await tx.customerAddress.updateMany({
+          where: { customerId },
+          data: { isDefault: false },
+        });
+      }
+      return tx.customerAddress.update({ where: { id }, data: dto });
+    });
+  }
+
+  async deleteAddress(customerId: string, id: string): Promise<void> {
+    await this.ensureOwnAddress(customerId, id);
+    await this.prisma.customerAddress.delete({ where: { id } });
+  }
+
+  async setDefaultAddress(customerId: string, id: string): Promise<void> {
+    await this.ensureOwnAddress(customerId, id);
+    await this.prisma.$transaction([
+      this.prisma.customerAddress.updateMany({
+        where: { customerId },
+        data: { isDefault: false },
+      }),
+      this.prisma.customerAddress.update({
+        where: { id },
+        data: { isDefault: true },
+      }),
+    ]);
+  }
+
+  private async ensureOwnAddress(customerId: string, id: string): Promise<void> {
+    const address = await this.prisma.customerAddress.findUnique({
+      where: { id },
+      select: { customerId: true },
+    });
+    if (!address || address.customerId !== customerId) {
+      throw new NotFoundException('Adresse introuvable.');
+    }
+  }
+
+  async listOrders(customerId: string) {
+    return this.prisma.order.findMany({
+      where: { customerId },
+      orderBy: { createdAt: 'desc' },
+      include: { items: true },
+    });
+  }
+}

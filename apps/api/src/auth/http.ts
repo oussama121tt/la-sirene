@@ -2,6 +2,7 @@
 import type { AdminRole } from '../generated/prisma/client.js';
 
 export const SESSION_COOKIE = 'admin_session';
+export const CUSTOMER_SESSION_COOKIE = 'customer_session';
 export const CSRF_COOKIE = 'csrf_token';
 export const CSRF_HEADER = 'x-csrf-token';
 
@@ -17,6 +18,18 @@ export interface AuthContext {
   user: AdminProfile;
 }
 
+export interface CustomerProfile {
+  id: string;
+  fullName: string | null;
+  phone: string;
+  email: string | null;
+}
+
+export interface CustomerAuthContext {
+  sessionId: string;
+  customer: CustomerProfile;
+}
+
 export interface AdminRequest {
   method: string;
   url: string;
@@ -25,6 +38,7 @@ export interface AdminRequest {
   cookies?: Record<string, string | undefined>;
   routeOptions: { url?: string };
   auth?: AuthContext;
+  customerAuth?: CustomerAuthContext;
 }
 
 export interface CookieOptions {

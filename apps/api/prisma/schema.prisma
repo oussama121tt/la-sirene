@@ -550,10 +550,15 @@ model Order {
   deliveryFee    Decimal  @db.Decimal(12, 3)
   total          Decimal  @db.Decimal(12, 3)
 
+  // Facultatif : une commande reste possible sans compte (invité). Posé une
+  // fois, à la création, si le client était alors connecté.
+  customerId String?
+
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
-  coupon        Coupon?            @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  coupon        Coupon?              @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  customer      Customer?            @relation(fields: [customerId], references: [id], onDelete: SetNull)
   items         OrderItem[]
   events        OrderStatusEvent[]
   notifications AdminNotification[]
@@ -561,6 +566,75 @@ model Order {
   @@index([phone])
   @@index([email])
   @@index([status, createdAt])
+  @@index([customerId])
+}
+
+// Compte client : identité par numéro de téléphone, vérifié par code à usage
+// unique envoyé par SMS (jamais de mot de passe côté boutique).
+model Customer {
+  id        String   @id @default(cuid())
+  // 8 chiffres, sans indicatif.
+  phone     String   @unique
+  fullName  String?
+  email     String?  @unique
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  sessions  CustomerSession[]
+  addresses CustomerAddress[]
+  orders    Order[]
+}
+
+model CustomerSession {
+  id         String    @id @default(cuid())
+  customerId String
+  // SHA-256 du jeton. Le jeton en clair n'est jamais stocké.
+  tokenHash  String    @unique
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  lastSeenAt DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt  DateTime  @db.Timestamptz(3)
+  revokedAt  DateTime? @db.Timestamptz(3)
+  ip         String?
+  userAgent  String?
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+}
+
+model CustomerAddress {
+  id          String   @id @default(cuid())
+  customerId  String
+  label       String?
+  isDefault   Boolean  @default(false)
+  fullName    String
+  // 8 chiffres, sans indicatif.
+  phone       String
+  governorate String
+  city        String
+  address     String
+  note        String?
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+}
+
+// Code à usage unique envoyé par SMS. Une ligne par envoi (jamais réécrite) :
+// le dernier envoi valide pour un numéro est le plus récent, non consommé,
+// non expiré.
+model OtpCode {
+  id         String    @id @default(cuid())
+  // 8 chiffres, sans indicatif.
+  phone      String
+  // SHA-256 du code. Le code en clair n'est jamais stocké.
+  codeHash   String
+  attempts   Int       @default(0)
+  expiresAt  DateTime  @db.Timestamptz(3)
+  consumedAt DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([phone, createdAt])
 }
 
 // Figé à la commande : le prix et le nom affichés ne changent plus après
