@@ -92,6 +92,56 @@ describe('Compte client (e2e)', () => {
     expect(linked?.customerId).toBe(login.body.id);
   });
 
+  it('rattache à la création une commande passée alors que le client est connecté', async () => {
+    const phone = '22347777';
+    await post('/api/account/otp/start', { phone }).expect(204);
+    const login = await post('/api/account/login', { phone, code: TEST_CODE }).expect(200);
+
+    const product = await prisma.product.create({
+      data: {
+        name: 'Canne Akami',
+        slug: `canne-akami-${randomUUID()}`,
+        status: 'ACTIVE',
+        variants: { create: { sku: `AKA-${randomUUID()}`, label: '2,40 m', price: '29.900', stock: 5 } },
+      },
+      include: { variants: true },
+    });
+    // Livré à une autre personne : seule la session (le cookie), jamais le
+    // téléphone de livraison, détermine le rattachement au compte.
+    await post('/api/orders', {
+      items: [{ variantId: product.variants[0].id, quantity: 1 }],
+      delivery: {
+        fullName: 'Un proche',
+        phone: '22348888',
+        governorate: 'Tunis',
+        city: 'Tunis',
+        address: '3 rue des Pêcheurs',
+      },
+    })
+      .set('Idempotency-Key', randomUUID())
+      .expect(201);
+
+    const orders = await agent.get('/api/account/orders').set('Origin', SHOP);
+    expect(orders.body).toHaveLength(1);
+
+    const created = await prisma.order.findFirstOrThrow({
+      where: { phone: '22348888' },
+    });
+    expect(created.customerId).toBe(login.body.id);
+  });
+
+  it('refuse un sixième envoi dans l’heure pour le même numéro', async () => {
+    const phone = '22349876';
+    for (let i = 0; i < 5; i += 1) {
+      await post('/api/account/otp/start', { phone }).expect(204);
+      await prisma.otpCode.updateMany({
+        where: { phone },
+        data: { createdAt: new Date(Date.now() - 61_000) },
+      });
+    }
+    await post('/api/account/otp/start', { phone }).expect(429);
+  });
+
   it('expose le profil et les adresses seulement au client connecté', async () => {
     const phone = '22341111';
     await post('/api/account/otp/start', { phone }).expect(204);

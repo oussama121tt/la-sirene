@@ -11,16 +11,10 @@ export const metadata: Metadata = pageMetadata({
 
 export default function Page() {
   return (
-    <div className="mx-auto max-w-md px-4 py-8">
-      <h1 className="font-display text-title font-semibold text-brand-navy">
-        Connexion
-      </h1>
-      <p className="mt-1 text-sm text-stock-order">
-        Un code vous est envoyé par SMS, sans mot de passe.
-      </p>
-      <div className="mt-6">
-        <ConnexionClient />
-      </div>
+    <div className="mx-auto max-w-md">
+      {/* PhoneLoginForm/OtpStep affichent déjà un titre visible (h2). */}
+      <h1 className="sr-only">Connexion</h1>
+      <ConnexionClient />
     </div>
   );
 }

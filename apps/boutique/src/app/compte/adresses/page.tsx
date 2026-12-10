@@ -11,13 +11,11 @@ export const metadata: Metadata = pageMetadata({
 
 export default function Page() {
   return (
-    <div className="mx-auto max-w-md px-4 py-8">
+    <div className="mx-auto max-w-md space-y-6">
       <h1 className="font-display text-title font-semibold text-brand-navy">
         Mes adresses
       </h1>
-      <div className="mt-6">
-        <AdressesClient />
-      </div>
+      <AdressesClient />
     </div>
   );
 }
