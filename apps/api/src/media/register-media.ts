@@ -69,10 +69,11 @@ export async function registerMedia(
     };
     const adapter = app.getHttpAdapter() as unknown as {
       get(path: string, handler: MediaRouteHandler): void;
-      head(path: string, handler: MediaRouteHandler): void;
     };
+    // Fastify expose déjà HEAD pour toute route GET (exposeHeadRoutes,
+    // activé par défaut) : la déclarer ici en plus provoque
+    // FastifyError « Method 'HEAD' already declared ».
     adapter.get(`${MEDIA_PREFIX}:folder/:file`, handler);
-    adapter.head(`${MEDIA_PREFIX}:folder/:file`, handler);
     return;
   }
 
