@@ -459,10 +459,114 @@ l'API (seuls les fichiers ci-dessus ont été lancés, pas les 46 fichiers/566
 tests), CI, revue de code, test capricieux. PR #22 à relire en entier (sa
 description sera mise à jour pour refléter cette correction).
 
+## Changement d'organisation (10/12/2026, suite) : fusion de #18 à #21, fin de l'agent de vérification
+
+Le propriétaire a validé les PR #18, #19, #20 et #21 et redevient le seul
+agent de vérification qu'il faut suivre (celui lancé dans `C:\dev\la-sirene-ci`
+est arrêté). Consignes : fusionner #18→#19→#20→#21 dans l'ordre, chacune
+seulement si sa CI est verte, puis reprendre les étapes F à N en gérant
+moi-même ma propre CI (tests ciblés à chaque étape, suites complètes
+réservées à l'étape N).
+
+**Piège découvert deux fois** : `gh pr merge <n> --merge --delete-branch`
+supprime la branche de tête de la PR fusionnée. Si une autre PR encore
+ouverte avait cette branche comme **base**, GitHub la ferme automatiquement
+dès que la branche disparaît (`state: CLOSED`, sans message). Repéré grâce à
+la vérification demandée après chaque fusion (`gh pr view <n> --json
+baseRefName`). Récupéré à chaque fois par : `git fetch`, `git reflog show
+origin/<branche-supprimée>` (le SHA reste localement même après la
+suppression côté serveur), `git push origin <sha>:refs/heads/<branche>`
+(recrée la branche), `gh pr reopen <n>`, `gh pr edit <n> --base main` (ce qui
+relance sa CI, puisque la base du diff change), puis `git push origin
+--delete <branche>` une fois la PR retargée sur `main`.
+
+- PR #18 (`boutique/banniere-entete`) : CI déjà verte, fusionnée directement.
+- PR #19 (`infra/cloud-native`) : fermée automatiquement à la fusion de #18
+  (sa base). Récupérée comme ci-dessus, CI relancée et vérifiée verte
+  (`Images de production, Trivy et pile complète` et `Lint, types, tests,
+  build et audit` tous deux « pass »), puis fusionnée. L'agent de
+  vérification avait déjà corrigé 4 bugs supplémentaires sur cette PR avant
+  de s'arrêter (`UPLOAD_DIR` exigé même en S3, doublon de route HEAD media,
+  health-check du worker, `.next/cache` non `chown`-é) — voir ses
+  commentaires sur la PR. **Image S3** : MinIO a été entièrement remplacé
+  par `rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c`
+  (service renommé `minio` → `s3`, épinglé par empreinte).
+- PR #20 (`sprint4/panier`) : fermée automatiquement à la fusion de #19 (sa
+  base, `infra/cloud-native`). Récupérée de la même façon ; sa CI relancée a
+  d'abord échoué sur `apps/boutique/e2e/liste.spec.ts` (« filtrer Leurres… » —
+  le compteur reste à « 1 produit » après « Tout effacer » au lieu de
+  revenir au total). Ce test n'a rien à voir avec le contenu de la PR
+  (panier/checkout) : relance en cours (`gh run rerun --failed`) pour
+  confirmer qu'il s'agit du test capricieux déjà connu de cette session (voir
+  plus haut, « Le test capricieux ») et non d'une régression réelle, avant de
+  fusionner.
+- PR #21 et la base de #22 (`sprint4/commande`) : pas encore touchées à ce
+  stade — #21 a `sprint4/panier` pour base (la tête de #20), donc à
+  anticiper comme fermeture automatique dès que #20 sera fusionnée avec
+  suppression de branche.
+- `main` (origine) après #18 et #19 : `f6efd80`.
+
+## Étape F (commandes et codes promo dans l'admin, sprint 4.5) — branche `sprint4/admin-commandes`
+
+Consigne relue dans la transcription (pas dans les pages `apercu-*` de
+l'autre agent, qui ne sont jamais des consignes) : écran Commandes (filtres,
+liste, détail avec historique et notes internes, bon de livraison
+imprimable), changements de statut par boîte de dialogue avec motif et
+remise en stock optionnelle, « Payée » au passage à Livrée, écritures
+simultanées protégées (409), notification dans la cloche ; écran Codes
+promo (création, modification, désactivation). Droits : ADMIN et EMPLOYE
+pour tout (amendement du rôle unique, pas de sous-rôles).
+
+- Composants déjà préparés par l'autre agent (`commandes/`, `promos/`,
+  `lib/commandes/transitions.ts`, `lib/promos/discount.ts`) : relus en
+  entier et jugés corrects contre la vraie consigne, pas contre eux-mêmes.
+  Deux vrais bugs trouvés et corrigés : `DeliverySlip.tsx` prenait
+  `events[0]` (le plus ancien) pour « Mise à jour » au lieu de
+  `events.at(-1)` (le plus récent) — corrigé avec un test de régression ;
+  `CouponForm.tsx` avait des dates par défaut figées au 2 et au 31 décembre
+  2026 (déjà dans le passé à la date de la session) — remplacées par un
+  calcul (`aujourd'hui` / `+30 jours`).
+- Nouveau composant `CustomerBlock` (le seul vraiment absent), testé.
+- API : `order-status.ts` (miroir serveur du graphe de transitions),
+  `admin-orders.*` (liste paginée avec compteurs par statut, détail,
+  changement de statut par `updateMany` conditionnel — 409 si quelqu'un
+  d'autre a déjà changé le statut —, remise en stock par `StockService`,
+  notes internes), `coupons.*` (création/modification/désactivation,
+  validations). Deux nouveaux modèles de courriel (`commande-expediee`,
+  `commande-annulee`), envoyés selon les réglages existants
+  (`emailOrderShipped`/`emailOrderCancelled`).
+- Pages admin (`/commandes`, `/commandes/[id]`, `/codes-promo`), menu
+  (entrées « Commandes » avec le nombre en attente, « Codes promo »), cloche
+  (`notificationActions` donne enfin un lien « Voir la commande » aux
+  notifications `NEW_ORDER`, la page existant désormais).
+- `packages/config/e2e-routes.ts` et `apps/api/test/e2e-prepare.ts` (une
+  commande de démonstration, sinon `/commandes` n'a rien à montrer et son
+  détail n'est atteignable par aucun clic) mis à jour.
+- Tests ajoutés : `admin-orders.e2e-spec.ts` (12 scénarios — transitions
+  permises/interdites, remise en stock idempotente même si l'annulation est
+  rejouée, paiement à la livraison, écritures simultanées (409), droits
+  ADMIN/EMPLOYE identiques, codes promo), `CustomerBlock.test.tsx`,
+  `DeliverySlip.test.tsx` (régression).
+
+**Vérifié avant ce commit** : `tsc --noEmit` et `oxlint` (api, admin) sur
+tous les fichiers neufs/modifiés — propres. `vitest run` ciblé : 12/12
+(`admin-orders.e2e-spec.ts`), 75/75 (non-régression `orders`, `account`,
+`stock*`), 51/51 (composants `commandes`/`promos`), 1/1 (`routes.test.ts`,
+liste anti-débordement).
+
+**Non vérifié par moi (pour relecture)** : suite complète de l'API et de
+l'admin (`pnpm verify`), e2e Playwright mobile (`pnpm test:e2e`) — reportées
+à l'étape N, une seule suite lourde à la fois sur cette machine. Revue de
+code, CI de PR #29.
+
+PR #29 ouverte, empilée sur `sprint4/comptes` (PR #22).
+
 ## Reste à faire (dans l'ordre)
 
-1. Étapes F à N (commandes/codes promo admin, avis, sécurité, accès
-   téléphone, tableau de bord, ventes liées, pages légales, sauvegardes, QA
-   finale).
-2. Agent de vérification : CI, suites complètes, test capricieux, revue de
-   code — sur cette branche et sur PR #19 (voir l'état laissé plus haut).
+1. Finir la chaîne de fusion #20→#21 (CI de #20 à confirmer, #21 à récupérer
+   après la fermeture automatique attendue, base de #22 à revérifier).
+2. Étapes G à N (avis clients, sécurité, accès téléphone, tableau de bord,
+   ventes liées, pages légales, sauvegardes, QA finale).
+3. Étape N (recette) : suites complètes (`pnpm verify`, `pnpm test:e2e`),
+   revue de code, test capricieux de `apps/boutique/e2e/liste.spec.ts` à
+   reconfirmer s'il réapparaît ailleurs.
