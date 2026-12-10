@@ -121,6 +121,31 @@ règles type-aware (dont `no-floating-promises`) restent vérifiées par la CI
 GitHub, qui n'a pas cette politique. `tsc --noEmit` (vérification des types,
 indépendante d'oxlint/tsgolint) passe sans erreur.
 
+## Bug de production trouvé en vérifiant la CI : image API, modules introuvables
+
+En vérifiant la CI après le report du correctif `BOUTIQUE_INTERNAL_URL` vers
+`infra/cloud-native`, la vérification « Images de production, Trivy et pile
+complète » échouait déjà (de façon constante, sur plusieurs exécutions
+antérieures à cette session — pas causé par mes changements) :
+
+```
+Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@nestjs/config' imported from /app/dist/main.js
+```
+
+Cause : `apps/api/Dockerfile` copiait `dist` à plat (`./dist`) dans l'image
+finale, alors que pnpm installe les dépendances propres à l'API dans
+`apps/api/node_modules` (pas à la racine) — la résolution de modules de
+Node, qui remonte depuis le dossier de `main.js`, ne les trouvait donc
+jamais. Corrigé en gardant `dist` sous `apps/api/` (comme à la
+construction), avec `node_modules` comme ancêtre réel. Vérifié localement :
+construction de l'image `runtime` seule (Docker disponible sur cette
+machine) puis `node apps/api/dist/main.js` à l'intérieur — charge bien
+`@nestjs/config` et atteint sa propre validation de configuration (erreurs
+attendues, puisque le conteneur de test n'avait aucune variable
+d'environnement). Reporté vers `infra/cloud-native`, puis vers
+`sprint4/panier` et `sprint4/commande` par la même méthode de rebase en
+pile.
+
 ## Étape D (commande d'invité, sprint 4.3) — travaux de cette session
 
 - Migration de `POST /api/orders` vers l'en-tête `Idempotency-Key` (plus
