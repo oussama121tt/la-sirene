@@ -69,17 +69,15 @@ jobs:
       # Boîte de test pour les e2e qui lisent un e-mail (code de
       # confirmation, lien de mot de passe oublié) : l'API y envoie par
       # défaut (SMTP_HOST/PORT = 127.0.0.1:1025), les specs la lisent via son
-      # API (8025, voir apps/boutique/e2e/mailpit.ts).
+      # API (8025, voir apps/boutique/e2e/mailpit.ts). Image minimale
+      # (scratch, sans curl ni shell) : pas de --health-cmd possible, mais
+      # elle démarre en une seconde, bien avant les e2e (après
+      # l'installation, le lint, les types, le build...).
       mailpit:
         image: axllent/mailpit:v1.31
         ports:
           - 1025:1025
           - 8025:8025
-        options: >-
-          --health-cmd "curl -fsS http://localhost:8025/api/v1/info"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
 
     steps:
       # Actions épinglées par commit : une étiquette peut être déplacée.
