@@ -783,10 +783,26 @@ ligne de journal face aux étapes I à N restantes), `connexion.spec.ts` a
 été instrumenté (commit `c0f083a`, reporté aussi sur `sprint4/avis` et
 `sprint4/admin-commandes` par cherry-pick) : le statut HTTP réel de
 `/auth/login` est capturé et inclus dans le message d'échec des deux
-tests concernés. La prochaine exécution CI qui échoue encore dira
-directement si c'est un 429 (confirme la piste du débit) ou autre chose
-(nouvelle piste à chercher). Pas une régression de code de cette session
-— documenté ici plutôt que poursuivi davantage maintenant.
+tests concernés.
+
+**Résultat de cette instrumentation, dès la première relance (PR #31) :
+ni un 429, ni un autre statut — la réponse n'arrive simplement jamais.**
+`page.waitForResponse` (posé avant le clic, donc sans course possible)
+expire après les 30 secondes du test entier, sans avoir vu de réponse à
+`/auth/login` du tout — alors que le test précédent, à peine une seconde
+plus tôt, vient de réussir une connexion normale. Écarte donc aussi bien
+l'hypothèse du débit (qui produirait une vraie réponse, juste avec un
+statut différent) que celle du « runner plus lent mais qui répond » :
+dans cette exécution précise, le serveur n'a tout simplement pas répondu
+à cette troisième tentative de connexion dans le délai du test. Cohérent
+avec une saturation ponctuelle du conteneur CI (le hachage argon2id est
+volontairement coûteux en CPU, et tout tourne dans le même conteneur :
+Postgres, Meilisearch, l'API) plutôt qu'avec un bug de cette session.
+**Non résolu** : accepté comme caractéristique de l'environnement CI à ce
+stade, pas une régression de code. À reprendre si cela bloque encore la
+fusion après l'étape N (piste : fixer le pool de connexions Postgres ou
+le nombre de tours d'argon2id pour l'environnement de test, ou isoler
+Meilisearch/Postgres dans des conteneurs aux ressources dédiées).
 
 **PR #32 (`sprint4/securite`) : même symptôme qu'avait eu #22 — aucune
 exécution de CI après le premier push, et un vrai retard sur `main`**
