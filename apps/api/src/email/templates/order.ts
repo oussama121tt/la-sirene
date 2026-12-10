@@ -30,3 +30,16 @@ export function orderReceived(data: unknown): RenderedEmail {
     ],
   });
 }
+
+/** À l'équipe (adminAlertEmail), pour chaque nouvelle commande. */
+export function newOrderAlert(data: unknown): RenderedEmail {
+  const { orderNumber, total } = parseOrderReceived(data);
+  return layout({
+    subject: `Nouvelle commande ${orderNumber}`,
+    title: 'Nouvelle commande',
+    paragraphs: [
+      `Une nouvelle commande ${orderNumber} vient d'être enregistrée, pour un total de ${total} DT.`,
+      'Consultez-la depuis la page Commandes de l’administration.',
+    ],
+  });
+}

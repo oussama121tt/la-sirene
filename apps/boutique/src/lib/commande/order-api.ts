@@ -6,6 +6,7 @@ import type { CartItem } from './cart-storage';
 import type { DeliveryAddress } from '../../components/commande/types';
 
 export interface PlaceOrderInput {
+  /** Envoyée en en-tête Idempotency-Key, jamais dans le corps. */
   clientRequestId: string;
   items: CartItem[];
   delivery: DeliveryAddress;
@@ -27,13 +28,15 @@ export type PlaceOrderResult =
   | { ok: false; code: 'INVALIDE'; message: string }
   | { ok: false; code: 'RESEAU'; message: string };
 
-function post(body: PlaceOrderInput, token: string): Promise<Response> {
+function post(input: PlaceOrderInput, token: string): Promise<Response> {
+  const { clientRequestId, ...body } = input;
   return fetch(`${apiBase()}/api/orders`, {
     method: 'POST',
     credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
       'X-CSRF-Token': token,
+      'Idempotency-Key': clientRequestId,
     },
     body: JSON.stringify(body),
   });
@@ -59,8 +62,18 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   }
   if (response.status === 409) {
     const body = (await response.json().catch(() => null)) as {
+      code?: string;
       message?: string;
     } | null;
+    // CLE_DEJA_UTILISEE (clé d'idempotence réutilisée) n'est pas un panier
+    // modifié : rien à gagner à renvoyer vers /panier.
+    if (body?.code === 'CLE_DEJA_UTILISEE') {
+      return {
+        ok: false,
+        code: 'INVALIDE',
+        message: body.message ?? 'La commande n’a pas pu être enregistrée.',
+      };
+    }
     return {
       ok: false,
       code: 'PANIER_MODIFIE',

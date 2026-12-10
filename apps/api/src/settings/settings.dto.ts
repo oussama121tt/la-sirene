@@ -100,6 +100,12 @@ export class UpdateSettingsDto {
   @IsFee()
   freeAbove?: string | null;
 
+  // Anti-abus : commande refusée au-delà de ce montant (vide = aucune limite).
+  @IsOptional()
+  @Transform(plain)
+  @IsFee()
+  maxOrderAmount?: string | null;
+
   /** Nom du gouvernorat → montant. Seuls les 24 gouvernorats sont acceptés. */
   @IsOptional()
   @IsObject({ message: 'Frais par gouvernorat invalides.' })

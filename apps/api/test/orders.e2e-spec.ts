@@ -49,11 +49,15 @@ describe('Commande (e2e)', () => {
     return product.variants[0].id;
   }
 
-  function create(body: Record<string, unknown>) {
+  // La clé d'idempotence est l'en-tête Idempotency-Key, jamais un champ du
+  // corps (même convention que /api/stock/*) : un UUID par défaut, pour
+  // qu'un test qui n'étudie pas le rejeu n'ait pas à en fournir un.
+  function create(body: Record<string, unknown>, key: string = randomUUID()) {
     return agent
       .post('/api/orders')
       .set('Origin', SHOP)
       .set('X-CSRF-Token', csrfToken)
+      .set('Idempotency-Key', key)
       .send(body)
       .expect((res) => res);
   }
@@ -62,7 +66,6 @@ describe('Commande (e2e)', () => {
     const variantId = await variant(5, '49.900');
 
     const response = await create({
-      clientRequestId: randomUUID(),
       items: [{ variantId, quantity: 2 }],
       delivery,
     });
@@ -92,7 +95,6 @@ describe('Commande (e2e)', () => {
   it('accepte un numéro avec indicatif ou espaces, normalisé avant stockage', async () => {
     const variantId = await variant();
     await create({
-      clientRequestId: randomUUID(),
       items: [{ variantId, quantity: 1 }],
       delivery: { ...delivery, phone: '+216 22 345 678' },
     }).then((res) => expect(res.status).toBe(201));
@@ -103,7 +105,6 @@ describe('Commande (e2e)', () => {
   it('refuse si le panier a changé (stock insuffisant)', async () => {
     const variantId = await variant(1);
     const response = await create({
-      clientRequestId: randomUUID(),
       items: [{ variantId, quantity: 5 }],
       delivery,
     });
@@ -115,13 +116,13 @@ describe('Commande (e2e)', () => {
     expect(stock.stock).toBe(1);
   });
 
-  it('rejoue la même commande pour une même clientRequestId, sans décrémenter deux fois', async () => {
+  it('rejoue la même commande pour une même Idempotency-Key, sans décrémenter deux fois', async () => {
     const variantId = await variant(5);
-    const clientRequestId = randomUUID();
-    const body = { clientRequestId, items: [{ variantId, quantity: 2 }], delivery };
+    const key = randomUUID();
+    const body = { items: [{ variantId, quantity: 2 }], delivery };
 
-    const first = await create(body);
-    const second = await create(body);
+    const first = await create(body, key);
+    const second = await create(body, key);
 
     expect(first.status).toBe(201);
     expect(second.status).toBe(201);
@@ -136,11 +137,25 @@ describe('Commande (e2e)', () => {
     expect(stock.stock).toBe(3);
   });
 
+  it('refuse (409) la même clé réutilisée pour une commande différente', async () => {
+    const variantId = await variant(5);
+    const key = randomUUID();
+    await create({ items: [{ variantId, quantity: 1 }], delivery }, key).then((res) =>
+      expect(res.status).toBe(201),
+    );
+
+    const second = await create(
+      { items: [{ variantId, quantity: 2 }], delivery },
+      key,
+    );
+    expect(second.status).toBe(409);
+    expect(await prisma.order.count()).toBe(1);
+  });
+
   it('ne renvoie pas une seconde fois l’e-mail de confirmation en cas de rejeu', async () => {
     const variantId = await variant(5);
-    const clientRequestId = randomUUID();
+    const key = randomUUID();
     const body = {
-      clientRequestId,
       items: [{ variantId, quantity: 1 }],
       delivery,
       email: 'client@exemple.com',
@@ -148,8 +163,8 @@ describe('Commande (e2e)', () => {
     // Compte avant, pas après : rien ne vide emailLog entre les tests.
     const before = await prisma.emailLog.count({ where: { template: 'commande-recue' } });
 
-    const first = await create(body);
-    const second = await create(body);
+    const first = await create(body, key);
+    const second = await create(body, key);
 
     expect(first.status).toBe(201);
     expect(second.status).toBe(201);
@@ -160,10 +175,10 @@ describe('Commande (e2e)', () => {
 
   it('deux envois simultanés avec la même clé ne créent qu’une commande', async () => {
     const variantId = await variant(5);
-    const clientRequestId = randomUUID();
-    const body = { clientRequestId, items: [{ variantId, quantity: 2 }], delivery };
+    const key = randomUUID();
+    const body = { items: [{ variantId, quantity: 2 }], delivery };
 
-    const [a, b] = await Promise.all([create(body), create(body)]);
+    const [a, b] = await Promise.all([create(body, key), create(body, key)]);
 
     expect([a.status, b.status]).toEqual([201, 201]);
     expect(a.body).toEqual(b.body);
@@ -177,11 +192,7 @@ describe('Commande (e2e)', () => {
 
   it('deux commandes simultanées pour la dernière unité : une seule réussit', async () => {
     const variantId = await variant(1);
-    const bodyFor = () => ({
-      clientRequestId: randomUUID(),
-      items: [{ variantId, quantity: 1 }],
-      delivery,
-    });
+    const bodyFor = () => ({ items: [{ variantId, quantity: 1 }], delivery });
 
     const [a, b] = await Promise.all([create(bodyFor()), create(bodyFor())]);
     const statuses = [a.status, b.status].sort();
@@ -192,7 +203,6 @@ describe('Commande (e2e)', () => {
   it('refuse une ligne de panier répétée pour le même article', async () => {
     const variantId = await variant();
     const response = await create({
-      clientRequestId: randomUUID(),
       items: [
         { variantId, quantity: 1 },
         { variantId, quantity: 2 },
@@ -204,21 +214,39 @@ describe('Commande (e2e)', () => {
 
   it('refuse une commande sans adresse de livraison', async () => {
     const variantId = await variant();
-    const response = await create({
-      clientRequestId: randomUUID(),
-      items: [{ variantId, quantity: 1 }],
-    });
+    const response = await create({ items: [{ variantId, quantity: 1 }] });
     expect(response.status).toBe(400);
   });
 
-  it('refuse un identifiant d’envoi qui n’est pas un UUID', async () => {
+  it('refuse un en-tête Idempotency-Key manquant ou invalide', async () => {
     const variantId = await variant();
+    const missing = await agent
+      .post('/api/orders')
+      .set('Origin', SHOP)
+      .set('X-CSRF-Token', csrfToken)
+      .send({ items: [{ variantId, quantity: 1 }], delivery });
+    expect(missing.status).toBe(400);
+
+    const invalid = await create({ items: [{ variantId, quantity: 1 }], delivery }, 'pas-un-uuid');
+    expect(invalid.status).toBe(400);
+  });
+
+  it('refuse (plutôt que d’ignorer silencieusement) un prix envoyé par le navigateur', async () => {
+    const variantId = await variant(5, '49.900');
+    // OrderItemDto n'a pas de champ prix : forbidNonWhitelisted (main.ts)
+    // rejette la requête plutôt que de la laisser passer avec un champ
+    // qu'elle ignorerait sans le dire.
     const response = await create({
-      clientRequestId: 'pas-un-uuid',
-      items: [{ variantId, quantity: 1 }],
+      items: [{ variantId, quantity: 1, price: '0.001' }],
       delivery,
     });
     expect(response.status).toBe(400);
+    expect(await prisma.order.count()).toBe(0);
+
+    // Sans ce champ, le prix vient uniquement de la base.
+    const ok = await create({ items: [{ variantId, quantity: 1 }], delivery });
+    expect(ok.status).toBe(201);
+    expect(ok.body.total).toBe('49.900');
   });
 
   it('applique un code promo valide, et refuse un code inconnu', async () => {
@@ -228,7 +256,6 @@ describe('Commande (e2e)', () => {
     });
 
     const ok = await create({
-      clientRequestId: randomUUID(),
       items: [{ variantId, quantity: 1 }],
       delivery,
       couponCode: 'bienvenue10',
@@ -237,7 +264,6 @@ describe('Commande (e2e)', () => {
     expect(ok.body.total).toBe('90.000');
 
     const bad = await create({
-      clientRequestId: randomUUID(),
       items: [{ variantId, quantity: 1 }],
       delivery,
       couponCode: 'INCONNU',
@@ -263,7 +289,6 @@ describe('Commande (e2e)', () => {
       // Sous-total 100 (gratuit), mais 100 - 20 = 80 (sous le seuil) :
       // les frais doivent être calculés sur l'après-remise, pas sur 100.
       const response = await create({
-        clientRequestId: randomUUID(),
         items: [{ variantId, quantity: 1 }],
         delivery,
         couponCode: 'SOUS100',
@@ -282,7 +307,6 @@ describe('Commande (e2e)', () => {
       data: { code: 'UNIQUE1', type: 'AMOUNT', value: '5', usageLimit: 1 },
     });
     const bodyFor = () => ({
-      clientRequestId: randomUUID(),
       items: [{ variantId, quantity: 1 }],
       delivery,
       couponCode: 'UNIQUE1',
@@ -302,7 +326,73 @@ describe('Commande (e2e)', () => {
     const variantId = await variant();
     await request(app.getHttpServer())
       .post('/api/orders')
-      .send({ clientRequestId: randomUUID(), items: [{ variantId, quantity: 1 }], delivery })
+      .set('Idempotency-Key', randomUUID())
+      .send({ items: [{ variantId, quantity: 1 }], delivery })
       .expect(403);
+  });
+
+  describe('anti-abus (4.3)', () => {
+    it('refuse silencieusement une commande dont le honeypot est rempli', async () => {
+      const variantId = await variant();
+      const response = await create({
+        items: [{ variantId, quantity: 1 }],
+        delivery,
+        website: 'http://spam.exemple.com',
+      });
+      expect(response.status).toBe(400);
+      expect(await prisma.order.count()).toBe(0);
+    });
+
+    it('refuse une 4e commande en attente pour le même numéro', async () => {
+      const variantId = await variant(10);
+      const phone = '29887766';
+      for (let i = 0; i < 3; i += 1) {
+        const ok = await create({
+          items: [{ variantId, quantity: 1 }],
+          delivery: { ...delivery, phone },
+        });
+        expect(ok.status).toBe(201);
+      }
+      const fourth = await create({
+        items: [{ variantId, quantity: 1 }],
+        delivery: { ...delivery, phone },
+      });
+      expect(fourth.status).toBe(429);
+      expect(await prisma.order.count()).toBe(3);
+    });
+
+    it('refuse un montant qui dépasse le maximum configuré', async () => {
+      const variantId = await variant(5, '500.000');
+      await prisma.shopSettings.upsert({
+        where: { id: 'shop' },
+        create: { id: 'shop', maxOrderAmount: '400.000' },
+        update: { maxOrderAmount: '400.000' },
+      });
+      try {
+        const response = await create({
+          items: [{ variantId, quantity: 1 }],
+          delivery,
+        });
+        expect(response.status).toBe(400);
+        expect(await prisma.order.count()).toBe(0);
+      } finally {
+        await prisma.shopSettings.deleteMany();
+      }
+    });
+
+    it('crée une notification (cloche admin) pour chaque nouvelle commande, jamais pour un rejeu', async () => {
+      const variantId = await variant(5);
+      const key = randomUUID();
+      const body = { items: [{ variantId, quantity: 1 }], delivery };
+
+      await create(body, key).then((res) => expect(res.status).toBe(201));
+      await create(body, key).then((res) => expect(res.status).toBe(201));
+
+      const order = await prisma.order.findFirstOrThrow();
+      const count = await prisma.adminNotification.count({
+        where: { type: 'NEW_ORDER', orderId: order.id },
+      });
+      expect(count).toBe(1);
+    });
   });
 });

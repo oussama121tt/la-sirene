@@ -4,11 +4,15 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
+  HttpStatus,
   Injectable,
   Logger,
 } from '@nestjs/common';
 import { CacheInvalidationService } from '../cache-invalidation/cache-invalidation.service.js';
 import { priceItems } from '../cart/cart.service.js';
+import { fingerprint } from '../common/idempotency.js';
+import { orderNumber } from '../common/order-number.js';
 import { evaluateCoupon } from './coupon.js';
 import { deliveryFeeFor } from './delivery-fee.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -28,8 +32,16 @@ export interface OrderPlaced {
 }
 
 const money = (value: Prisma.Decimal) => value.toFixed(3);
-const orderNumber = (createdAt: Date, seq: number) =>
-  `LS-${createdAt.getUTCFullYear()}-${String(seq).padStart(6, '0')}`;
+
+// Anti-abus (4.3) : au-delà, on suspecte un envoi automatisé plutôt qu'une
+// personne qui commande plusieurs fois par erreur.
+const MAX_PENDING_PER_PHONE = 3;
+const PHONE_WINDOW_MS = 10 * 60 * 1000;
+const MAX_ORDERS_PER_PHONE_IN_WINDOW = 5;
+
+function tooManyRequests(message: string): never {
+  throw new HttpException({ message }, HttpStatus.TOO_MANY_REQUESTS);
+}
 
 /** Incrémente l'usage sous garde : jamais au-delà de la limite, même en cas
  *  de deux commandes simultanées avec le même code. */
@@ -54,10 +66,18 @@ export class OrdersService {
     private readonly cache: CacheInvalidationService,
   ) {}
 
-  async create(dto: CreateOrderDto): Promise<OrderPlaced> {
+  async create(dto: CreateOrderDto, idempotencyKey: string): Promise<OrderPlaced> {
+    // Même contenu, même clé : une clé réutilisée pour une commande
+    // différente est un signe d'erreur (ou d'abus), jamais rejouée.
+    const payloadHash = fingerprint('ORDER', {
+      items: dto.items,
+      delivery: dto.delivery,
+      email: dto.email ?? null,
+      couponCode: dto.couponCode ?? null,
+    });
     let placed;
     try {
-      placed = await this.place(dto);
+      placed = await this.place(dto, idempotencyKey, payloadHash);
     } catch (error) {
       // Deux envois simultanés avec la même clé : l'un des deux perd la
       // course sur l'index unique plutôt que sur la lecture préalable.
@@ -66,9 +86,15 @@ export class OrdersService {
         error.code === 'P2002';
       if (!duplicate) throw error;
       const existing = await this.prisma.order.findUniqueOrThrow({
-        where: { clientRequestId: dto.clientRequestId },
-        select: { seq: true, createdAt: true, total: true },
+        where: { clientRequestId: idempotencyKey },
+        select: { seq: true, createdAt: true, total: true, payloadHash: true },
       });
+      if (existing.payloadHash !== payloadHash) {
+        throw new ConflictException({
+          code: 'CLE_DEJA_UTILISEE',
+          message: 'Cette clé d’envoi a déjà servi à une autre commande.',
+        });
+      }
       placed = { ...existing, created: false };
     }
 
@@ -80,7 +106,10 @@ export class OrdersService {
 
     // Un renvoi (même clientRequestId) a déjà reçu son e-mail la première
     // fois : ne jamais le renvoyer, pour ne pas doubler la confirmation.
-    if (dto.email && placed.created) {
+    // L'alerte à l'équipe part de la notification créée dans la transaction
+    // (voir place()), relayée par NotificationEmailsService comme les
+    // alertes de stock : pas d'envoi direct ici.
+    if (placed.created && dto.email) {
       await this.notify(dto.email, result);
     }
 
@@ -89,12 +118,50 @@ export class OrdersService {
 
   private async place(
     dto: CreateOrderDto,
+    idempotencyKey: string,
+    payloadHash: string,
   ): Promise<{ seq: number; createdAt: Date; total: Prisma.Decimal; created: boolean }> {
+    // Un robot remplit ce champ, invisible pour une personne : rejeté sans
+    // détail (même message qu'une autre erreur de saisie).
+    if (dto.website) {
+      throw new BadRequestException('Commande invalide.');
+    }
+
     const existing = await this.prisma.order.findUnique({
-      where: { clientRequestId: dto.clientRequestId },
-      select: { seq: true, createdAt: true, total: true },
+      where: { clientRequestId: idempotencyKey },
+      select: { seq: true, createdAt: true, total: true, payloadHash: true },
     });
-    if (existing) return { ...existing, created: false };
+    if (existing) {
+      if (existing.payloadHash !== payloadHash) {
+        throw new ConflictException({
+          code: 'CLE_DEJA_UTILISEE',
+          message: 'Cette clé d’envoi a déjà servi à une autre commande.',
+        });
+      }
+      return { ...existing, created: false };
+    }
+
+    // Anti-abus par téléphone : rien de tout ça pour un simple rejeu d'une
+    // commande déjà créée (ci-dessus), seulement pour une commande neuve.
+    const [pending, recent] = await Promise.all([
+      this.prisma.order.count({
+        where: { phone: dto.delivery.phone, status: 'PENDING' },
+      }),
+      this.prisma.order.count({
+        where: {
+          phone: dto.delivery.phone,
+          createdAt: { gte: new Date(Date.now() - PHONE_WINDOW_MS) },
+        },
+      }),
+    ]);
+    if (pending >= MAX_PENDING_PER_PHONE) {
+      tooManyRequests(
+        'Trop de commandes en attente pour ce numéro. Contactez-nous pour les faire avancer.',
+      );
+    }
+    if (recent >= MAX_ORDERS_PER_PHONE_IN_WINDOW) {
+      tooManyRequests('Trop de commandes pour ce numéro : réessayez plus tard.');
+    }
 
     const order = await this.prisma.$transaction(async (tx) => {
       const priced = await priceItems(tx, this.images, dto.items);
@@ -124,7 +191,12 @@ export class OrdersService {
       const afterDiscount = subtotal.sub(discount ?? 0);
       const settings = await tx.shopSettings.findUnique({
         where: { id: 'shop' },
-        select: { defaultFee: true, freeAbove: true, feePerGovernorate: true },
+        select: {
+          defaultFee: true,
+          freeAbove: true,
+          feePerGovernorate: true,
+          maxOrderAmount: true,
+        },
       });
       // Même base que /api/cart/price (après remise) : sinon, un code promo
       // qui fait franchir le seuil de gratuité donnerait un total différent
@@ -135,6 +207,16 @@ export class OrdersService {
         afterDiscount,
       );
       const total = afterDiscount.add(deliveryFee);
+
+      // Anti-abus : montant maximum configurable (Réglages), vérifié sur le
+      // total final (après remise et livraison).
+      if (settings?.maxOrderAmount && total.greaterThan(settings.maxOrderAmount)) {
+        throw new BadRequestException({
+          code: 'MONTANT_TROP_ELEVE',
+          message:
+            'Ce montant dépasse la limite autorisée. Contactez-nous pour finaliser cette commande.',
+        });
+      }
 
       // Toujours le même ordre (celui des lignes déjà triées par
       // priceItems) : jamais d'interblocage entre deux commandes qui
@@ -168,9 +250,10 @@ export class OrdersService {
         });
       }
 
-      return tx.order.create({
+      const created = await tx.order.create({
         data: {
-          clientRequestId: dto.clientRequestId,
+          clientRequestId: idempotencyKey,
+          payloadHash,
           fullName: dto.delivery.fullName,
           phone: dto.delivery.phone,
           email: dto.email ?? null,
@@ -198,8 +281,18 @@ export class OrdersService {
           },
           events: { create: { status: 'PENDING' } },
         },
-        select: { seq: true, createdAt: true, total: true },
+        select: { id: true, seq: true, createdAt: true, total: true },
       });
+      // Notification (cloche admin) pour chaque commande créée, dans la même
+      // transaction : jamais de commande sans notification, ni l'inverse.
+      await tx.adminNotification.create({
+        data: {
+          type: 'NEW_ORDER',
+          orderId: created.id,
+          message: `Nouvelle commande ${orderNumber(created.createdAt, created.seq)}`,
+        },
+      });
+      return created;
     });
 
     // Une vente a toujours fait bouger le stock : la liste publique (statut,

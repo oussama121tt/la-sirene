@@ -1,0 +1,161 @@
+# Journal de session — travail autonome (10/12/2026)
+
+Journal tenu pendant une session longue, sans interruption, couvrant la fin
+de l'étape D (commande d'invité) et la suite du plan (étapes E à N). Mis à
+jour après chaque étape, dans l'ordre chronologique.
+
+## Machine locale : une seule suite lourde à la fois
+
+Constat (confirmé empiriquement) : cette machine Windows ne supporte pas de
+faire tourner plusieurs suites lourdes en même temps (tests API, Playwright,
+builds Next) — cela produit des échecs qui n'ont rien à voir avec le code
+(`spawn UNKNOWN`, des 409 aléatoires sur des tests sans rapport, des échecs
+« pnpm recursive run »). Reproduit en relançant chaque suite seule : tout
+passe. Consigne appliquée pour le reste de la session : une seule suite à la
+fois sur cette machine ; la CI GitHub (une autre machine) peut tourner en
+parallèle.
+
+« spawn UNKNOWN » n'était donc pas un blocage de Device Guard : c'est bien la
+surcharge de la machine. Aucun programme n'a été identifié comme bloqué par
+une politique de sécurité.
+
+## Chromium local : binaire incompatible, pas Device Guard
+
+`pnpm exec playwright install chromium --force` (seul, rien d'autre en
+cours) réinstalle le binaire sans erreur, mais son lancement direct
+(`chrome.exe --version`) échoue systématiquement avec une erreur Windows de
+configuration côte-à-côte incorrecte — avant et après une réinstallation
+complète (suppression du dossier puis réinstallation). Ce message est
+spécifique et différent de celui que produit un blocage par une politique de
+sécurité : c'est une incompatibilité du binaire Chromium téléchargé avec
+cette machine, pas un blocage de Device Guard.
+
+Décision (conforme aux consignes) : les suites Playwright locales utilisent
+désormais le canal Edge déjà installé (`E2E_BROWSER_CHANNEL=msedge`, valeur
+par défaut dans `apps/admin/playwright.config.ts` et
+`apps/boutique/playwright.config.ts`). La CI continue d'utiliser Chromium
+(`E2E_BROWSER_CHANNEL=chromium` dans `.github/workflows/ci.yml`).
+
+## Bases de test déjà séparées (vérifié, rien à corriger)
+
+`apps/api/.env.test` → base `peche_test` (tests d'intégration Vitest).
+`apps/api/.env.e2e` → base `peche_e2e` + index Meilisearch `products_e2e`
+(Playwright). Un garde-fou dans `apps/api/test/e2e-start.mjs` fait échouer le
+démarrage si la base ou l'index ne porte pas le suffixe `_e2e`. Les deux
+suites ont donc déjà chacune leur propre base ; aucune correction nécessaire.
+
+## Le test capricieux (`recherche.spec.ts`) : cause réelle trouvée
+
+Test concerné : `apps/boutique/e2e/recherche.spec.ts`, « aucun résultat :
+conseil, raccourcis et téléphone ». Échec intermittent, uniquement sous
+charge (jamais en exécution isolée d'un seul fichier) :
+
+```
+strict mode violation: getByText(/Vérifiez l'orthographe/) resolved to 2 elements
+```
+
+Démarche : 20 exécutions isolées (`E2E_BROWSER_CHANNEL=msedge`, rien d'autre
+en cours) ont donné 6 échecs sur 11 avec cette signature exacte avant l'arrêt
+du lot (logs conservés). L'instantané d'accessibilité capturé à l'échec ne
+montre qu'UN SEUL paragraphe correspondant, à l'intérieur de `<main>` — le
+second élément que Playwright trouve est donc invisible à l'arbre
+d'accessibilité, ce qui exclut une duplication statique du balisage (vérifié
+aussi par lecture du code : `NoResults`, `EmptyState` et `ProductList` ne
+rendent ce paragraphe qu'une seule fois chacun).
+
+Cause réelle : `apps/boutique/src/app/recherche/loading.tsx` existe, ce qui
+crée une limite Suspense implicite pour cette route (App Router). Sous
+charge (rendu SSR plus lent), Next peut véritablement « streamer » cette
+limite plutôt que de résoudre la page de façon synchrone : le protocole de
+streaming de React laisse alors, en plus du contenu final révélé, un nœud
+caché de remplacement (hors de `<main>`, avec l'attribut `hidden`) portant le
+même texte, à titre de bookkeeping interne — comportement normal de Next.js,
+pas un bug applicatif. `getByText()` sans portée trouve CE nœud caché en plus
+du vrai contenu (la résolution « strict mode » ne filtre pas par visibilité),
+d'où l'échec aléatoire.
+
+Correctif appliqué (pas un contournement, pas une relaxation de délai ou
+d'assertion) : portée du locator à `<main>`, exactement comme le fait déjà le
+reste de ce même test pour d'autres assertions (liste « Nos techniques »,
+lien « Appeler la boutique ») :
+
+```ts
+await expect(
+  page.getByRole('main').getByText(/Vérifiez l'orthographe/),
+).toBeVisible();
+```
+
+Vérification : 8 exécutions supplémentaires de la suite boutique complète,
+seule, lancées à la suite (même pression de charge qu'avant) — **8/8
+réussies**, aucune violation de mode strict. Correctif confirmé.
+
+## `spawn UNKNOWN` sur `tsgolint.exe` : un vrai blocage Device Guard, cette fois
+
+En lançant `pnpm --filter api lint` (seul, rien d'autre en cours — donc pas
+la surcharge habituelle), l'erreur `spawn UNKNOWN` est réapparue, mais cette
+fois sur un programme précis :
+`node_modules\.pnpm\@oxlint-tsgolint+win32-x64@7.0.2008\node_modules\@oxlint-tsgolint\win32-x64\tsgolint.exe`
+(l'auxiliaire natif qu'oxlint utilise pour les règles « type-aware », comme
+`no-floating-promises`). Lancé seul à la main (PowerShell, chemin exact
+ci-dessus) :
+
+```
+Le programme «tsgolint.exe» n'a pas pu s'exécuter : Une stratégie de
+contrôle d'application a bloqué ce fichier
+```
+
+C'est bien un blocage par une politique de contrôle d'application
+(Device Guard / Smart App Control), confirmé explicitement par Windows —
+contrairement au `spawn UNKNOWN` précédent (surcharge de la machine, voir
+plus haut). Conformément à la consigne : **pas de contournement** (pas de
+modification de la politique, pas de script de lancement en élévation, pas
+de suppression de `--type-aware` du script `lint` du dépôt — cela
+affaiblirait la vérification pour tout le monde, y compris la CI, qui n'a
+pas ce blocage).
+
+Solution de secours pour cette session seulement : exécution manuelle de
+`npx oxlint src/ test/` (sans `--type-aware`) pour vérifier les règles non
+soumises à ce blocage — aucune erreur sur le code de cette session (seuls 3
+avertissements pré-existants, sans rapport, dans `src/email/mask.ts`). Les
+règles type-aware (dont `no-floating-promises`) restent vérifiées par la CI
+GitHub, qui n'a pas cette politique. `tsc --noEmit` (vérification des types,
+indépendante d'oxlint/tsgolint) passe sans erreur.
+
+## Étape D (commande d'invité, sprint 4.3) — travaux de cette session
+
+- Migration de `POST /api/orders` vers l'en-tête `Idempotency-Key` (plus
+  cohérent avec `/api/stock/*`), avec détection de réutilisation de clé avec
+  un contenu différent (409 `CLE_DEJA_UTILISEE`).
+- Anti-abus à la création de commande : champ piège (honeypot), plafond de
+  commandes en attente par téléphone (3), plafond glissant sur 10 min (5),
+  montant maximum configurable (`ShopSettings.maxOrderAmount`).
+- Notification admin « nouvelle commande » : généralisation du système
+  existant de notifications (jusqu'ici réservé aux alertes de stock) à un
+  nouveau type `NEW_ORDER`, pour réutiliser le même mécanisme d'envoi (file
+  d'attente, une tentative, pas de re-essai) plutôt qu'un envoi direct.
+- Alerte de réapprovisionnement : fonctionnalité complète construite par
+  e-mail (jamais par SMS — règle explicite du propriétaire). Un composant
+  pré-existant (`RestockAlertForm`) proposait une version par SMS mais
+  n'était jamais branché à une fonctionnalité réelle (utilisé seulement dans
+  une page de démonstration) ; laissé tel quel (risque faible, hors budget)
+  plutôt que modifié, et un back-end neuf basé sur l'e-mail a été construit
+  à la place.
+- Bug de production trouvé en cours de route, sans rapport direct avec la
+  tâche : `docker-compose.prod.yml` ne définissait jamais la variable
+  requise `BOUTIQUE_INTERNAL_URL` (seulement la variante au pluriel
+  `BOUTIQUE_INTERNAL_URLS`), ce qui aurait empêché le conteneur API de
+  démarrer en production. Corrigé dans l'arbre de travail ; **reste à
+  reporter vers `infra/cloud-native`** (ce fichier y vit normalement, via le
+  flux de travail établi par branches empilées).
+
+## Reste à faire (dans l'ordre)
+
+1. Confirmer le correctif du test capricieux (lot de vérification en cours).
+2. Relancer la suite complète de l'API seule pour confirmer que tout passe
+   ensemble (idempotence, anti-abus, notifications, alerte de stock).
+3. Reporter le correctif `BOUTIQUE_INTERNAL_URL`/`SITE_PUBLIC_URL` vers
+   `infra/cloud-native`.
+4. Commit, push, vérification CI sur la PR de `sprint4/commande`.
+5. Étapes E à N (comptes clients, commandes/codes promo admin, avis,
+   sécurité, accès téléphone, tableau de bord, ventes liées, pages légales,
+   sauvegardes, QA finale).

@@ -12,6 +12,7 @@ const valid = {
   UPLOAD_DIR: '../../storage/uploads',
   MEDIA_PUBLIC_URL: 'http://localhost:3001',
   BOUTIQUE_INTERNAL_URL: 'http://localhost:3000',
+  SITE_PUBLIC_URL: 'http://localhost:3000',
   REVALIDATE_SECRET: 'fake-secret-for-validation-tests-only',
 };
 

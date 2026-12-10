@@ -13,7 +13,6 @@ import {
   IsInt,
   IsOptional,
   IsString,
-  IsUUID,
   Max,
   MaxLength,
   Min,
@@ -89,11 +88,8 @@ export class DeliveryAddressDto {
 }
 
 export class CreateOrderDto {
-  // Fournie par le client (un UUID) : une même valeur renvoyée deux fois ne
-  // crée jamais deux commandes (double clic, coupure réseau).
-  @IsUUID('4', { message: 'clientRequestId doit être un UUID v4.' })
-  clientRequestId!: string;
-
+  // L'idempotence vient de l'en-tête Idempotency-Key (voir orders.controller.ts),
+  // comme pour /api/stock/* : jamais un champ du corps.
   @IsArray()
   @ArrayNotEmpty({ message: 'Le panier est vide.' })
   @ArrayMaxSize(50, { message: '50 articles différents au maximum.' })
@@ -108,6 +104,13 @@ export class CreateOrderDto {
   @ValidateNested()
   @Type(() => DeliveryAddressDto)
   delivery!: DeliveryAddressDto;
+
+  // Honeypot anti-abus : champ invisible pour une personne, que seul un
+  // robot remplit. Toujours vide dans un envoi légitime.
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  website?: string;
 
   @IsOptional()
   @Transform(({ value }: { value: unknown }) => {

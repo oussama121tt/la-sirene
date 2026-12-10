@@ -171,6 +171,14 @@ export class Env {
   )
   BOUTIQUE_INTERNAL_URLS?: string;
 
+  /** URL publique de la boutique, pour les liens dans les e-mails au client. */
+  @Check(
+    'httpUrl',
+    (v) => ['http:', 'https:'].includes(URL.parse(v)?.protocol ?? ''),
+    'doit être une URL http(s)',
+  )
+  SITE_PUBLIC_URL: string;
+
   // Stockage des images : disque local (défaut, dev) ou S3 (MinIO, prod).
   @IsIn(['local', 's3'], { message: 'doit valoir local ou s3' })
   STORAGE_DRIVER: 'local' | 's3' = 'local';
@@ -312,6 +320,7 @@ export function validateEnv(rawConfig: Record<string, unknown>): Env {
   if (values.NODE_ENV === 'test') {
     values.MEDIA_PUBLIC_URL ??= 'http://localhost:3001';
     values.BOUTIQUE_INTERNAL_URL ??= 'http://localhost:3000';
+    values.SITE_PUBLIC_URL ??= 'http://localhost:3000';
     values.REVALIDATE_SECRET ??= 'test_only_revalidation_secret_0123456789';
   }
   const env = plainToInstance(Env, values);

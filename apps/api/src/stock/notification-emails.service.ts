@@ -1,7 +1,9 @@
-// Les alertes de stock (bas, rupture) sont aussi envoyées par e-mail à
-// l'administrateur, une seule fois chacune : le champ « delivery » de la
-// notification passe de PENDING à SENT. Appelé par le worker.
+// Les alertes de stock (bas, rupture) et de nouvelle commande sont aussi
+// envoyées par e-mail à l'administrateur, une seule fois chacune : le champ
+// « delivery » de la notification passe de PENDING à SENT. Appelé par le
+// worker.
 import { Injectable } from '@nestjs/common';
+import { orderNumber } from '../common/order-number.js';
 import { EmailService } from '../email/email.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
@@ -39,19 +41,30 @@ export class NotificationEmailsService {
             product: { select: { name: true } },
           },
         },
+        order: { select: { seq: true, createdAt: true, total: true } },
       },
     });
     let queued = 0;
     for (const notification of pending) {
-      const { variant } = notification;
-      const product = variant.label
-        ? `${variant.product.name} — ${variant.label}`
-        : variant.product.name;
-      const result = await this.email.send(
-        notification.type === 'OUT_OF_STOCK' ? 'rupture-de-stock' : 'stock-bas',
-        adminAlertEmail,
-        { product, sku: variant.sku, stock: variant.stock },
-      );
+      const { variant, order } = notification;
+      let result;
+      if (notification.type === 'NEW_ORDER') {
+        if (!order) continue; // Commande supprimée depuis : rien à envoyer.
+        result = await this.email.send('nouvelle-commande', adminAlertEmail, {
+          orderNumber: orderNumber(order.createdAt, order.seq),
+          total: order.total.toFixed(3),
+        });
+      } else {
+        if (!variant) continue; // Variante supprimée depuis.
+        const product = variant.label
+          ? `${variant.product.name} — ${variant.label}`
+          : variant.product.name;
+        result = await this.email.send(
+          notification.type === 'OUT_OF_STOCK' ? 'rupture-de-stock' : 'stock-bas',
+          adminAlertEmail,
+          { product, sku: variant.sku, stock: variant.stock },
+        );
+      }
       const sent = result.status === 'QUEUED';
       // Une seule tentative par alerte : refusée par une limite ou invalide,
       // elle est marquée en échec et ne sera pas renvoyée.
