@@ -3,8 +3,7 @@
 import { Input } from '@la-sirene/ui/input';
 import { cn } from '@la-sirene/ui/cn';
 import { useId, useState, type FormEvent } from 'react';
-import { maskPhone } from '../../lib/compte/mask';
-import { normalizeTunisianPhone } from '@la-sirene/format/phone';
+import { maskEmail } from '../../lib/compte/mask';
 
 export type RestockAlertResult =
   | { ok: true }
@@ -13,24 +12,26 @@ export type RestockAlertResult =
 export interface RestockAlertFormProps {
   productName: string;
   variantLabel?: string;
-  defaultPhone?: string;
-  onSubmit: (phone8: string) => Promise<RestockAlertResult>;
+  defaultEmail?: string;
+  onSubmit: (email: string) => Promise<RestockAlertResult>;
   className?: string;
 }
 
-/** Alerte SMS quand une variante en rupture revient en stock. */
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Alerte par e-mail quand une variante en rupture revient en stock. */
 export function RestockAlertForm({
   productName,
   variantLabel,
-  defaultPhone = '',
+  defaultEmail = '',
   onSubmit,
   className,
 }: RestockAlertFormProps) {
   const inputId = useId();
   const errorId = useId();
-  const [phone, setPhone] = useState(defaultPhone);
+  const [email, setEmail] = useState(defaultEmail);
   const [error, setError] = useState<string | null>(null);
-  const [phone8, setPhone8] = useState<string | null>(null);
+  const [confirmed, setConfirmed] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -40,9 +41,9 @@ export function RestockAlertForm({
     }
     setError(null);
 
-    const normalized = normalizeTunisianPhone(phone);
-    if (normalized === null) {
-      setError('Numéro invalide : 8 chiffres, par exemple 22 345 678.');
+    const normalized = email.trim().toLowerCase();
+    if (!EMAIL.test(normalized)) {
+      setError('Adresse e-mail invalide.');
       return;
     }
 
@@ -50,7 +51,7 @@ export function RestockAlertForm({
     try {
       const result = await onSubmit(normalized);
       if (result.ok) {
-        setPhone8(normalized);
+        setConfirmed(normalized);
       } else {
         setError(result.message);
       }
@@ -71,7 +72,7 @@ export function RestockAlertForm({
           Ce produit est en rupture
         </h2>
         <p className="text-sm text-ink">
-          Prévenez-moi par SMS quand il revient.
+          Prévenez-moi par e-mail quand il revient.
         </p>
         <p className="text-sm font-semibold text-ink">
           {productName}
@@ -83,9 +84,9 @@ export function RestockAlertForm({
         </p>
       </div>
 
-      {phone8 ? (
+      {confirmed ? (
         <p role="status" className="text-sm font-medium text-stock-available">
-          C’est noté : vous recevrez un SMS au {maskPhone(phone8)}.
+          C’est noté : vous recevrez un e-mail à {maskEmail(confirmed)}.
         </p>
       ) : (
         <form noValidate onSubmit={handleSubmit} className="space-y-3">
@@ -94,28 +95,19 @@ export function RestockAlertForm({
               htmlFor={inputId}
               className="block text-sm font-semibold text-ink"
             >
-              Téléphone
+              E-mail
             </label>
-            <div className="flex items-stretch">
-              <span
-                aria-hidden="true"
-                className="inline-flex min-h-11 items-center rounded-l-ui border border-r-0 border-ink/60 bg-surface px-3 text-base text-stock-order"
-              >
-                +216
-              </span>
-              <Input
-                id={inputId}
-                name="phone"
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel-national"
-                value={phone}
-                aria-invalid={error ? true : undefined}
-                aria-describedby={error ? errorId : undefined}
-                onChange={(event) => setPhone(event.target.value)}
-                className="min-w-0 flex-1 rounded-l-none"
-              />
-            </div>
+            <Input
+              id={inputId}
+              name="email"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              value={email}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? errorId : undefined}
+              onChange={(event) => setEmail(event.target.value)}
+            />
             <p id={errorId} aria-live="polite" className="min-h-0">
               {error && (
                 <span className="text-sm font-medium text-brand-orange-dark">
@@ -142,7 +134,7 @@ export function RestockAlertForm({
       )}
 
       <p className="text-xs text-stock-order">
-        Un seul SMS, uniquement pour ce produit.
+        Un seul e-mail, uniquement pour ce produit.
       </p>
     </section>
   );

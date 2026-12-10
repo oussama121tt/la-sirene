@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Placeholder } from '../../components/placeholder';
+import { CompteClient } from './compte-client';
 import { pageMetadata } from '../../lib/seo';
 
 export const metadata: Metadata = pageMetadata({
@@ -10,5 +10,11 @@ export const metadata: Metadata = pageMetadata({
 });
 
 export default function Page() {
-  return <Placeholder title="Compte" />;
+  return (
+    <div className="mx-auto max-w-md">
+      {/* AccountMenu affiche déjà un titre visible (« Bonjour … »). */}
+      <h1 className="sr-only">Compte</h1>
+      <CompteClient />
+    </div>
+  );
 }

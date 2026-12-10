@@ -188,6 +188,7 @@ model Product {
   categories ProductCategory[]
   variants   ProductVariant[]
   images     ProductImage[]
+  wishlistedBy WishlistItem[]
 
   @@index([brandId])
   @@index([status, createdAt])
@@ -550,10 +551,15 @@ model Order {
   deliveryFee    Decimal  @db.Decimal(12, 3)
   total          Decimal  @db.Decimal(12, 3)
 
+  // Facultatif : une commande reste possible sans compte (invité). Posé une
+  // fois, à la création, si le client était alors connecté.
+  customerId String?
+
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
-  coupon        Coupon?            @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  coupon        Coupon?              @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  customer      Customer?            @relation(fields: [customerId], references: [id], onDelete: SetNull)
   items         OrderItem[]
   events        OrderStatusEvent[]
   notifications AdminNotification[]
@@ -561,6 +567,120 @@ model Order {
   @@index([phone])
   @@index([email])
   @@index([status, createdAt])
+  @@index([customerId])
+}
+
+// Compte client : identité par e-mail, mot de passe (argon2id, même schéma
+// que AdminUser), actif seulement après le code reçu par e-mail. Le
+// téléphone est facultatif (utile à la livraison, jamais à l'identité).
+model Customer {
+  id               String    @id @default(cuid())
+  email            String    @unique
+  passwordHash     String
+  fullName         String
+  // 8 chiffres, sans indicatif.
+  phone            String?
+  emailVerifiedAt  DateTime? @db.Timestamptz(3)
+  failedLoginCount Int       @default(0)
+  lockedUntil      DateTime? @db.Timestamptz(3)
+  lastLoginAt      DateTime? @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @db.Timestamptz(3)
+
+  sessions      CustomerSession[]
+  addresses     CustomerAddress[]
+  wishlist      WishlistItem[]
+  orders        Order[]
+  resetTokens   PasswordResetToken[]
+}
+
+model CustomerSession {
+  id         String    @id @default(cuid())
+  customerId String
+  // SHA-256 du jeton. Le jeton en clair n'est jamais stocké.
+  tokenHash  String    @unique
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  lastSeenAt DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt  DateTime  @db.Timestamptz(3)
+  revokedAt  DateTime? @db.Timestamptz(3)
+  ip         String?
+  userAgent  String?
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+}
+
+model CustomerAddress {
+  id          String   @id @default(cuid())
+  customerId  String
+  label       String?
+  isDefault   Boolean  @default(false)
+  fullName    String
+  // 8 chiffres, sans indicatif.
+  phone       String
+  governorate String
+  city        String
+  address     String
+  note        String?
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+}
+
+// Code à usage unique envoyé par e-mail (activation du compte, ou
+// changement d'adresse). Une ligne par envoi (jamais réécrite) : le
+// dernier envoi valide pour cette adresse est le plus récent, non
+// consommé, non expiré.
+model EmailCode {
+  id         String    @id @default(cuid())
+  email      String
+  purpose    EmailCodePurpose
+  // Rempli seulement pour EMAIL_CHANGE : la nouvelle adresse, pas encore
+  // affectée au compte tant que le code n'est pas confirmé.
+  customerId String?
+  // SHA-256 du code. Le code en clair n'est jamais stocké.
+  codeHash   String
+  attempts   Int       @default(0)
+  expiresAt  DateTime  @db.Timestamptz(3)
+  consumedAt DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([email, purpose, createdAt])
+}
+
+enum EmailCodePurpose {
+  SIGNUP
+  EMAIL_CHANGE
+}
+
+// Lien à usage unique (mot de passe oublié), jamais un code à saisir.
+model PasswordResetToken {
+  id         String    @id @default(cuid())
+  customerId String
+  // SHA-256 du jeton. Le jeton en clair n'est jamais stocké.
+  tokenHash  String    @unique
+  expiresAt  DateTime  @db.Timestamptz(3)
+  consumedAt DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+}
+
+model WishlistItem {
+  id         String   @id @default(cuid())
+  customerId String
+  productId  String
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([customerId, productId])
+  @@index([productId])
 }
 
 // Figé à la commande : le prix et le nom affichés ne changent plus après

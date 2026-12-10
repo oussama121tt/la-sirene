@@ -5,16 +5,24 @@ import {
   BOUTIQUE_ROUTES,
   CHECKED_WIDTHS,
 } from '../../../packages/config/e2e-routes';
+import { SESSION_FILE } from './customer';
 
 const check = async (page: Page, width: number, label: string) =>
   expect(await page.evaluate(overflow, width), label).toEqual(NO_OVERFLOW);
+
+const open = async (page: Page, path: string, heading: string) => {
+  await page.goto(path);
+  await expect(
+    page.getByRole('heading', { level: 1, name: heading, exact: true }),
+  ).toBeVisible();
+};
 
 for (const width of CHECKED_WIDTHS) {
   test.describe(`${width} px`, () => {
     test.use({ viewport: { width, height: 800 } });
 
     test('toutes les pages', async ({ page }) => {
-      for (const route of BOUTIQUE_ROUTES) {
+      for (const route of BOUTIQUE_ROUTES.filter((r) => !r.auth)) {
         await page.goto(route.url ?? route.path);
         await expect(
           page.getByRole('heading', {
@@ -25,6 +33,17 @@ for (const width of CHECKED_WIDTHS) {
         ).toBeVisible();
         await check(page, width, route.path);
       }
+    });
+
+    test.describe('connecté', () => {
+      test.use({ storageState: SESSION_FILE });
+
+      test('pages du compte', async ({ page }) => {
+        for (const route of BOUTIQUE_ROUTES.filter((r) => r.auth)) {
+          await open(page, route.url ?? route.path, route.heading);
+          await check(page, width, route.path);
+        }
+      });
     });
 
     test('listes avec filtres actifs et panneau ouvert', async ({ page }) => {

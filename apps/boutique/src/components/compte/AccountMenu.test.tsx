@@ -21,23 +21,31 @@ describe('AccountMenu', () => {
 
   it('reste sobre quand le nom est absent', () => {
     render(
-      <AccountMenu profile={{ ...PROFILE, fullName: null }} onLogout={vi.fn()} />,
+      <AccountMenu profile={{ ...PROFILE, fullName: '' }} onLogout={vi.fn()} />,
     );
     expect(
       screen.getByRole('heading', { name: 'Bonjour' }),
     ).toBeInTheDocument();
   });
 
-  it('liste les six liens de l’espace client', () => {
+  it('affiche l’e-mail quand le téléphone est absent', () => {
+    render(
+      <AccountMenu profile={{ ...PROFILE, phone: null }} onLogout={vi.fn()} />,
+    );
+    expect(screen.getByText('amira@example.tn')).toBeInTheDocument();
+  });
+
+  it('liste les liens de l’espace client', () => {
     render(<AccountMenu profile={PROFILE} onLogout={vi.fn()} />);
     const links = screen.getAllByRole('link');
     expect(links.map((link) => link.textContent)).toEqual([
       'Mes commandes',
       'Mes adresses',
-      'Ma liste d’envies',
+      'Mes envies',
       'Mes informations',
       'Livraison et paiement',
       'Contact',
+      'Données personnelles',
     ]);
     expect(links[0]).toHaveAttribute('href', '/compte/commandes');
   });

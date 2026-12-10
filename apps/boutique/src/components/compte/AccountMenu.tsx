@@ -53,7 +53,7 @@ const LINKS = [
   },
   {
     href: '/compte/envies',
-    label: 'Ma liste d’envies',
+    label: 'Mes envies',
     icon: (
       <Icon>
         <path d="M12 20s-7-4.4-7-9.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7 3.5C19 15.6 12 20 12 20Z" />
@@ -91,6 +91,16 @@ const LINKS = [
       </Icon>
     ),
   },
+  {
+    href: '/compte/donnees-personnelles',
+    label: 'Données personnelles',
+    icon: (
+      <Icon>
+        <rect x="4" y="4" width="16" height="16" rx="2" />
+        <path d="M8 9h8M8 13h5" />
+      </Icon>
+    ),
+  },
 ];
 
 /** Sommaire de l'espace client, avec le numéro masqué. */
@@ -100,7 +110,7 @@ export function AccountMenu({
   onLogout,
   className,
 }: AccountMenuProps) {
-  const firstName = profile.fullName?.trim().split(/\s+/)[0] ?? '';
+  const firstName = profile.fullName.trim().split(/\s+/)[0] ?? '';
   const greeting = firstName ? `Bonjour ${firstName}` : 'Bonjour';
 
   return (
@@ -110,7 +120,7 @@ export function AccountMenu({
           {greeting}
         </h2>
         <p className="mt-1 text-sm text-stock-order">
-          {maskPhone(profile.phone)}
+          {profile.phone ? maskPhone(profile.phone) : profile.email}
         </p>
       </section>
 

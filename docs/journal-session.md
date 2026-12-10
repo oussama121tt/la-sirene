@@ -191,6 +191,40 @@ fonctionnalité seulement) avant de commit/push — les suites complètes et la
 CI restent vérifiées par l'autre agent. Toujours une seule suite lourde à la
 fois sur cette machine pour mes propres tests.
 
+### Mise à jour (même jour) : vérification dans ce dossier, PR #19 arrêtée
+
+Nouvelle consigne : l'agent de vérification travaillera dans **ce même
+dossier**, après moi (pas dans un dossier séparé comme annoncé plus haut).
+Je reste concentré sur les fonctionnalités (étapes E à N) ; lui fera CI,
+suites complètes, test capricieux, revue de code. Pour chaque étape :
+j'écris les tests, je lance seulement les tests rapides/ciblés (unitaires du
+paquet touché, typecheck, lint, e2e de la fonctionnalité neuve), puis
+commit/push/PR empilée/journal — sans attendre de CI ni programmer de
+reprise pour la surveiller. Chaque PR liste ce qui n'a pas été vérifié.
+
+**Arrêt du travail sur PR #19** (test de la pile de production), tel que
+demandé — état connu au moment de l'arrêt, pour l'agent de vérification :
+- Bugs déjà trouvés et corrigés par moi, reportés sur `infra/cloud-native`
+  (voir plus haut) : chemin `dist` du Dockerfile API (`@nestjs/config`
+  introuvable), chemin de `worker.js` dans `docker-compose.prod.yml`,
+  `UPLOAD_DIR` obligatoire sans condition, `MEILI_MASTER_KEY_FILE` non
+  compris par l'image Meilisearch officielle.
+- D'après les commentaires de la PR #19 (`gh pr view 19 --comments`,
+  compte `oussama121tt`, probablement le même agent de vérification ou un
+  précédent) : trois bugs supplémentaires déjà trouvés et corrigés de façon
+  indépendante, aussi sur `infra/cloud-native` — variables de domaine
+  manquantes à la validation du Caddyfile, `DATABASE_URL_FILE` jamais
+  résolu à l'étape `migrate` (Prisma appelé directement, sans passer par le
+  code `_FILE` de l'API), et `SITE_URL` de la boutique fixée seulement à la
+  construction de l'image (perdue à l'exécution).
+- Dernier état connu de la CI sur cette PR avant l'arrêt (lecture simple,
+  `gh pr checks 19`, pas de surveillance) : « Lint, types, tests, build et
+  audit » passe ; « Images de production, Trivy et pile complète » échoue
+  encore — probablement un bug restant après les six déjà corrigés
+  ci-dessus, à investiguer par l'agent de vérification.
+- Rien côté fonctionnalités (étapes E-N) ne touche à `docker-compose.prod.yml`
+  ni au Dockerfile : aucun conflit attendu avec ce travail d'infra.
+
 ## Étape D (commande d'invité, sprint 4.3) — travaux de cette session
 
 - Migration de `POST /api/orders` vers l'en-tête `Idempotency-Key` (plus
@@ -218,14 +252,217 @@ fois sur cette machine pour mes propres tests.
   reporter vers `infra/cloud-native`** (ce fichier y vit normalement, via le
   flux de travail établi par branches empilées).
 
+## Étape E (comptes clients, sprint 4.4) — branche `sprint4/comptes`
+
+Connexion par numéro de téléphone + code à usage unique par SMS, jamais de
+mot de passe côté boutique (repris de l'UX déjà dessinée dans la page de
+démonstration `apercu-compte`, jamais branchée jusqu'ici).
+
+- Schéma : `Customer` (téléphone unique), `CustomerSession` (même schéma
+  jeton/hachage que `AdminSession`), `CustomerAddress`, `OtpCode` (un code
+  par envoi, jamais réécrit). `Order.customerId` ajouté, facultatif :
+  commander sans compte reste toujours possible (voir le commentaire déjà
+  présent dans `orders.controller.ts`, écrit à l'étape D en anticipation de
+  cette étape).
+- Rattachement des commandes : pas de lien en temps réel à la commande
+  (le panier reste anonyme, hors sujet pour cette étape) — au contraire, à
+  la **première connexion réussie**, les commandes d'invité déjà passées
+  avec ce numéro sont rattachées au compte (`AccountService.findOrCreateByPhone`),
+  exactement comme anticipé par ce même commentaire.
+- `SmsService` : aucun fournisseur réel branché (aucune dépendance payante
+  ajoutée, pas demandée) — le code est seulement journalisé. À remplacer
+  avant la mise en ligne.
+- Code de test fixe (`123456`, seulement si `NODE_ENV=test`) pour permettre
+  une vraie connexion dans les tests e2e sans fournisseur SMS — même
+  principe que les autres raccourcis déjà présents côté test
+  (`E2E_ADMIN`, sessions fictives).
+- `CustomerAuthGuard` posé explicitement (`@UseGuards`) sur les routes du
+  compte, jamais globalement (contrairement à `AdminAuthGuard`) : les
+  routes `/api/account/**` restent, comme `/api/orders`, soumises au CSRF
+  global et au `ShopCsrfController` déjà existant, sans rien y changer.
+- Boutique : pages réelles `/compte`, `/compte/connexion`,
+  `/compte/informations`, `/compte/adresses`, `/compte/commandes`,
+  branchées sur les composants déjà construits (`PhoneLoginForm`, `OtpStep`,
+  `AccountMenu`, `ProfileForm`, `AddressForm`/`AddressList`,
+  `OrderSummaryCard`). Nouveau client `lib/compte/account-api.ts`, même
+  convention que `cart-api.ts`/`order-api.ts`.
+- Test anti-débordement : nouvelles pages ajoutées à
+  `packages/config/e2e-routes.ts`. Comme ces pages exigent une session,
+  `responsive.spec.ts` gagne (comme celui de l'admin) un projet Playwright
+  `session` (connexion une fois, état réutilisé) et une section « connecté »
+  pour les routes marquées `auth: true`.
+- **Hors périmètre, décidé seul et documenté** : liste d'envies (« Ma liste
+  d'envies », lien déjà présent dans `AccountMenu`) — composants déjà
+  construits (`WishlistButton`/`WishlistGrid`) mais nécessite son propre
+  modèle de données ; pas essentiel à l'identité/authentification du compte.
+  Reste une page à construire plus tard, hors étapes E-N si le temps
+  manque.
+- Page de démonstration `apercu-compte` (dev uniquement, invisible en
+  production) laissée telle quelle : sert toujours de référence visuelle,
+  aucun risque puisqu'elle n'existe pas en production.
+
+### Durcissement après relecture (même branche, deuxième commit)
+
+Avant de passer à l'étape F, relecture de ce qui précède et corrections :
+- Hachage du code OTP : `sha256` nu remplacé par `scrypt` (coût élevé,
+  adapté à une valeur à faible entropie — un code à 6 chiffres se teste en
+  un rien de temps avec un simple SHA-256, même avec un sel). Voir
+  `hashLowEntropy`/`safeEqualLowEntropy` dans `auth/crypto.ts`.
+- Comptage des essais rendu atomique (`updateMany` conditionnel), plafond
+  de 5 envois par heure par numéro ajouté, et un nouvel envoi invalide
+  désormais le code précédent encore valide.
+- `SmsService` ne journalise plus le code en clair quand `NODE_ENV=production`.
+- Plafond de 5 adresses vérifié côté serveur (`AccountService`), pas
+  seulement dans `AddressList` (affichage).
+- Bug trouvé : une commande passée alors que le client est connecté
+  n'était rattachée qu'à la connexion suivante (le rattachement au
+  numéro), jamais à la création. Corrigé : `OrdersController` lit
+  maintenant la session client (facultative, aucun garde — commander sans
+  compte reste possible) et la transmet à `OrdersService.create`.
+- Session client : durée propre (30 jours / 14 jours d'inactivité) au lieu
+  de réutiliser celle de l'admin (30 min d'inactivité, 8 h max), qui aurait
+  forcé un nouveau code SMS à presque chaque visite.
+- Bug trouvé : les pages `/compte/**` utilisaient `<main>`, alors que le
+  gabarit racine (`layout.tsx`) en pose déjà un — `<main>` imbriqué,
+  invalide. Corrigé en `<div>`, comme les autres pages (`a-propos`).
+- Lien mort retiré d'`AccountMenu` (liste d'envies, hors périmètre) ; test
+  unitaire mis à jour.
+- Tests ajoutés : essais bloqués après 5 erreurs, invalidation du code
+  précédent par un nouvel envoi, plafond d'envois par heure, isolation
+  entre deux comptes sur les adresses, plafond de 5 adresses.
+
+### Troisième commit : titres en double, test de liste manquant, tests rattachement/plafond
+
+- `/compte/connexion`, `/compte` et `/compte/informations` : le `<h1>` de
+  la page répétait le titre déjà affiché par le composant
+  (`PhoneLoginForm`/`OtpStep`, `AccountMenu`, `ProfileForm`) — passé en
+  `sr-only`, comme le fait déjà `commande/confirmation/[numero]`. Rembourrage
+  en double retiré (le gabarit racine pose déjà `<main>` avec son padding).
+- `apps/boutique` n'avait pas l'équivalent du test de `apps/admin`
+  (`src/routes.test.ts`) qui vérifie que chaque page figure dans la liste
+  anti-débordement — ajouté, confirme les cinq nouvelles pages.
+- Tests ajoutés : une commande passée en étant connecté (téléphone de
+  livraison différent de celui du compte) est bien rattachée à la
+  création ; un sixième envoi de code dans l'heure est refusé.
+
+**Non vérifié par moi (pour l'agent de vérification)** : suite complète de
+l'API et de la boutique, matrice complète du test anti-débordement (seule
+la largeur 320 px a été vérifiée pour les nouvelles pages), CI, vérification
+visuelle des pages (changement fait par lecture du code, pas par capture
+d'écran — serveur de développement non laissé en marche).
+
+Tests exécutés avant chaque commit (ciblés, machine locale) :
+- `apps/api` : `prisma generate && tsc --noEmit` (propre), `npx oxlint
+  src/account src/orders src/auth/crypto.ts test/account.e2e-spec.ts`
+  (propre, sans `--type-aware` — voir plus haut le contournement Device
+  Guard), `vitest run test/account.e2e-spec.ts` (8/8, ciblé — la première
+  fois le filtre de `pnpm test` n'avait pas pris, lançant par erreur toute
+  la suite ; 566/566 passés quand même, gardé comme preuve), `vitest run
+  test/orders.e2e-spec.ts` (20/20, pour vérifier le rattachement en
+  création).
+- `apps/boutique` : `next typegen && tsc --noEmit` (propre), `npx oxlint`
+  sur les fichiers neufs (propre), `vitest run
+  src/components/compte/AccountMenu.test.tsx` (5/5), `playwright test
+  compte.spec.ts` (3/3), `playwright test responsive.spec.ts -g "pages du
+  compte"` à 320 px seulement (2/2).
+
+## Correction d'étape E : la première version suivait la page de démo, pas la consigne
+
+En reprenant le travail après une compaction, j'ai retrouvé — en relisant le
+texte brut de la consigne d'étape E dans la transcription, pas en me fiant à
+mon propre résumé — que la consigne réelle demande un compte **e-mail et mot
+de passe** (argon2id, code de confirmation par e-mail, mot de passe oublié
+par lien). La première version (ci-dessus) est un compte **téléphone et SMS**
+: je l'ai construite à partir d'une page de démonstration déjà présente dans
+le dépôt (`apercu-compte`), sans relire la consigne écrite. Cette page de
+démo n'est pas une consigne — elle contenait d'ailleurs aussi une alerte par
+SMS, alors que le SMS avait déjà été écarté explicitement plus tôt dans cette
+même session (« jamais SMS », voir CLAUDE.md).
+
+Corrigé sur cette même branche (`sprint4/comptes`), sans rouvrir de PR :
+
+- Nouvelle migration (`20261210050000_comptes_clients_email_mot_de_passe`,
+  jamais d'édition d'une migration déjà appliquée) : `Customer.email`
+  devient obligatoire et unique, `phone` devient facultatif et non unique,
+  ajout de `passwordHash`/`emailVerifiedAt`/`failedLoginCount`/
+  `lockedUntil`/`lastLoginAt` (mêmes noms que `AdminUser`). `OtpCode`
+  (téléphone) remplacé par `EmailCode` (e-mail, avec un `purpose` :
+  inscription ou changement d'adresse) et `PasswordResetToken` (lien à
+  usage unique). Ajout de `WishlistItem`.
+- Mot de passe : réutilisation directe de `auth/password.ts`
+  (argon2id, déjà utilisé par `AdminUser`) — aucune nouvelle dépendance de
+  hachage. Verrouillage après 5 échecs, temps de réponse égal pour une
+  adresse inconnue (haché fictif), même principe que `AuthService` (admin).
+- `EmailCodeService` : même durcissement que l'ancien `OtpService`
+  (scrypt pour le code à faible entropie, compteur d'essais atomique,
+  plafond d'envois par heure, invalidation du code précédent), mais par
+  e-mail et sans code fixe en test.
+- `SmsService` et le code de test fixe (`'123456'`) supprimés. Les e-mails
+  (code de confirmation, adresse déjà utilisée, mot de passe oublié,
+  changement d'adresse, confirmation de changement de mot de passe) passent
+  par `EmailService`, comme les e-mails de commande.
+- Cookie de session client : `SameSite=Lax` (celui de l'admin reste
+  `Strict`) — `cookieOptions()` accepte maintenant un `sameSite` facultatif.
+- Rattachement des commandes passées en invité : par **adresse e-mail
+  confirmée**, jamais par téléphone (le téléphone reste facultatif et non
+  vérifié sur le compte — le rattacher aurait pu révéler l'historique d'un
+  autre client à qui n'importe qui connaîtrait son numéro).
+- `/inscription` et `/connexion` (pages de premier niveau, comme le demande
+  la consigne) remplacent `/compte/connexion` ; ajout de
+  `/mot-de-passe-oublie` et `/reinitialiser-mot-de-passe`. Lien
+  `/compte/envies` restauré dans `AccountMenu` (il avait été retiré par
+  erreur, pensant la liste d'envies hors périmètre) et page `/compte/envies`
+  construite avec `WishlistButton`/`WishlistGrid`, déjà présents dans le
+  dépôt. Ajout de `/compte/commandes/[numero]` (détail, `OrderTimeline`) et
+  `/compte/donnees-personnelles`. `/compte/informations` complétée :
+  changement de mot de passe (avec l'actuel), changement d'adresse e-mail
+  (par code), suppression du compte (mot de passe requis, commandes
+  conservées mais anonymisées : nom, téléphone et e-mail effacés).
+- `packages/config/e2e-routes.ts` mis à jour (nouvelles pages, routes
+  disparues retirées).
+- Tests ajoutés (`apps/api/test/account.e2e-spec.ts`, 16 scénarios) :
+  inscription puis code correct/incorrect, réponse identique si l'adresse
+  existe déjà (avec e-mail au titulaire), rattachement des commandes
+  d'invité par e-mail confirmé, rattachement à la création en étant
+  connecté, verrouillage après 5 échecs de connexion, connexion refusée
+  avant confirmation du compte, renvoi de code limité et invalidation du
+  précédent, blocage après 5 essais de code, isolation entre deux comptes
+  sur les adresses, plafond de 5 adresses, mot de passe oublié (réponse
+  identique, lien à usage unique, révocation des sessions), changement de
+  mot de passe, liste d'envies, suppression de compte (anonymisation).
+- Côté boutique : nouveaux composants (`RegisterForm`, `LoginForm`,
+  `VerifyCodeForm`, `ForgotPasswordForm`, `ResetPasswordForm`,
+  `ChangePasswordForm`, `EmailChangeForm`, `DeleteAccountForm`), chacun avec
+  son propre test unitaire ; `OtpStep`/`PhoneLoginForm` (téléphone)
+  supprimés avec leurs tests ; `ProfileForm` et `AccountMenu` adaptés au
+  nouveau profil (e-mail obligatoire, téléphone facultatif) ; page de
+  démonstration `apercu-compte` mise à jour (elle importait les composants
+  supprimés, ce qui aurait cassé la construction).
+- e2e Playwright (`compte.spec.ts`, `session.setup.ts`) : lit le vrai code
+  de confirmation dans Mailpit (`e2e/mailpit.ts`, API REST de Mailpit)
+  plutôt qu'un code fixe — conforme à la consigne (« inscription avec le
+  code lu dans Mailpit »). Exécuté réellement cette fois (pile complète :
+  build API + build boutique + Postgres + Mailpit), 3/3, plus
+  `responsive.spec.ts` complet (32/32, les 5 largeurs) : les nouvelles
+  pages ne débordent nulle part.
+
+**Vérifié avant ce commit** (contrairement aux étapes précédentes où seule
+une largeur avait été testée) : `tsc --noEmit` et `oxlint` sur `apps/api` et
+`apps/boutique` (propres), `vitest run test/account.e2e-spec.ts` (16/16),
+`vitest run test/orders.e2e-spec.ts test/restock-alert.e2e-spec.ts` (26/26,
+non régression), `vitest run src` sur la boutique (420/420, non régression),
+`playwright test compte.spec.ts` (3/3, pile complète) et `playwright test
+responsive.spec.ts` (32/32, 5 largeurs, pile complète).
+
+**Non vérifié par moi (pour l'agent de vérification)** : suite complète de
+l'API (seuls les fichiers ci-dessus ont été lancés, pas les 46 fichiers/566
+tests), CI, revue de code, test capricieux. PR #22 à relire en entier (sa
+description sera mise à jour pour refléter cette correction).
+
 ## Reste à faire (dans l'ordre)
 
-1. Confirmer le correctif du test capricieux (lot de vérification en cours).
-2. Relancer la suite complète de l'API seule pour confirmer que tout passe
-   ensemble (idempotence, anti-abus, notifications, alerte de stock).
-3. Reporter le correctif `BOUTIQUE_INTERNAL_URL`/`SITE_PUBLIC_URL` vers
-   `infra/cloud-native`.
-4. Commit, push, vérification CI sur la PR de `sprint4/commande`.
-5. Étapes E à N (comptes clients, commandes/codes promo admin, avis,
-   sécurité, accès téléphone, tableau de bord, ventes liées, pages légales,
-   sauvegardes, QA finale).
+1. Étapes F à N (commandes/codes promo admin, avis, sécurité, accès
+   téléphone, tableau de bord, ventes liées, pages légales, sauvegardes, QA
+   finale).
+2. Agent de vérification : CI, suites complètes, test capricieux, revue de
+   code — sur cette branche et sur PR #19 (voir l'état laissé plus haut).

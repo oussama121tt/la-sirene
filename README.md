@@ -59,7 +59,9 @@ installation, migration d'une base de test, lint, types, tests, build, Playwrigh
 (Chromium) et audit des dépendances. Une faille haute ou critique dans une
 dépendance, de production ou de développement, fait échouer la CI. Elle n'utilise aucun secret : les
 valeurs du workflow sont fictives. En cas d'échec, le rapport Playwright est
-joint à l'exécution.
+joint à l'exécution. Un conteneur Mailpit (comme en développement) fait partie
+des services de ce job : les e2e qui lisent un e-mail (code de confirmation,
+mot de passe oublié) en ont besoin, l'API lui envoyant par défaut.
 
 Les actions sont épinglées par commit. Dependabot (`.github/dependabot.yml`)
 propose chaque semaine les mises à jour npm et GitHub Actions.

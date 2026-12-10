@@ -9,6 +9,7 @@ export interface OtpInputProps {
   value: string;
   onChange: (value: string) => void;
   onComplete: (code: string) => void;
+  label?: string;
   error?: string;
   disabled?: boolean;
   className?: string;
@@ -19,6 +20,7 @@ export function OtpInput({
   value,
   onChange,
   onComplete,
+  label = 'Code reçu par e-mail',
   error,
   disabled = false,
   className,
@@ -37,7 +39,7 @@ export function OtpInput({
   return (
     <div className={cn('space-y-2', className)}>
       <label htmlFor={inputId} className="block text-sm font-semibold text-ink">
-        Code reçu par SMS
+        {label}
       </label>
       <Input
         id={inputId}
@@ -49,7 +51,7 @@ export function OtpInput({
         maxLength={6}
         value={value}
         disabled={disabled}
-        aria-label="Code reçu par SMS"
+        aria-label={label}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
         onChange={(event) => handleChange(event.target.value)}

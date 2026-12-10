@@ -7,31 +7,24 @@ afterEach(cleanup);
 const PROFILE: CustomerProfile = {
   fullName: 'Amira Ben Salah',
   phone: '22345678',
-  email: null,
+  email: 'amira@example.tn',
 };
 
 describe('ProfileForm', () => {
-  it('préremplit le nom et laisse l’e-mail vide', () => {
+  it('préremplit le nom et le téléphone, affiche l’e-mail en lecture seule', () => {
     render(
       <ProfileForm initial={PROFILE} onSubmit={async () => ({ ok: true })} />,
     );
     expect(screen.getByLabelText('Nom et prénom')).toHaveValue(
       'Amira Ben Salah',
     );
-    expect(screen.getByLabelText('E-mail (facultatif)')).toHaveValue('');
-  });
-
-  it('affiche le téléphone en lecture seule', () => {
-    render(
-      <ProfileForm initial={PROFILE} onSubmit={async () => ({ ok: true })} />,
+    expect(screen.getByLabelText('Téléphone (facultatif)')).toHaveValue(
+      '22345678',
     );
-    expect(screen.getByText('+216 22 345 678')).toBeInTheDocument();
+    expect(screen.getByText('amira@example.tn')).toBeInTheDocument();
     expect(
-      screen.queryByRole('textbox', { name: 'Téléphone' }),
+      screen.queryByRole('textbox', { name: 'E-mail' }),
     ).toBeNull();
-    expect(
-      screen.getByText('Pour changer de numéro, contactez-nous.'),
-    ).toBeInTheDocument();
   });
 
   it('refuse un nom trop court sans appeler le serveur', async () => {
@@ -45,21 +38,23 @@ describe('ProfileForm', () => {
 
     expect(onSubmit).not.toHaveBeenCalled();
     expect(
-      screen.getByText('Indiquez votre nom et prénom (2 à 80 caractères).'),
+      screen.getByText('Indiquez votre nom et prénom (3 à 80 caractères).'),
     ).toBeInTheDocument();
   });
 
-  it('refuse un e-mail mal formé', () => {
+  it('refuse un téléphone invalide', () => {
     const onSubmit = vi.fn(async () => ({ ok: true as const }));
     render(<ProfileForm initial={PROFILE} onSubmit={onSubmit} />);
 
-    fireEvent.change(screen.getByLabelText('E-mail (facultatif)'), {
-      target: { value: 'amira@' },
+    fireEvent.change(screen.getByLabelText('Téléphone (facultatif)'), {
+      target: { value: '123' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
 
     expect(onSubmit).not.toHaveBeenCalled();
-    expect(screen.getByText('Adresse e-mail invalide.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Numéro invalide : 8 chiffres, par exemple 22 345 678.'),
+    ).toBeInTheDocument();
   });
 
   it('envoie les valeurs nettoyées et confirme', async () => {
@@ -69,28 +64,20 @@ describe('ProfileForm', () => {
     fireEvent.change(screen.getByLabelText('Nom et prénom'), {
       target: { value: '  Amira B.  ' },
     });
-    fireEvent.change(screen.getByLabelText('E-mail (facultatif)'), {
-      target: { value: ' amira@example.tn ' },
-    });
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
 
     expect(await screen.findByText('Informations enregistrées')).toBeInTheDocument();
     expect(onSubmit).toHaveBeenCalledWith({
       fullName: 'Amira B.',
-      email: 'amira@example.tn',
+      phone: '22345678',
     });
   });
 
-  it('envoie null quand l’e-mail est vidé', async () => {
+  it('envoie null quand le téléphone est vidé', async () => {
     const onSubmit = vi.fn(async (_values: unknown) => ({ ok: true as const }));
-    render(
-      <ProfileForm
-        initial={{ ...PROFILE, email: 'amira@example.tn' }}
-        onSubmit={onSubmit}
-      />,
-    );
+    render(<ProfileForm initial={PROFILE} onSubmit={onSubmit} />);
 
-    fireEvent.change(screen.getByLabelText('E-mail (facultatif)'), {
+    fireEvent.change(screen.getByLabelText('Téléphone (facultatif)'), {
       target: { value: '' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
@@ -98,7 +85,7 @@ describe('ProfileForm', () => {
     expect(await screen.findByText('Informations enregistrées')).toBeInTheDocument();
     expect(onSubmit).toHaveBeenCalledWith({
       fullName: 'Amira Ben Salah',
-      email: null,
+      phone: null,
     });
   });
 
@@ -108,7 +95,7 @@ describe('ProfileForm', () => {
         initial={PROFILE}
         onSubmit={async () => ({
           ok: false,
-          errors: { email: 'Cet e-mail est déjà utilisé.' },
+          errors: { fullName: 'Nom déjà utilisé.' },
           message: 'Vérifiez vos informations.',
         })}
       />,
@@ -116,9 +103,7 @@ describe('ProfileForm', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
 
-    expect(
-      await screen.findByText('Cet e-mail est déjà utilisé.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Nom déjà utilisé.')).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Vérifiez vos informations.',
     );

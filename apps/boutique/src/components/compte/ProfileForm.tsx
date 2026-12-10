@@ -3,17 +3,17 @@
 import { Input } from '@la-sirene/ui/input';
 import { cn } from '@la-sirene/ui/cn';
 import { useId, useRef, useState, type FormEvent } from 'react';
-import { formatTunisianPhone } from '@la-sirene/format/phone';
+import { normalizeTunisianPhone } from '@la-sirene/format/phone';
 import type { CustomerProfile } from './types';
 
 export interface ProfileValues {
   fullName: string;
-  email: string | null;
+  phone: string | null;
 }
 
 export interface ProfileErrors {
   fullName?: string;
-  email?: string;
+  phone?: string;
 }
 
 export type ProfileResult =
@@ -26,23 +26,21 @@ export interface ProfileFormProps {
   className?: string;
 }
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-/** Nom, e-mail et téléphone en lecture seule. */
+/** Nom et téléphone ; l'e-mail (identité du compte) se change à part. */
 export function ProfileForm({
   initial,
   onSubmit,
   className,
 }: ProfileFormProps) {
   const uid = useId();
-  const [fullName, setFullName] = useState(initial.fullName ?? '');
-  const [email, setEmail] = useState(initial.email ?? '');
+  const [fullName, setFullName] = useState(initial.fullName);
+  const [phone, setPhone] = useState(initial.phone ?? '');
   const [errors, setErrors] = useState<ProfileErrors>({});
   const [message, setMessage] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const nameField = useRef<HTMLInputElement>(null);
-  const emailField = useRef<HTMLInputElement>(null);
+  const phoneField = useRef<HTMLInputElement>(null);
 
   function updateName(value: string) {
     setFullName(value);
@@ -50,10 +48,10 @@ export function ProfileForm({
     setErrors((current) => ({ ...current, fullName: undefined }));
   }
 
-  function updateEmail(value: string) {
-    setEmail(value);
+  function updatePhone(value: string) {
+    setPhone(value);
     setSuccess(false);
-    setErrors((current) => ({ ...current, email: undefined }));
+    setErrors((current) => ({ ...current, phone: undefined }));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -65,23 +63,23 @@ export function ProfileForm({
     setSuccess(false);
 
     const name = fullName.trim();
-    const mail = email.trim();
+    const normalizedPhone = phone.trim() === '' ? null : normalizeTunisianPhone(phone);
     const nextErrors: ProfileErrors = {};
-    if (name.length < 2 || name.length > 80) {
-      nextErrors.fullName = 'Indiquez votre nom et prénom (2 à 80 caractères).';
+    if (name.length < 3 || name.length > 80) {
+      nextErrors.fullName = 'Indiquez votre nom et prénom (3 à 80 caractères).';
     }
-    if (mail !== '' && !EMAIL.test(mail)) {
-      nextErrors.email = 'Adresse e-mail invalide.';
+    if (phone.trim() !== '' && normalizedPhone === null) {
+      nextErrors.phone = 'Numéro invalide : 8 chiffres, par exemple 22 345 678.';
     }
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
-      (nextErrors.fullName ? nameField : emailField).current?.focus();
+      (nextErrors.fullName ? nameField : phoneField).current?.focus();
       return;
     }
 
     setSubmitting(true);
     try {
-      const result = await onSubmit({ fullName: name, email: mail || null });
+      const result = await onSubmit({ fullName: name, phone: normalizedPhone });
       if (result.ok) {
         setSuccess(true);
       } else {
@@ -140,35 +138,32 @@ export function ProfileForm({
       </div>
 
       <div className="space-y-1">
-        <label
-          htmlFor={`${uid}-email`}
-          className="block text-sm font-semibold text-ink"
-        >
-          E-mail (facultatif)
-        </label>
-        <Input
-          ref={emailField}
-          id={`${uid}-email`}
-          name="email"
-          type="email"
-          inputMode="email"
-          autoComplete="email"
-          value={email}
-          aria-invalid={errors.email ? true : undefined}
-          aria-describedby={errors.email ? `${uid}-email-error` : undefined}
-          onChange={(event) => updateEmail(event.target.value)}
-        />
-        {error('email')}
+        <span className="block text-sm font-semibold text-ink">E-mail</span>
+        <p className="flex min-h-11 items-center rounded-ui border border-line bg-surface px-3 text-ink">
+          {initial.email}
+        </p>
       </div>
 
       <div className="space-y-1">
-        <span className="block text-sm font-semibold text-ink">Téléphone</span>
-        <p className="flex min-h-11 items-center rounded-ui border border-line bg-surface px-3 text-ink">
-          {formatTunisianPhone(initial.phone)}
-        </p>
-        <p className="text-xs text-stock-order">
-          Pour changer de numéro, contactez-nous.
-        </p>
+        <label
+          htmlFor={`${uid}-phone`}
+          className="block text-sm font-semibold text-ink"
+        >
+          Téléphone (facultatif)
+        </label>
+        <Input
+          ref={phoneField}
+          id={`${uid}-phone`}
+          name="phone"
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel-national"
+          value={phone}
+          aria-invalid={errors.phone ? true : undefined}
+          aria-describedby={errors.phone ? `${uid}-phone-error` : undefined}
+          onChange={(event) => updatePhone(event.target.value)}
+        />
+        {error('phone')}
       </div>
 
       {message && (
