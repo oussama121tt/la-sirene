@@ -3,9 +3,18 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { randomBytes, randomInt } from 'node:crypto';
+import { EmailService } from '../email/email.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AuthEvents } from './auth-events.js';
-import type { ChangePasswordDto, LoginDto } from './auth.dto.js';
+import type {
+  ChangePasswordDto,
+  ForgotAdminPasswordDto,
+  LoginDto,
+  RequestPasswordChangeCodeDto,
+  ResetAdminPasswordDto,
+} from './auth.dto.js';
+import { hashLowEntropy, safeEqualLowEntropy, sha256 } from './crypto.js';
 import type { AdminProfile, AuthContext, ClientInfo } from './http.js';
 import {
   dummyPasswordHash,
@@ -17,6 +26,9 @@ import { SessionService } from './session.service.js';
 
 export const MAX_FAILURES = 5;
 export const LOCK_MINUTES = 15;
+export const CODE_TTL_MINUTES = 10;
+export const MAX_CODE_ATTEMPTS = 5;
+export const RESET_TOKEN_TTL_MINUTES = 30;
 const BAD_CREDENTIALS = 'Identifiants invalides';
 
 @Injectable()
@@ -25,7 +37,14 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly sessions: SessionService,
     private readonly events: AuthEvents,
-  ) {}
+    private readonly email: EmailService,
+  ) {
+    // Abonné à son propre événement : garde AuthService découplé de la
+    // décision d'envoyer un e-mail (voir le commentaire d'AuthEvents).
+    this.events.onPasswordChanged(async (event) => {
+      await this.email.send('admin-mot-de-passe-change', event.email, {});
+    });
+  }
 
   async login(
     { email, password }: LoginDto,
@@ -68,9 +87,42 @@ export class AuthService {
     return { token, profile: { id: user.id, name, email, role } };
   }
 
+  /** Première étape : envoie le code que l'étape suivante doit confirmer. */
+  async requestPasswordChangeCode(
+    { user }: AuthContext,
+    { currentPassword }: RequestPasswordChangeCodeDto,
+    client: ClientInfo,
+  ): Promise<void> {
+    const claimed = await this.claimAttempt(user.id);
+    const { passwordHash } = await this.prisma.adminUser.findUniqueOrThrow({
+      where: { id: user.id },
+      select: { passwordHash: true },
+    });
+    if (!claimed || !(await verifyPassword(passwordHash, currentPassword))) {
+      await this.lockIfNeeded(user.id, client);
+      throw new BadRequestException('Mot de passe actuel incorrect');
+    }
+    await this.prisma.adminPasswordChangeCode.updateMany({
+      where: { adminUserId: user.id, consumedAt: null },
+      data: { consumedAt: new Date() },
+    });
+    const code = randomInt(0, 1_000_000).toString().padStart(6, '0');
+    const salt = randomBytes(16).toString('hex');
+    await this.prisma.adminPasswordChangeCode.create({
+      data: {
+        adminUserId: user.id,
+        codeHash: `${salt}:${hashLowEntropy(code, salt)}`,
+        expiresAt: new Date(Date.now() + CODE_TTL_MINUTES * 60_000),
+      },
+    });
+    await this.email.send('admin-code-changement-mot-de-passe', user.email, {
+      code,
+    });
+  }
+
   async changePassword(
     { sessionId, user }: AuthContext,
-    { currentPassword, newPassword, confirmPassword }: ChangePasswordDto,
+    { currentPassword, newPassword, confirmPassword, code }: ChangePasswordDto,
     client: ClientInfo,
   ) {
     if (newPassword !== confirmPassword) {
@@ -92,6 +144,9 @@ export class AuthService {
     if (!claimed || !(await verifyPassword(passwordHash, currentPassword))) {
       await this.lockIfNeeded(user.id, client);
       throw new BadRequestException('Mot de passe actuel incorrect');
+    }
+    if (!(await this.verifyChangeCode(user.id, code))) {
+      throw new BadRequestException('Code invalide ou expiré.');
     }
     // Après la vérification : cela ne renseigne que le titulaire du compte.
     if (newPassword === currentPassword) {
@@ -141,6 +196,101 @@ export class AuthService {
         data: this.audit(user.id, 'LOGOUT_ALL', client),
       }),
     ]);
+  }
+
+  /** Vérifie le code le plus récent, non consommé, non expiré. */
+  private async verifyChangeCode(
+    adminUserId: string,
+    code: string,
+  ): Promise<boolean> {
+    const row = await this.prisma.adminPasswordChangeCode.findFirst({
+      where: { adminUserId, consumedAt: null, expiresAt: { gt: new Date() } },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!row) {
+      return false;
+    }
+    const { count } = await this.prisma.adminPasswordChangeCode.updateMany({
+      where: {
+        id: row.id,
+        consumedAt: null,
+        attempts: { lt: MAX_CODE_ATTEMPTS },
+      },
+      data: { attempts: { increment: 1 } },
+    });
+    if (count === 0) {
+      return false;
+    }
+    const [salt, hash] = row.codeHash.split(':');
+    if (!salt || !hash || !safeEqualLowEntropy(code, salt, hash)) {
+      return false;
+    }
+    await this.prisma.adminPasswordChangeCode.update({
+      where: { id: row.id },
+      data: { consumedAt: new Date() },
+    });
+    return true;
+  }
+
+  async forgotPassword(
+    dto: ForgotAdminPasswordDto,
+    resetUrlBase: string,
+  ): Promise<void> {
+    const user = await this.prisma.adminUser.findUnique({
+      where: { email: dto.email },
+      select: { id: true },
+    });
+    // Même réponse que l'adresse existe ou non : rien n'est renvoyé ici, le
+    // contrôleur répond toujours de la même façon.
+    if (!user) {
+      return;
+    }
+    const token = randomBytes(32).toString('hex');
+    await this.prisma.adminPasswordResetToken.create({
+      data: {
+        adminUserId: user.id,
+        tokenHash: sha256(token),
+        expiresAt: new Date(Date.now() + RESET_TOKEN_TTL_MINUTES * 60_000),
+      },
+    });
+    await this.email.send('admin-mot-de-passe-oublie', dto.email, {
+      resetUrl: `${resetUrlBase}${encodeURIComponent(token)}`,
+    });
+  }
+
+  async resetPassword(dto: ResetAdminPasswordDto): Promise<void> {
+    if (dto.password !== dto.confirmPassword) {
+      throw new BadRequestException(
+        'Les deux mots de passe ne correspondent pas.',
+      );
+    }
+    const error = passwordError(dto.password);
+    if (error) {
+      throw new BadRequestException(error);
+    }
+    const row = await this.prisma.adminPasswordResetToken.findUnique({
+      where: { tokenHash: sha256(dto.token) },
+      include: { adminUser: { select: { id: true, email: true } } },
+    });
+    if (!row || row.consumedAt || row.expiresAt <= new Date()) {
+      throw new BadRequestException('Lien invalide ou expiré.');
+    }
+    const passwordHash = await hashPassword(dto.password);
+    await this.prisma.$transaction([
+      this.prisma.adminPasswordResetToken.update({
+        where: { id: row.id },
+        data: { consumedAt: new Date() },
+      }),
+      this.prisma.adminUser.update({
+        where: { id: row.adminUserId },
+        data: { passwordHash, failedLoginCount: 0, lockedUntil: null },
+      }),
+      this.prisma.adminSession.updateMany({
+        where: { adminUserId: row.adminUserId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      }),
+    ]);
+    await this.email.send('admin-mot-de-passe-change', row.adminUser.email, {});
   }
 
   // La tentative est comptée AVANT la vérification : des requêtes simultanées

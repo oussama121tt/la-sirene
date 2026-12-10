@@ -1,6 +1,7 @@
 import { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Writable } from 'node:stream';
 import { sha256 } from '../src/auth/crypto.js';
+import { EmailService } from '../src/email/email.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
   createClient,
@@ -44,15 +45,27 @@ describe('Secrets (e2e)', () => {
     const login = await client.login(user.email);
     const token = sessionToken(login);
     const me = await client.get('/api/admin/auth/me');
+    let code = '';
+    vi.spyOn(app.get(EmailService), 'send').mockImplementationOnce(
+      async (_template, _to, data) => {
+        code = String((data as { code: string }).code);
+        return { status: 'QUEUED', logId: 'x' };
+      },
+    );
+    await client
+      .post('/api/admin/auth/password/code')
+      .send({ currentPassword: PASSWORD });
     const changed = await client.post('/api/admin/auth/password').send({
       currentPassword: PASSWORD,
       newPassword: 'Nouveau2026',
       confirmPassword: 'Nouveau2026',
+      code,
     });
     const invalid = await client.post('/api/admin/auth/password').send({
       currentPassword: PASSWORD,
       newPassword: 'court',
       confirmPassword: 'court',
+      code: '000000',
       extra: 1,
     });
     // Provoque une erreur 500 pendant une connexion.

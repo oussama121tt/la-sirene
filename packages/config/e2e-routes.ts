@@ -13,6 +13,8 @@ export interface PageRoute {
 
 export const ADMIN_ROUTES: PageRoute[] = [
   { path: '/login', heading: 'Connexion' },
+  { path: '/mot-de-passe-oublie', heading: 'Mot de passe oublié' },
+  { path: '/reinitialiser-mot-de-passe', heading: 'Nouveau mot de passe' },
   { path: '/', heading: 'Bonjour', auth: true },
   { path: '/tableau-de-bord', heading: 'Bonjour', auth: true },
   { path: '/categories', heading: 'Catégories', auth: true },

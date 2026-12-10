@@ -403,9 +403,45 @@ model AdminUser {
   createdAt        DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime  @updatedAt @db.Timestamptz(3)
 
-  loginLogs  LoginLog[]
-  sessions   AdminSession[]
-  orderNotes OrderNote[]
+  loginLogs    LoginLog[]
+  sessions     AdminSession[]
+  orderNotes   OrderNote[]
+  passwordCodes AdminPasswordChangeCode[]
+  resetTokens   AdminPasswordResetToken[]
+}
+
+// Code à usage unique envoyé par e-mail pour confirmer un changement de mot
+// de passe (4.7) : une ligne par envoi (jamais réécrite), comme EmailCode
+// côté client.
+model AdminPasswordChangeCode {
+  id          String    @id @default(cuid())
+  adminUserId String
+  // SHA-256 du code. Le code en clair n'est jamais stocké.
+  codeHash    String
+  attempts    Int       @default(0)
+  expiresAt   DateTime  @db.Timestamptz(3)
+  consumedAt  DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  adminUser AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+
+  @@index([adminUserId, createdAt])
+}
+
+// Lien à usage unique (mot de passe oublié), comme PasswordResetToken côté
+// client.
+model AdminPasswordResetToken {
+  id          String    @id @default(cuid())
+  adminUserId String
+  // SHA-256 du jeton. Le jeton en clair n'est jamais stocké.
+  tokenHash   String    @unique
+  expiresAt   DateTime  @db.Timestamptz(3)
+  consumedAt  DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  adminUser AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+
+  @@index([adminUserId])
 }
 
 model AdminSession {

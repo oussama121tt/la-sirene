@@ -4,6 +4,7 @@ import request from 'supertest';
 import { sha256 } from '../src/auth/crypto.js';
 import { Roles } from '../src/auth/decorators.js';
 import { AuthEvents } from '../src/auth/auth-events.js';
+import { EmailService } from '../src/email/email.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
   createClient,
@@ -37,30 +38,54 @@ class AdminTestController {
 const ME = '/api/admin/auth/me';
 const LOGIN = '/api/admin/auth/login';
 const PASSWORD_URL = '/api/admin/auth/password';
+const PASSWORD_CODE_URL = '/api/admin/auth/password/code';
+const FORGOT_URL = '/api/admin/auth/mot-de-passe-oublie';
+const RESET_URL = '/api/admin/auth/reinitialiser-mot-de-passe';
 
 describe('Authentification admin (e2e)', () => {
   let app: NestFastifyApplication;
   let prisma: PrismaService;
+  let email: EmailService;
+  const sent: { template: string; to: string; data: Record<string, unknown> }[] = [];
 
   beforeAll(async () => {
     app = await createTestApp({ controllers: [AdminTestController] });
     prisma = app.get(PrismaService);
+    email = app.get(EmailService);
   });
 
   beforeEach(async () => {
     // Sans risque : uniquement la base de test (voir test-env.ts).
     await prisma.loginLog.deleteMany();
     await prisma.auditLog.deleteMany();
+    await prisma.adminPasswordChangeCode.deleteMany();
+    await prisma.adminPasswordResetToken.deleteMany();
     await prisma.adminUser.deleteMany();
+    sent.length = 0;
+    vi.spyOn(email, 'send').mockImplementation(async (template, to, data) => {
+      sent.push({ template, to, data: data as Record<string, unknown> });
+      return { status: 'QUEUED', logId: 'x' };
+    });
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   afterAll(async () => {
     await app.close();
   });
+
+  /** Récupère le code le plus récent envoyé à cette adresse. */
+  function lastCode(to: string): string {
+    const match = sent.filter((entry) => entry.to === to).pop();
+    const code = match?.data.code;
+    if (typeof code !== 'string') {
+      throw new Error(`Aucun code envoyé à ${to}`);
+    }
+    return code;
+  }
 
   async function loggedIn(email: string) {
     const client = await createClient(app);
@@ -252,12 +277,14 @@ describe('Authentification admin (e2e)', () => {
     const current = await loggedIn(user.email);
     const other = await loggedIn(user.email);
 
+    await current.post(PASSWORD_CODE_URL).send({ currentPassword: PASSWORD }).expect(204);
     await current
       .post(PASSWORD_URL)
       .send({
         currentPassword: PASSWORD,
         newPassword: 'Nouveau2026',
         confirmPassword: 'Nouveau2026',
+        code: lastCode(user.email),
       })
       .expect(204);
 
@@ -275,13 +302,16 @@ describe('Authentification admin (e2e)', () => {
     ['Abcdefgh', 'au moins un chiffre'],
     ['Abc1', 'au moins 8 caractères'],
   ])('refuse le nouveau mot de passe « %s »', async (newPassword, rule) => {
-    const client = await loggedIn((await createUser(prisma)).email);
+    const user = await createUser(prisma);
+    const client = await loggedIn(user.email);
+    await client.post(PASSWORD_CODE_URL).send({ currentPassword: PASSWORD }).expect(204);
     const res = await client
       .post(PASSWORD_URL)
       .send({
         currentPassword: PASSWORD,
         newPassword,
         confirmPassword: newPassword,
+        code: lastCode(user.email),
       })
       .expect(400);
     expect(res.body.message).toBe(`Le mot de passe doit contenir ${rule}.`);
@@ -291,12 +321,15 @@ describe('Authentification admin (e2e)', () => {
     const user = await createUser(prisma);
     const client = await loggedIn(user.email);
     const other = await loggedIn(user.email);
+    await client.post(PASSWORD_CODE_URL).send({ currentPassword: PASSWORD }).expect(204);
+    const code = lastCode(user.email);
     const res = await client
       .post(PASSWORD_URL)
       .send({
         currentPassword: PASSWORD,
         newPassword: 'Nouveau2026',
         confirmPassword: 'Nouveau2027',
+        code,
       })
       .expect(400);
     expect(res.body.message).toBe(
@@ -304,7 +337,7 @@ describe('Authentification admin (e2e)', () => {
     );
     await client
       .post(PASSWORD_URL)
-      .send({ currentPassword: PASSWORD, newPassword: 'Nouveau2026' })
+      .send({ currentPassword: PASSWORD, newPassword: 'Nouveau2026', code })
       .expect(400);
     await other.get(ME).expect(200);
     await other.login(user.email).expect(200);
@@ -312,13 +345,17 @@ describe('Authentification admin (e2e)', () => {
   });
 
   it('exige un mot de passe différent de l’actuel', async () => {
-    const client = await loggedIn((await createUser(prisma)).email);
+    const user = await createUser(prisma);
+    const client = await loggedIn(user.email);
+    await client.post(PASSWORD_CODE_URL).send({ currentPassword: PASSWORD }).expect(204);
+    const code = lastCode(user.email);
     const res = await client
       .post(PASSWORD_URL)
       .send({
         currentPassword: PASSWORD,
         newPassword: PASSWORD,
         confirmPassword: PASSWORD,
+        code,
       })
       .expect(400);
     expect(res.body.message).toBe(
@@ -331,12 +368,52 @@ describe('Authentification admin (e2e)', () => {
         currentPassword: 'Mauvais2026',
         newPassword: 'Mauvais2026',
         confirmPassword: 'Mauvais2026',
+        code,
       })
       .expect(400);
     expect(wrong.body.message).toBe('Mot de passe actuel incorrect');
   });
 
-  it('prévient les abonnés une fois le mot de passe changé', async () => {
+  it('exige un code valide, reçu par e-mail', async () => {
+    const user = await createUser(prisma);
+    const client = await loggedIn(user.email);
+    // Sans l'avoir demandé.
+    await client
+      .post(PASSWORD_URL)
+      .send({
+        currentPassword: PASSWORD,
+        newPassword: 'Nouveau2026',
+        confirmPassword: 'Nouveau2026',
+        code: '000000',
+      })
+      .expect(400);
+
+    await client.post(PASSWORD_CODE_URL).send({ currentPassword: PASSWORD }).expect(204);
+    const code = lastCode(user.email);
+    const wrongDigit = code === '000000' ? '111111' : '000000';
+    const wrong = await client
+      .post(PASSWORD_URL)
+      .send({
+        currentPassword: PASSWORD,
+        newPassword: 'Nouveau2026',
+        confirmPassword: 'Nouveau2026',
+        code: wrongDigit,
+      })
+      .expect(400);
+    expect(wrong.body.message).toBe('Code invalide ou expiré.');
+
+    await client
+      .post(PASSWORD_URL)
+      .send({
+        currentPassword: PASSWORD,
+        newPassword: 'Nouveau2026',
+        confirmPassword: 'Nouveau2026',
+        code,
+      })
+      .expect(204);
+  });
+
+  it('prévient les abonnés une fois le mot de passe changé, et envoie l’e-mail de confirmation', async () => {
     const user = await createUser(prisma);
     const client = await loggedIn(user.email);
     await loggedIn(user.email);
@@ -347,17 +424,25 @@ describe('Authentification admin (e2e)', () => {
     app.get(AuthEvents).onPasswordChanged(() => {
       throw new Error('abonné défaillant');
     });
+    await client.post(PASSWORD_CODE_URL).send({ currentPassword: PASSWORD }).expect(204);
     await client
       .post(PASSWORD_URL)
       .send({
         currentPassword: PASSWORD,
         newPassword: 'Nouveau2026',
         confirmPassword: 'Nouveau2026',
+        code: lastCode(user.email),
       })
       .expect(204);
     expect(events).toEqual([
       expect.objectContaining({ userId: user.id, revokedSessions: 1 }),
     ]);
+    expect(sent).toContainEqual(
+      expect.objectContaining({
+        template: 'admin-mot-de-passe-change',
+        to: user.email,
+      }),
+    );
   });
 
   it('bloque aussi les essais répétés sur le mot de passe actuel', async () => {
@@ -367,12 +452,68 @@ describe('Authentification admin (e2e)', () => {
         currentPassword,
         newPassword: 'Nouveau2026',
         confirmPassword: 'Nouveau2026',
+        code: '000000',
       });
 
     for (let i = 0; i < 5; i++) {
       await attempt('Mauvais2026').expect(400);
     }
     await attempt(PASSWORD).expect(400);
+  });
+
+  it('mot de passe oublié : même réponse, adresse connue ou non, lien à usage unique', async () => {
+    const user = await createUser(prisma);
+    const anon = await createClient(app);
+    await anon.post(FORGOT_URL).send({ email: user.email }).expect(204);
+    await anon.post(FORGOT_URL).send({ email: 'inconnu@example.com' }).expect(204);
+
+    const link = sent.find(
+      (entry) =>
+        entry.template === 'admin-mot-de-passe-oublie' && entry.to === user.email,
+    );
+    const resetUrl = String(link?.data.resetUrl);
+    const token = new URL(resetUrl).searchParams.get('jeton');
+    expect(token).not.toBeNull();
+
+    const other = await loggedIn(user.email);
+    await anon
+      .post(RESET_URL)
+      .send({ token, password: 'Nouveau2026', confirmPassword: 'Nouveau2026' })
+      .expect(204);
+
+    await other.get(ME).expect(401);
+    const client = await createClient(app);
+    await client.login(user.email).expect(401);
+    await client.login(user.email, 'Nouveau2026').expect(200);
+
+    // À usage unique.
+    await anon
+      .post(RESET_URL)
+      .send({ token, password: 'Encore2026', confirmPassword: 'Encore2026' })
+      .expect(400);
+
+    expect(sent).toContainEqual(
+      expect.objectContaining({
+        template: 'admin-mot-de-passe-change',
+        to: user.email,
+      }),
+    );
+  });
+
+  it('mot de passe oublié : lien expiré refusé', async () => {
+    const user = await createUser(prisma);
+    const anon = await createClient(app);
+    await anon.post(FORGOT_URL).send({ email: user.email }).expect(204);
+    await prisma.adminPasswordResetToken.updateMany({
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    const link = sent.find((entry) => entry.template === 'admin-mot-de-passe-oublie');
+    const token = new URL(String(link?.data.resetUrl)).searchParams.get('jeton');
+
+    await anon
+      .post(RESET_URL)
+      .send({ token, password: 'Nouveau2026', confirmPassword: 'Nouveau2026' })
+      .expect(400);
   });
 
   describe('origines séparées', () => {
