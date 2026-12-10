@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import { InscriptionClient } from './inscription-client';
 import { pageMetadata } from '../../lib/seo';
 
@@ -15,7 +16,9 @@ export default function Page() {
       <h1 className="font-display text-title font-semibold text-brand-navy">
         Inscription
       </h1>
-      <InscriptionClient />
+      <Suspense fallback={null}>
+        <InscriptionClient />
+      </Suspense>
     </div>
   );
 }
