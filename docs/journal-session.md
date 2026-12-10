@@ -979,19 +979,29 @@ fonctionnelle, aucune violation CSP en console.
 - `apps/boutique/e2e/recherche.spec.ts` : la requête de suggestions arrive
   bien à la même origine que la page (pas à une adresse interne).
 
-**Bug pré-existant découvert, non corrigé (hors étape, budget insuffisant
-pour l'élucider) :** `compte.spec.ts`, test d'inscription — `getByLabel('Nom
-et prénom')` trouve deux éléments (deux identifiants React de générations
-différentes, `_r_…` et `_R_…`). Reproduit de façon déterministe en CI/local
-*par Playwright uniquement* (build de production, 2/2 essais) ; **non
-reproduit** en navigation manuelle réelle, ni en développement ni en
-production, sans aucune violation de CSP ni erreur console dans les deux
-cas — donc probablement sans rapport avec la CSP corrigée ci-dessus,
-plutôt une course liée à `<Suspense>` (voir `app/inscription/page.tsx`)
-spécifique à l'automatisation. Le second élément ne figure même pas dans
-l'arbre d'accessibilité capturé par Playwright au moment de l'échec (texte
-caché/détaché). Non marqué flaky, non contourné : juste documenté, pour
-l'étape N ou une passe dédiée.
+**Correction après une première conclusion erronée :** le bug ci-dessus
+(`getByLabel('Nom et prénom')` trouvant deux éléments à l'inscription,
+identifiants React `_r_…` et `_R_…`) a d'abord été noté comme « sans
+rapport avec la CSP » faute d'avoir pu couper la CSP pour vérifier (le
+build échouait, `proxy.test.ts` important le fichier qu'on tentait de
+retirer). **C'était faux : c'est bien une régression de cette étape.**
+Vérifié avec un script Playwright autonome (pas le lanceur de tests, pour
+inspecter les nœuds `hidden`) : `DIAG_NO_CSP=1` (drapeau temporaire,
+retiré ensuite) donne 1 élément et aucun nœud masqué ; la CSP active
+donne 2 éléments et un marqueur de limite `<Suspense>` (`S:0`) resté
+masqué dans le DOM — un doublon introduit **côté client seulement** (le
+HTML brut, par `curl`, n'en contient qu'un).
+
+Cause réelle : `useSearchParams()` dans `InscriptionClient` (et de la même
+façon dans `ResetPasswordClient`), qui force un `<Suspense>` ; sous la CSP
+désormais active (nonce différent à chaque requête), la reprise de cette
+limite côté client dupliquait le formulaire au lieu de le remplacer —
+plutôt qu'un script bloqué (aucune violation CSP n'est jamais levée).
+**Corrigé** en lisant le paramètre d'URL côté serveur (`searchParams` de
+`page.tsx`, déjà le patron du reste du dépôt — voir `recherche/page.tsx`)
+et en le passant en prop, ce qui supprime le besoin de `useSearchParams()`
+et du `<Suspense>` pour ces deux pages. Revérifié : `compte.spec.ts` au
+complet, 4/4, y compris le test d'inscription, sans aucun contournement.
 
 **Non vérifié** (régime allégé de cette étape, comme indiqué par le
 propriétaire) : suite e2e complète de l'admin, `pnpm verify` sur tout le

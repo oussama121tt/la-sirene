@@ -1,14 +1,21 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ResetPasswordForm } from '../../components/compte/ResetPasswordForm';
 import { resetPassword } from '../../lib/compte/account-api';
 
-export function ResetPasswordClient() {
+export interface ResetPasswordClientProps {
+  token: string | null;
+}
+
+// Le jeton est lu côté serveur (page.tsx), pas par useSearchParams() : sous
+// CSP stricte (étape 4.8), useSearchParams() force un <Suspense> dont la
+// reprise côté client dupliquait le formulaire au lieu de le remplacer
+// (constaté avec Playwright sur /inscription, jamais en navigation réelle).
+export function ResetPasswordClient({ token }: ResetPasswordClientProps) {
   const router = useRouter();
-  const token = useSearchParams().get('jeton');
   const [done, setDone] = useState(false);
 
   if (!token) {
