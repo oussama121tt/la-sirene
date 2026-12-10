@@ -307,13 +307,13 @@ export function RestockDemo({ failing = false }: { failing?: boolean }) {
     <RestockAlertForm
       productName="Moulinet mer 6000"
       variantLabel="Taille 6000"
-      defaultPhone={failing ? '22000000' : '22345678'}
+      defaultEmail={failing ? 'deja-inscrit@example.com' : 'amira@example.com'}
       onSubmit={async () => {
         await wait(400);
         return failing
           ? {
               ok: false,
-              message: 'Ce numéro est déjà inscrit pour ce produit.',
+              message: 'Cette adresse est déjà inscrite pour ce produit.',
             }
           : { ok: true };
       }}

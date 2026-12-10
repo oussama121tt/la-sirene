@@ -10,7 +10,10 @@ import {
   DeliveryForm,
   type DeliveryResult,
 } from '../../../components/commande/DeliveryForm';
+import { SavedAddressPicker } from '../../../components/commande/SavedAddressPicker';
 import type { DeliveryAddress } from '../../../components/commande/types';
+import { fetchAddresses, fetchMe } from '../../../lib/compte/account-api';
+import type { SavedAddress } from '../../../components/compte/types';
 import {
   ensureClientRequestId,
   loadCheckoutDraft,
@@ -28,12 +31,38 @@ export function LivraisonContent() {
   const [email, setEmail] = useState('');
   const emailId = useId();
 
+  // Client connecté : adresses enregistrées proposées en premier, nom,
+  // téléphone et e-mail préremplis depuis le profil.
+  const [addresses, setAddresses] = useState<SavedAddress[] | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [useOther, setUseOther] = useState(false);
+  const [profile, setProfile] = useState<{
+    fullName: string;
+    phone: string | null;
+    email: string;
+  } | null>(null);
+
   useEffect(() => {
     const existing = loadCheckoutDraft();
     if (existing) {
       setDraft(existing);
       setEmail(existing.email ?? '');
     }
+  }, []);
+
+  useEffect(() => {
+    fetchMe().then((me) => {
+      if (!me.ok) return;
+      setProfile(me.data);
+      setEmail((current) => current || me.data.email);
+      fetchAddresses().then((result) => {
+        if (!result.ok) return;
+        setAddresses(result.data);
+        const preferred =
+          result.data.find((a) => a.isDefault) ?? result.data[0] ?? null;
+        setSelectedId(preferred?.id ?? null);
+      });
+    });
   }, []);
 
   // Jamais de redirection automatique : une page ouverte directement (lien
@@ -49,15 +78,36 @@ export function LivraisonContent() {
     );
   }
 
-  async function handleSubmit(values: DeliveryAddress): Promise<DeliveryResult> {
+  function proceed(delivery: DeliveryAddress) {
     saveCheckoutDraft({
       clientRequestId: ensureClientRequestId(),
-      delivery: values,
+      delivery,
       email: email.trim() || undefined,
     });
     router.push('/commande/recapitulatif');
+  }
+
+  async function handleSubmit(values: DeliveryAddress): Promise<DeliveryResult> {
+    proceed(values);
     return { ok: true };
   }
+
+  function handleUseSelected() {
+    const selected = addresses?.find((a) => a.id === selectedId);
+    if (!selected) return;
+    const { id: _id, label: _label, isDefault: _isDefault, ...delivery } = selected;
+    proceed(delivery);
+  }
+
+  const showPicker =
+    (addresses?.length ?? 0) > 0 && !useOther && !draft?.delivery?.address;
+
+  // Préremplissage du formulaire libre : profil du client connecté d'abord,
+  // sinon le brouillon déjà saisi.
+  const prefill = draft?.delivery ?? {
+    fullName: profile?.fullName ?? '',
+    phone: profile?.phone ?? '',
+  };
 
   return (
     <div className="space-y-6">
@@ -79,12 +129,31 @@ export function LivraisonContent() {
         </p>
       </div>
 
-      <DeliveryForm
-        key={draft ? 'rempli' : 'vide'}
-        initialValues={draft?.delivery}
-        onSubmit={handleSubmit}
-        submitLabel="Continuer"
-      />
+      {showPicker ? (
+        <div className="space-y-4">
+          <SavedAddressPicker
+            addresses={addresses!}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            onUseOther={() => setUseOther(true)}
+          />
+          <button
+            type="button"
+            disabled={!selectedId}
+            onClick={handleUseSelected}
+            className="inline-flex min-h-12 w-full items-center justify-center rounded-ui bg-brand-navy px-4 font-semibold text-white disabled:pointer-events-none disabled:opacity-60"
+          >
+            Continuer
+          </button>
+        </div>
+      ) : (
+        <DeliveryForm
+          key={draft ? 'rempli' : profile ? 'profil' : 'vide'}
+          initialValues={prefill}
+          onSubmit={handleSubmit}
+          submitLabel="Continuer"
+        />
+      )}
     </div>
   );
 }
