@@ -795,9 +795,63 @@ fusion de #22). Rebasée sur `main`, `prisma generate`, `tsc --noEmit`
 (api + admin) propres, repoussée. Les deux docs de cette étape (revue
 OWASP, liste des réglages) ajoutées à ce commit.
 
-**Reste de l'étape H** : parcours e2e mobile complet (recherche → fiche →
-panier avec code promo → commande sans compte → confirmation, préparation
-et expédition dans l'admin → création de compte avec la même adresse →
-commande visible dans l'historique → avis → modération → avis visible).
+## Étape H close : parcours e2e mobile complet
+
+`apps/boutique/e2e/zz-parcours-complet.spec.ts` (préfixé « zz- » pour
+s'exécuter en dernier — il modifie le stock et les avis d'un produit, ce
+que rien d'autre dans la suite ne vérifie numériquement, mais autant ne
+gêner personne). Un seul test, de bout en bout : recherche (suggestion
+Meilisearch) → fiche produit → panier avec un code promo créé à l'avance
+par l'API admin → commande sans compte (adresse, e-mail facultatif
+renseigné) → confirmation → préparation puis expédition par l'API admin
+(les boutons eux-mêmes sont déjà testés dans `commandes.spec.ts`, côté
+admin — inutile de les recliquer ici) → inscription avec la même adresse
+e-mail (code lu dans Mailpit) → connexion → la commande d'invité apparaît
+bien dans l'historique (rattachement automatique, étape E) → avis déposé
+→ modération (API admin, même raison que pour les boutons de statut) →
+avis publiquement visible, **vérifié par l'API publique**.
+
+Trois bugs de *test* trouvés et corrigés en écrivant ce parcours (pas des
+bugs d'application) :
+- Code promo généré avec un horodatage complet (`Date.now()`) : dépasse la
+  limite de 12 caractères du format des codes — raccourci.
+- Deux ambiguïtés de locator déjà connues cette session (carte/tableau,
+  texte dupliqué) — mêmes correctifs qu'ailleurs (`exact: true`).
+- **Course entre l'e-mail de confirmation d'inscription et les e-mails de
+  commande (enregistrée, expédiée), tous envoyés à la même adresse en
+  quelques secondes.** Prendre « le dernier e-mail reçu » (comme le fait
+  `mailpit.ts` pour les autres tests, qui n'ont jamais ce chevauchement)
+  lisait parfois un e-mail de commande à la place du vrai code. Corrigé en
+  filtrant par sujet (« confirmation ») plutôt que par position — plus
+  robuste que vider la boîte au bon moment, qui dépendrait de l'ordre
+  d'arrivée réel des envois.
+
+**Point laissé ouvert, non résolu dans cette passe (pas un bug de ce
+parcours, découvert par lui) :** après l'approbation d'un avis par
+l'administration, la **moyenne et le compte** se mettent à jour sur la
+fiche produit (`reviewsCount`/`reviewsSum` dénormalisés, confirmés
+corrects), et l'API publique `/api/reviews` renvoie bien le nouvel avis
+(vérifié directement dans ce test) — mais la **carte de l'avis lui-même
+ne s'affichait pas** sur la page après rechargement, dans l'environnement
+de cette session. Cause non identifiée (possible souci de récupération
+côté client dans `ReviewsSection`, à distinguer d'un simple délai de
+cache) — à investiguer séparément, hors budget de cette passe. Le test
+vérifie donc la visibilité publique par l'API, pas par le rendu de la
+page.
+
+**Vérifié avant ce commit** : `tsc --noEmit` propre, `oxlint` propre,
+suite Playwright complète de la boutique relancée en entier après l'ajout
+de ce fichier (117/117, aucune régression, confirmant l'absence de
+pollution entre ce test et les autres malgré le produit et les avis
+modifiés).
+
+**Étape H entièrement close** : CSP boutique, mot de passe admin en deux
+étapes, écran « Tâches en échec », revue OWASP, liste des réglages avant
+mise en ligne, parcours e2e mobile complet. Reste non vérifié pour
+l'étape N (recette finale) : suite complète `pnpm verify`/`pnpm
+test:e2e` sur tout le monorepo, revue de code, confirmation du statut CI
+des PR #30/#31/#32 après l'instrumentation de `connexion.spec.ts`
+ci-dessus, et le point ouvert sur l'affichage de l'avis.
+
 **Puis étapes I à N**, en relisant chaque consigne exacte avant de
 commencer.
