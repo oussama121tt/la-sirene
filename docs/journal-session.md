@@ -751,20 +751,42 @@ coexistent dans le DOM ; un champ de recherche contient le mot « code »).
 Vérifié localement : `commandes.spec.ts` et `responsive.spec.ts` verts.
 
 **`connexion.spec.ts` (admin) : flake reproductible en CI, jamais en
-local.** Deux tests précis (« mauvais mot de passe », « déconnexion »)
-échouent systématiquement dans le job « Tests de bout en bout » du CI — vu
-identiquement sur PR #31 (trois fois) ET sur PR #30 (une fois), deux
-branches sans rapport entre elles, à chaque fois 6/6 vert en local.
-`workers: 1` est déjà fixé (pas de contention entre fichiers de test), et
-`pnpm test:e2e` enchaîne admin puis boutique (`&&`, jamais en parallèle) :
-pas de partage de port ni de compteur de débit entre paquets. Hypothèse la
-plus probable, non vérifiée faute de budget : le runner GitHub est plus
-lent qu'en local (CPU partagé, build de production à froid) et les délais
-de ces deux tests (5 s, 30 s) sont trop courts dans cet environnement,
-alors qu'ils le sont ailleurs. Pas une régression de code — documenté ici
-plutôt que poursuivi, pour ne pas priver les étapes I à N du budget
-restant ; à reprendre si ça persiste après l'étape N (augmenter ces deux
-délais, ou profiler le CI).
+local — correction de piste.** Deux tests précis (« mauvais mot de passe »,
+« déconnexion ») échouent systématiquement dans le job « Tests de bout en
+bout » du CI — vu identiquement sur PR #31 (trois fois) ET sur PR #30 (une
+fois), deux branches sans rapport entre elles, à chaque fois 6/6 vert en
+local. **L'hypothèse notée plus haut dans une version précédente de cette
+entrée (runner CI plus lent) ne tient pas** : dans le même run, un autre
+test (« codes promo ») termine en 317 ms, donc le runner n'est pas
+globalement lent ce jour-là ; l'échec est déterministe (4/4), pas du bruit
+aléatoire de charge.
+
+Piste plus solide, pas encore confirmée : `@Strict()` limite
+`POST /admin/auth/login` à 5 requêtes/minute **par IP** (voir
+`src/common/throttle.ts` — vérifié : cette limite est bien isolée par
+route, pas partagée avec le plafond large `admin-ip:*` qui ne s'applique
+qu'après authentification). Si cette limite est atteinte, `login-form.tsx`
+affiche un message **différent** de « Identifiants invalides » (tout ce
+qui n'est pas 401 tombe dans la branche générique), ce qui explique
+exactement les deux symptômes observés : l'alerte filtrée sur ce texte ne
+se trouve jamais, et la redirection vers `/tableau-de-bord` n'a jamais
+lieu (donc le bouton « Se déconnecter » n'apparaît jamais). Compter les
+connexions réelles dans la séquence CI (`session.setup` + les tests de
+`connexion.spec.ts` lui-même) ne dépasse pourtant que 3 à 4 tentatives sur
+la fenêtre d'une minute — en dessous de la limite de 5 — et une
+reproduction locale avec le même ordre de fichiers (`categories.spec.ts`
+puis `commandes.spec.ts` puis `connexion.spec.ts`) n'a pas reproduit
+l'échec. **Cause exacte non confirmée.**
+
+Plutôt que de continuer à deviner (budget disproportionné pour une seule
+ligne de journal face aux étapes I à N restantes), `connexion.spec.ts` a
+été instrumenté (commit `c0f083a`, reporté aussi sur `sprint4/avis` et
+`sprint4/admin-commandes` par cherry-pick) : le statut HTTP réel de
+`/auth/login` est capturé et inclus dans le message d'échec des deux
+tests concernés. La prochaine exécution CI qui échoue encore dira
+directement si c'est un 429 (confirme la piste du débit) ou autre chose
+(nouvelle piste à chercher). Pas une régression de code de cette session
+— documenté ici plutôt que poursuivi davantage maintenant.
 
 **PR #32 (`sprint4/securite`) : même symptôme qu'avait eu #22 — aucune
 exécution de CI après le premier push, et un vrai retard sur `main`**
