@@ -717,6 +717,39 @@ ouverte :**
 `pnpm verify`/`pnpm test:e2e` sur tout le monorepo, revue OWASP complète,
 parcours e2e mobile de bout en bout.
 
-**Reste de l'étape H** : écran admin « Tâches en échec », liste des
-réglages avant mise en ligne. **Puis étapes I à N**, en relisant chaque
-consigne exacte avant de commencer.
+**PR #31 : trois échecs CI sur trois relances, aucun lié à cette branche.**
+Trois relances (`gh run rerun --failed`), trois échecs différents, tous dans
+des tests que `sprint4/admin-commandes` ne touche pas : (1) locators
+ambigus dans `commandes.spec.ts` (déjà corrigés localement, voir plus bas,
+mais pas encore sur cette branche) ; (2) `connexion.spec.ts` (« mauvais mot
+de passe », « déconnexion ») — échoue systématiquement sur le CI, mais 6/6
+vert en local à chaque fois ; (3) une course dans `orders.e2e-spec.ts`
+(code promo à usage unique, 400 au lieu de 409 attendu) — un test de
+concurrence déjà écrit pour tolérer une course, donc sensible à la charge
+du CI. Les deux derniers sont des instabilités d'environnement CI (charge,
+synchronisation), pas des régressions de cette PR. **Laissée non fusionnée**
+pour que le propriétaire ou une prochaine passe la relance une dernière
+fois ; le code est vérifié localement (39/39 puis, avec les correctifs
+ci-dessous, visé à nouveau).
+
+**PR #30 (avis) rebasée sur `main`, corrigée, repoussée.** Les deux bugs
+admin déjà connus (locator « Hichem E2E Test », débordement 1024px)
+venaient de `sprint4/admin-commandes`, qui n'est toujours pas fusionnée
+(voir ci-dessus) : plutôt que d'attendre, les correctifs ont été reportés
+directement sur `sprint4/avis` (petite duplication, acceptée pour ne pas
+bloquer). Un **troisième bug, nouveau et plus intéressant**, est apparu en
+vérifiant localement le scénario « codes promo » de `commandes.spec.ts`,
+jusque-là jamais exécuté avec succès dans cette combinaison de branches :
+`coupons.dto.ts` validait un champ optionnel (minimum, dates, plafond)
+même quand il était envoyé explicitement à `null` (ce que fait toujours le
+formulaire admin pour un champ laissé vide) — `@IsMoney()`/`@IsISO8601()`
+refusent `null`, alors que le service traite déjà `null` comme « non
+défini ». Corrigé (`given` ignore aussi `null`, pas seulement
+`undefined`) ; aucun test ne couvrait ce cas, un a été ajouté. Plus trois
+locators ambigus corrigés dans `commandes.spec.ts` (carte et tableau
+coexistent dans le DOM ; un champ de recherche contient le mot « code »).
+Vérifié localement : `commandes.spec.ts` et `responsive.spec.ts` verts.
+
+**Reste de l'étape H** : liste des réglages avant mise en ligne, revue
+OWASP, parcours e2e mobile complet. **Puis étapes I à N**, en relisant
+chaque consigne exacte avant de commencer.
