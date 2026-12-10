@@ -646,3 +646,77 @@ listées sont fusionnées, #22 reste ouverte pour la raison ci-dessus).
 
 **Reste à faire** : PR #22 (débloquer la CI, puis fusionner), terminer le
 formulaire client des avis (étape G), étapes H à N.
+
+## Fusions #22, saga PR #29/#31, et étape H (sécurité)
+
+**PR #22 fusionnée** (`gh pr merge 22 --merge --delete-branch`, confirmée
+`MERGED`). C'est cette fusion qui a supprimé la branche `sprint4/comptes` —
+origine du problème ci-dessous.
+
+**PR #30 (avis) : CI rouge, cause identifiée, correction en attente.** Deux
+échecs e2e admin (`commandes.spec.ts` : `getByText('Hichem E2E Test')`
+ambigu ; `responsive.spec.ts` 1024px : débordement « Gouvernorat »/
+« Articles » sur `/commandes`) — bugs déjà corrigés sur `sprint4/admin-
+commandes` mais pas encore fusionnés dans `main` au moment où #30 a été
+rebasée. Plan : rebaser #30 sur `main` une fois #31 (ou son successeur)
+fusionnée, pour hériter du correctif sans le dupliquer. **Pas encore fait.**
+
+**PR #29 perdue, remplacée par #31 — cause racine enfin trouvée : une base
+supprimée.** `mergeable: CONFLICTING` persistait après rebase, fermeture/
+réouverture et attente — ce qui avait fonctionné pour d'autres PR plus tôt
+dans la session ne fonctionnait plus ici. `gh pr merge 29` a révélé le
+vrai problème : la base de #29 était toujours `sprint4/comptes`, une
+branche supprimée par la fusion de #22. GitHub ne peut pas calculer une
+fusion contre une base qui n'existe plus. `gh pr edit --base` refuse sur
+une PR fermée, et `gh pr reopen` refuse quand la base n'existe plus : #29
+est donc définitivement perdue. La branche `sprint4/admin-commandes`
+existait toujours côté serveur : nouvelle PR **#31** ouverte depuis cette
+branche vers `main` (même contenu). #31 a d'abord semblé avoir le même
+problème (`CONFLICTING`) — cette fois un vrai retard réel (`main` avait
+avancé avec la fusion de #22) : rebase propre, `prisma generate`,
+`tsc --noEmit` et `playwright test responsive.spec.ts commandes.spec.ts`
+(39/39, confirmant les deux correctifs intacts après rebase), puis
+`push --force-with-lease`.
+
+**Leçon à retenir** : `mergeable: CONFLICTING` ne dit pas pourquoi. Un
+conflit réel, un simple retard sur `main`, ou une base supprimée (PR
+potentiellement déjà fermée sans qu'on l'ait demandé) produisent le même
+symptôme. Toujours vérifier `baseRefName` et `state` avant de conclure à
+un bug de cache GitHub.
+
+**CI de #31 : premier run rouge, deux échecs, les deux pré-existants et sans
+rapport avec cette PR.** `connexion.spec.ts` : « mauvais mot de passe »
+(alerte jamais trouvée) et « déconnexion » (bouton jamais trouvé avant le
+timeout de 30s) — deux tests que cette branche ne touche pas, 83/85 autres
+tests verts. Relance demandée (`gh run rerun --failed`) pour distinguer un
+vrai problème d'une instabilité : résultat à vérifier dans une prochaine
+passe si la relance n'a pas terminé avant la fin de celle-ci.
+
+**Étape H (sécurité du sprint 4), PR #32 (`sprint4/securite` → `main`)
+ouverte :**
+- CSP de la boutique : nonce par requête généré dans un middleware Next.js,
+  plus de `unsafe-inline` pour les scripts (`style-src` le garde encore,
+  volontairement, pour le CSS inline de Next — seuls les scripts sont visés
+  par la consigne). Vérifié avec un vrai build de production : le nonce du
+  middleware et celui que Next pose sur ses propres scripts correspondent
+  exactement. 3 tests unitaires + 1 test e2e (aucune violation CSP sur les
+  pages publiques).
+- Changement de mot de passe admin en deux étapes : un code à 6 chiffres
+  envoyé par e-mail (10 min, 5 essais) confirme le changement, après
+  re-vérification du mot de passe actuel aux deux étapes (nécessaire pour
+  garder le message d'erreur immédiat déjà testé en e2e). L'e-mail de
+  confirmation « Votre mot de passe a été modifié » ne partait en réalité
+  jamais (l'évènement existait, mais personne n'y était abonné) — corrigé.
+  Mot de passe oublié (admin) : lien à usage unique de 30 minutes, même
+  réponse que l'adresse existe ou non, sessions révoquées après usage ;
+  mêmes garanties que le flux client déjà en place. 34 tests e2e API verts,
+  tests de composants admin verts, test e2e Playwright réel (code lu dans
+  Mailpit) vert.
+
+**Non vérifié dans la PR #32** (pour l'étape N) : suite complète
+`pnpm verify`/`pnpm test:e2e` sur tout le monorepo, revue OWASP complète,
+parcours e2e mobile de bout en bout.
+
+**Reste de l'étape H** : écran admin « Tâches en échec », liste des
+réglages avant mise en ligne. **Puis étapes I à N**, en relisant chaque
+consigne exacte avant de commencer.
