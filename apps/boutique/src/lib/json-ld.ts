@@ -69,6 +69,16 @@ export function productJsonLd(product: ProductData, path: string) {
       availability: AVAILABILITY[variant.stockStatus],
       itemCondition: 'https://schema.org/NewCondition',
     })),
+    // Seulement s'il existe au moins un avis publié.
+    ...(product.reviews.count > 0
+      ? {
+          aggregateRating: {
+            '@type': 'AggregateRating',
+            ratingValue: product.reviews.average,
+            reviewCount: product.reviews.count,
+          },
+        }
+      : {}),
   };
 }
 

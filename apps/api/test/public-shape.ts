@@ -81,9 +81,12 @@ const ALLOWED_KEYS: Record<string, Set<string>> = {
     'priceMax',
     'compareAtPrice',
     'stockStatus',
+    'rating',
   ]),
+  rating: new Set(['average', 'count']),
   list: new Set(['items', 'total', 'page', 'limit']),
   detail: new Set([
+    'id',
     'name',
     'slug',
     'shortDescription',
@@ -99,7 +102,9 @@ const ALLOWED_KEYS: Record<string, Set<string>> = {
     'priceMax',
     'stockStatus',
     'seo',
+    'reviews',
   ]),
+  reviewSummary: new Set(['average', 'count', 'distribution']),
   variant: new Set([
     'id',
     'sku',
@@ -226,6 +231,8 @@ export function assertPublicShape(
         children: kind === 'categoryDetail' ? 'categoryChild' : 'category',
         filters: 'filter',
         seo: 'seo',
+        rating: 'rating',
+        reviews: 'reviewSummary',
       };
       const nestedKind = NESTED_BY_KIND[kind]?.[key] ?? children[key];
       if (nestedKind && child !== null) assertPublicShape(child, nestedKind);

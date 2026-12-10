@@ -43,6 +43,7 @@ const product = (
   variants: ProductData['variants'],
   extra: Partial<ProductData> = {},
 ): ProductData => ({
+  id: 'p1',
   name: 'Turlutte test',
   slug: 'turlutte-test',
   shortDescription: null,
@@ -67,6 +68,7 @@ const product = (
   priceMax: '20.000',
   stockStatus: 'IN_STOCK',
   seo: { title: 't', description: 'd' },
+  reviews: { average: 0, count: 0, distribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } },
   ...extra,
 });
 

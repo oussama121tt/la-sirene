@@ -19,6 +19,6 @@ import { EmailCodeService } from './email-code.service.js';
     CustomerSessionService,
     CustomerAuthGuard,
   ],
-  exports: [CustomerSessionService],
+  exports: [CustomerSessionService, CustomerAuthGuard],
 })
 export class AccountModule {}

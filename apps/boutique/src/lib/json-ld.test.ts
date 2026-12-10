@@ -25,6 +25,7 @@ const variant = (
 });
 
 const product: ProductData = {
+  id: 'p1',
   name: 'Turlutte test',
   slug: 'turlutte-test',
   shortDescription: 'Pour le calamar.',
@@ -54,6 +55,7 @@ const product: ProductData = {
   priceMax: '20.900',
   stockStatus: 'IN_STOCK',
   seo: { title: 't', description: 'd' },
+  reviews: { average: 0, count: 0, distribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } },
 };
 
 describe('serializeJsonLd', () => {
@@ -96,6 +98,23 @@ describe('données structurées', () => {
     expect(data.offers[1]).toMatchObject({
       availability: 'https://schema.org/OutOfStock',
       url: 'https://la-sirene.tn/produit/turlutte-test?v=T%202',
+    });
+  });
+
+  it('aggregateRating seulement s’il existe au moins un avis publié', () => {
+    expect(productJsonLd(product, '/produit/turlutte-test')).not.toHaveProperty(
+      'aggregateRating',
+    );
+    const withReviews = {
+      ...product,
+      reviews: { average: 4.5, count: 12, distribution: { 1: 0, 2: 0, 3: 1, 4: 5, 5: 6 } },
+    };
+    expect(productJsonLd(withReviews, '/produit/turlutte-test')).toMatchObject({
+      aggregateRating: {
+        '@type': 'AggregateRating',
+        ratingValue: 4.5,
+        reviewCount: 12,
+      },
     });
   });
 

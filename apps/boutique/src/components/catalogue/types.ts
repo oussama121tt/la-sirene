@@ -10,4 +10,6 @@ export interface ProductCardData {
   priceMax?: string | null; // prix maximum si les variantes ont des prix différents
   compareAtPrice?: string | null;
   stockStatus: StockStatus;
+  // Présente seulement s'il existe au moins un avis publié.
+  rating?: { average: number; count: number } | null;
 }

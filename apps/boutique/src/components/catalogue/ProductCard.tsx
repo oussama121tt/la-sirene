@@ -1,6 +1,7 @@
 import { cn } from '@la-sirene/ui/cn';
 import Link from 'next/link';
 import { discountLabel } from '../../lib/price';
+import { StarRating } from '../avis/StarRating';
 import { FishIcon } from './icons';
 import { Price } from './Price';
 import { StockStatusLabel } from './StockStatusLabel';
@@ -99,6 +100,9 @@ export function ProductCard({
             {name}
           </Link>
         </h3>
+        {product.rating && (
+          <StarRating value={product.rating.average} size="sm" showValue />
+        )}
         <Price
           price={product.price}
           priceMax={product.priceMax}

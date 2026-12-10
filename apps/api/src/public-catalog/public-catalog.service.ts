@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { ImagesService } from '../media/images.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { reviewSummary } from '../reviews/review-summary.js';
 import { PublicProductsQuery } from './public-catalog.dto.js';
 import {
   money as price,
@@ -345,11 +346,14 @@ export class PublicCatalogService {
     const p = await this.prisma.product.findFirst({
       where: { slug, ...this.publicWhere() },
       select: {
+        id: true,
         name: true,
         slug: true,
         shortDescription: true,
         description: true,
         attributes: true,
+        reviewsCount: true,
+        reviewsSum: true,
         brand: { select: { name: true, slug: true, isActive: true } },
         categories: {
           where: { category: { isActive: true } },
@@ -524,6 +528,7 @@ export class PublicCatalogService {
       160,
     );
     return {
+      id: p.id,
       name: p.name,
       slug: p.slug,
       shortDescription: p.shortDescription,
@@ -569,6 +574,11 @@ export class PublicCatalogService {
       ),
       stockStatus: overall,
       seo: { title, description: seoDescription },
+      reviews: await reviewSummary(this.prisma, {
+        id: p.id,
+        reviewsCount: p.reviewsCount,
+        reviewsSum: p.reviewsSum,
+      }),
     };
   }
 }

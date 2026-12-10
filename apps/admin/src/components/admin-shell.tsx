@@ -28,6 +28,7 @@ const ENTRIES: Entry[] = [
   { href: '/produits', label: 'Produits' },
   { href: '/commandes', label: 'Commandes', badge: true },
   { href: '/codes-promo', label: 'Codes promo' },
+  { href: '/avis', label: 'Avis' },
   { href: '/stock', label: 'Stock' },
   { href: '/categories', label: 'Catégories' },
   { href: '/marques', label: 'Marques' },
