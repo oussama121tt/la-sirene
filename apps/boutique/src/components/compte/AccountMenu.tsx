@@ -51,15 +51,10 @@ const LINKS = [
       </Icon>
     ),
   },
-  {
-    href: '/compte/envies',
-    label: 'Ma liste d’envies',
-    icon: (
-      <Icon>
-        <path d="M12 20s-7-4.4-7-9.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7 3.5C19 15.6 12 20 12 20Z" />
-      </Icon>
-    ),
-  },
+  // Liste d'envies : hors périmètre de l'étape comptes clients (nécessite
+  // son propre modèle de données), voir docs/journal-session.md. Pas de
+  // lien tant que /compte/envies n'existe pas, pour ne jamais mener à une
+  // page introuvable.
   {
     href: '/compte/informations',
     label: 'Mes informations',

@@ -52,9 +52,8 @@ describe('Compte client (e2e)', () => {
       phone,
       email: null,
     });
-    expect(ok.headers['set-cookie']?.some((c: string) => c.startsWith('customer_session='))).toBe(
-      true,
-    );
+    const cookies = [ok.headers['set-cookie']].flat();
+    expect(cookies.some((c) => c?.startsWith('customer_session='))).toBe(true);
   });
 
   it('rattache les commandes d’invité déjà passées avec ce numéro', async () => {
@@ -132,5 +131,88 @@ describe('Compte client (e2e)', () => {
       .get('/api/account/addresses')
       .set('Origin', SHOP)
       .expect(401);
+  });
+
+  it('bloque après 5 essais, même avec le bon code au 6e essai', async () => {
+    const phone = '22342222';
+    await post('/api/account/otp/start', { phone }).expect(204);
+
+    for (let i = 0; i < 5; i += 1) {
+      await post('/api/account/login', { phone, code: '000000' }).expect(400);
+    }
+    const locked = await post('/api/account/login', { phone, code: TEST_CODE });
+    expect(locked.status).toBe(400);
+    expect(locked.body.code).toBe('CODE_INVALIDE');
+  });
+
+  it('refuse un nouvel envoi avant le délai, et invalide le code précédent', async () => {
+    const phone = '22346666';
+    await post('/api/account/otp/start', { phone }).expect(204);
+    const first = await prisma.otpCode.findFirstOrThrow({ where: { phone } });
+
+    await post('/api/account/otp/start', { phone }).expect(429);
+
+    await prisma.otpCode.update({
+      where: { id: first.id },
+      data: { createdAt: new Date(Date.now() - 61_000) },
+    });
+    await post('/api/account/otp/start', { phone }).expect(204);
+
+    const refreshedFirst = await prisma.otpCode.findUniqueOrThrow({
+      where: { id: first.id },
+    });
+    expect(refreshedFirst.consumedAt).not.toBeNull();
+  });
+
+  it('un client ne peut pas lire ou modifier l’adresse d’un autre', async () => {
+    const phoneA = '22343333';
+    await post('/api/account/otp/start', { phone: phoneA }).expect(204);
+    await post('/api/account/login', { phone: phoneA, code: TEST_CODE }).expect(200);
+    const address = await post('/api/account/addresses', {
+      fullName: 'Client A',
+      phone: phoneA,
+      governorate: 'Tunis',
+      city: 'Tunis',
+      address: '1 rue A',
+    }).expect(201);
+
+    const phoneB = '22344444';
+    await post('/api/account/otp/start', { phone: phoneB }).expect(204);
+    await post('/api/account/login', { phone: phoneB, code: TEST_CODE }).expect(200);
+
+    await agent
+      .patch(`/api/account/addresses/${address.body.id}`)
+      .set('Origin', SHOP)
+      .set('X-CSRF-Token', csrfToken)
+      .send({
+        fullName: 'Pirate',
+        phone: phoneB,
+        governorate: 'Tunis',
+        city: 'Tunis',
+        address: '2 rue B',
+      })
+      .expect(404);
+    await agent
+      .delete(`/api/account/addresses/${address.body.id}`)
+      .set('Origin', SHOP)
+      .set('X-CSRF-Token', csrfToken)
+      .expect(404);
+  });
+
+  it('refuse une sixième adresse', async () => {
+    const phone = '22345555';
+    await post('/api/account/otp/start', { phone }).expect(204);
+    await post('/api/account/login', { phone, code: TEST_CODE }).expect(200);
+    const address = {
+      fullName: 'Amine Ben Salah',
+      phone,
+      governorate: 'Tunis',
+      city: 'Tunis',
+      address: '1 rue de la Liberté',
+    };
+    for (let i = 0; i < 5; i += 1) {
+      await post('/api/account/addresses', address).expect(201);
+    }
+    await post('/api/account/addresses', address).expect(400);
   });
 });

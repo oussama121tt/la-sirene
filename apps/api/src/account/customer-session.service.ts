@@ -1,25 +1,22 @@
 // Sessions client, même principe que SessionService (admin) : seul le
-// SHA-256 du jeton est conservé.
+// SHA-256 du jeton est conservé. Durée volontairement plus longue que les
+// sessions admin : redemander un code par SMS à chaque visite coûterait de
+// l'argent et gênerait un client, pour un risque très inférieur à une
+// session d'administration.
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { randomToken, sha256 } from '../auth/crypto.js';
 import type { ClientInfo, CustomerAuthContext } from '../auth/http.js';
-import { Env } from '../config/env.validation.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+
+const MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
+const IDLE_MS = 14 * 24 * 60 * 60_000;
 
 @Injectable()
 export class CustomerSessionService {
-  readonly maxAgeSeconds: number;
-  private readonly idleMs: number;
+  readonly maxAgeSeconds = MAX_AGE_SECONDS;
+  private readonly idleMs = IDLE_MS;
 
-  constructor(
-    private readonly prisma: PrismaService,
-    config: ConfigService<Env, true>,
-  ) {
-    this.maxAgeSeconds =
-      config.get('SESSION_MAX_AGE_MINUTES', { infer: true }) * 60;
-    this.idleMs = config.get('SESSION_IDLE_MINUTES', { infer: true }) * 60_000;
-  }
+  constructor(private readonly prisma: PrismaService) {}
 
   async create(customerId: string, client: ClientInfo): Promise<string> {
     const token = randomToken();

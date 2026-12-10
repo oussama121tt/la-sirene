@@ -28,13 +28,12 @@ describe('AccountMenu', () => {
     ).toBeInTheDocument();
   });
 
-  it('liste les six liens de l’espace client', () => {
+  it('liste les cinq liens de l’espace client', () => {
     render(<AccountMenu profile={PROFILE} onLogout={vi.fn()} />);
     const links = screen.getAllByRole('link');
     expect(links.map((link) => link.textContent)).toEqual([
       'Mes commandes',
       'Mes adresses',
-      'Ma liste d’envies',
       'Mes informations',
       'Livraison et paiement',
       'Contact',
