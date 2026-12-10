@@ -146,6 +146,23 @@ d'environnement). Reporté vers `infra/cloud-native`, puis vers
 `sprint4/panier` et `sprint4/commande` par la même méthode de rebase en
 pile.
 
+Ce correctif a fait avancer la pile de production assez loin pour révéler
+**deux bugs supplémentaires, jusque-là masqués par le premier** :
+
+1. Le service `worker` de `docker-compose.prod.yml` lançait encore
+   `dist/worker.js` (chemin à plat, oublié dans le même correctif) —
+   corrigé en `apps/api/dist/worker.js`.
+2. `UPLOAD_DIR` était une variable obligatoire **sans condition** dans
+   `apps/api/src/config/env.validation.ts`, alors que la production utilise
+   `STORAGE_DRIVER=s3` (RustFS) et ne définit jamais `UPLOAD_DIR` — le
+   dossier local n'est jamais utilisé dans ce mode
+   (`LocalStorageService` n'est instanciée que si `STORAGE_DRIVER=local`,
+   voir `media.module.ts`). Le conteneur API n'aurait donc jamais pu
+   démarrer en production, pour une raison indépendante du bug n°1 qui la
+   masquait. Corrigée : `UPLOAD_DIR` devient facultative, puis vérifiée
+   seulement quand `STORAGE_DRIVER=local` (même schéma que les variables
+   S3, déjà conditionnelles à `STORAGE_DRIVER=s3`).
+
 ## Étape D (commande d'invité, sprint 4.3) — travaux de cette session
 
 - Migration de `POST /api/orders` vers l'en-tête `Idempotency-Key` (plus
