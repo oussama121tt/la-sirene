@@ -30,7 +30,13 @@ services:
     environment:
       MEILI_ENV: production
       MEILI_NO_ANALYTICS: "true"
-      MEILI_MASTER_KEY_FILE: /run/secrets/meili_master_key
+    # L'image officielle ne lit pas MEILI_MASTER_KEY_FILE (cette convention
+    # est propre à notre API, voir env.validation.ts) : seule la variable
+    # MEILI_MASTER_KEY elle-même est comprise. On la lit donc du secret ici.
+    entrypoint:
+      - sh
+      - -c
+      - export MEILI_MASTER_KEY="$$(cat /run/secrets/meili_master_key)" && exec /bin/meilisearch
     volumes:
       - meili_data:/meili_data
     secrets:
