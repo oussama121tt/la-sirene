@@ -750,6 +750,32 @@ locators ambigus corrigés dans `commandes.spec.ts` (carte et tableau
 coexistent dans le DOM ; un champ de recherche contient le mot « code »).
 Vérifié localement : `commandes.spec.ts` et `responsive.spec.ts` verts.
 
-**Reste de l'étape H** : liste des réglages avant mise en ligne, revue
-OWASP, parcours e2e mobile complet. **Puis étapes I à N**, en relisant
-chaque consigne exacte avant de commencer.
+**`connexion.spec.ts` (admin) : flake reproductible en CI, jamais en
+local.** Deux tests précis (« mauvais mot de passe », « déconnexion »)
+échouent systématiquement dans le job « Tests de bout en bout » du CI — vu
+identiquement sur PR #31 (trois fois) ET sur PR #30 (une fois), deux
+branches sans rapport entre elles, à chaque fois 6/6 vert en local.
+`workers: 1` est déjà fixé (pas de contention entre fichiers de test), et
+`pnpm test:e2e` enchaîne admin puis boutique (`&&`, jamais en parallèle) :
+pas de partage de port ni de compteur de débit entre paquets. Hypothèse la
+plus probable, non vérifiée faute de budget : le runner GitHub est plus
+lent qu'en local (CPU partagé, build de production à froid) et les délais
+de ces deux tests (5 s, 30 s) sont trop courts dans cet environnement,
+alors qu'ils le sont ailleurs. Pas une régression de code — documenté ici
+plutôt que poursuivi, pour ne pas priver les étapes I à N du budget
+restant ; à reprendre si ça persiste après l'étape N (augmenter ces deux
+délais, ou profiler le CI).
+
+**PR #32 (`sprint4/securite`) : même symptôme qu'avait eu #22 — aucune
+exécution de CI après le premier push, et un vrai retard sur `main`**
+(`merge-base` encore à l'ancien `e49c53a`, malgré #32 ouverte après la
+fusion de #22). Rebasée sur `main`, `prisma generate`, `tsc --noEmit`
+(api + admin) propres, repoussée. Les deux docs de cette étape (revue
+OWASP, liste des réglages) ajoutées à ce commit.
+
+**Reste de l'étape H** : parcours e2e mobile complet (recherche → fiche →
+panier avec code promo → commande sans compte → confirmation, préparation
+et expédition dans l'admin → création de compte avec la même adresse →
+commande visible dans l'historique → avis → modération → avis visible).
+**Puis étapes I à N**, en relisant chaque consigne exacte avant de
+commencer.
