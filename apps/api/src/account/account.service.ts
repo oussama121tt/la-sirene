@@ -1,59 +1,77 @@
 import {
   BadRequestException,
-  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import type { AddressDto, UpdateProfileDto } from './account.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CustomerProfile } from '../auth/http.js';
+import { ImagesService } from '../media/images.service.js';
+import { productCard } from '../public-catalog/card.js';
+import { orderNumber } from '../common/order-number.js';
 
 const MAX_ADDRESSES = 5;
 
 @Injectable()
 export class AccountService {
-  constructor(private readonly prisma: PrismaService) {}
-
-  /**
-   * Crée le client au premier code vérifié, sinon le retrouve. Rattache au
-   * passage les commandes d'invité déjà passées avec ce numéro (jamais
-   * l'inverse : commander reste toujours possible sans compte, voir
-   * orders.controller.ts).
-   */
-  async findOrCreateByPhone(phone: string): Promise<CustomerProfile> {
-    const customer = await this.prisma.customer.upsert({
-      where: { phone },
-      create: { phone },
-      update: {},
-      select: { id: true, fullName: true, phone: true, email: true },
-    });
-    await this.prisma.order.updateMany({
-      where: { phone, customerId: null },
-      data: { customerId: customer.id },
-    });
-    return customer;
-  }
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly images: ImagesService,
+  ) {}
 
   async updateProfile(
     customerId: string,
     dto: UpdateProfileDto,
   ): Promise<CustomerProfile> {
-    if (dto.email) {
-      const existing = await this.prisma.customer.findUnique({
-        where: { email: dto.email },
-        select: { id: true },
-      });
-      if (existing && existing.id !== customerId) {
-        throw new ConflictException('Cet e-mail est déjà utilisé.');
-      }
-    }
     return this.prisma.customer.update({
       where: { id: customerId },
       data: {
         ...(dto.fullName !== undefined ? { fullName: dto.fullName } : {}),
-        ...(dto.email !== undefined ? { email: dto.email } : {}),
+        ...(dto.phone !== undefined ? { phone: dto.phone } : {}),
       },
       select: { id: true, fullName: true, phone: true, email: true },
+    });
+  }
+
+  async listWishlist(customerId: string) {
+    const items = await this.prisma.wishlistItem.findMany({
+      where: { customerId },
+      orderBy: { createdAt: 'desc' },
+      include: {
+        product: {
+          include: {
+            brand: true,
+            images: { orderBy: { position: 'asc' }, take: 1 },
+            variants: true,
+          },
+        },
+      },
+    });
+    return items.map((item) => ({
+      id: item.productId,
+      addedAt: item.createdAt,
+      ...productCard(this.images, item.product),
+    }));
+  }
+
+  async addToWishlist(customerId: string, productId: string): Promise<void> {
+    const product = await this.prisma.product.findUnique({
+      where: { id: productId },
+      select: { id: true },
+    });
+    if (!product) {
+      throw new NotFoundException('Produit introuvable.');
+    }
+    await this.prisma.wishlistItem.upsert({
+      where: { customerId_productId: { customerId, productId } },
+      create: { customerId, productId },
+      update: {},
+    });
+  }
+
+  async removeFromWishlist(customerId: string, productId: string): Promise<void> {
+    await this.prisma.wishlistItem.deleteMany({
+      where: { customerId, productId },
     });
   }
 
@@ -132,5 +150,19 @@ export class AccountService {
       orderBy: { createdAt: 'desc' },
       include: { items: true },
     });
+  }
+
+  /** Numéro affiché recalculé pour chaque commande du client : pas d'index
+   * dédié, le nombre de commandes d'un client reste faible. */
+  async getOrderDetail(customerId: string, number: string) {
+    const orders = await this.prisma.order.findMany({
+      where: { customerId },
+      include: { items: true, events: { orderBy: { createdAt: 'asc' } } },
+    });
+    const order = orders.find((o) => orderNumber(o.createdAt, o.seq) === number);
+    if (!order) {
+      throw new NotFoundException('Commande introuvable.');
+    }
+    return order;
   }
 }

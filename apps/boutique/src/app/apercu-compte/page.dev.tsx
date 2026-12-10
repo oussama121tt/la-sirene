@@ -7,11 +7,12 @@ import type { WishlistItem } from '../../components/compte/types';
 import {
   AccountMenuDemo,
   AddressDemo,
+  LoginDemo,
   OtpInputErrorDemo,
-  OtpStepDemo,
-  PhoneLoginDemo,
   ProfileFormDemo,
+  RegisterDemo,
   RestockDemo,
+  VerifyCodeDemo,
   WishlistButtonDemo,
   WishlistDemo,
 } from './demo-client';
@@ -98,25 +99,25 @@ export default function Page() {
       </div>
 
       <section className="space-y-4">
-        <SectionHeader title="Connexion par téléphone" />
+        <SectionHeader title="Inscription et connexion" />
         <div className="grid gap-4 lg:grid-cols-2">
-          <div className="space-y-2">
+          <div className="max-w-md space-y-2">
             <h3 className="text-sm font-semibold text-ink">
-              Envoi réussi (bouton « Envoi… » visible pendant 0,9 s)
+              Inscription (bouton « Création… » visible pendant 0,9 s)
             </h3>
-            <PhoneLoginDemo />
+            <RegisterDemo />
           </div>
-          <div className="space-y-2">
+          <div className="max-w-md space-y-2">
             <h3 className="text-sm font-semibold text-ink">
-              Numéro refusé par le serveur
+              Connexion refusée par le serveur
             </h3>
-            <PhoneLoginDemo failing />
+            <LoginDemo />
           </div>
         </div>
       </section>
 
       <section className="space-y-4">
-        <SectionHeader title="Code SMS" />
+        <SectionHeader title="Code de confirmation" />
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="max-w-md space-y-2">
             <h3 className="text-sm font-semibold text-ink">
@@ -128,9 +129,9 @@ export default function Page() {
           </div>
           <div className="max-w-md space-y-2">
             <h3 className="text-sm font-semibold text-ink">
-              Étape complète, compte à rebours de 10 s (code 123456)
+              Étape complète (code 123456)
             </h3>
-            <OtpStepDemo />
+            <VerifyCodeDemo />
           </div>
         </div>
       </section>

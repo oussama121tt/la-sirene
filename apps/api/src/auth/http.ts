@@ -20,9 +20,9 @@ export interface AuthContext {
 
 export interface CustomerProfile {
   id: string;
-  fullName: string | null;
-  phone: string;
-  email: string | null;
+  fullName: string;
+  phone: string | null;
+  email: string;
 }
 
 export interface CustomerAuthContext {
@@ -44,7 +44,7 @@ export interface AdminRequest {
 export interface CookieOptions {
   httpOnly: boolean;
   secure: boolean;
-  sameSite: 'strict';
+  sameSite: 'strict' | 'lax';
   path: '/';
   maxAge?: number;
 }
@@ -70,12 +70,12 @@ export function clientInfo(request: AdminRequest): ClientInfo {
 
 export function cookieOptions(
   production: boolean,
-  options: { httpOnly?: boolean; maxAge?: number } = {},
+  options: { httpOnly?: boolean; maxAge?: number; sameSite?: 'strict' | 'lax' } = {},
 ): CookieOptions {
   return {
     httpOnly: options.httpOnly ?? true,
     secure: production,
-    sameSite: 'strict',
+    sameSite: options.sameSite ?? 'strict',
     path: '/',
     maxAge: options.maxAge,
   };

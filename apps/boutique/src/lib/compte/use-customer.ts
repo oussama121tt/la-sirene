@@ -19,7 +19,7 @@ export function useCustomer(): { profile: CustomerProfile | null; loading: boole
         setProfile(result.data);
         setLoading(false);
       } else {
-        router.replace('/compte/connexion');
+        router.replace('/connexion');
       }
     });
     return () => {

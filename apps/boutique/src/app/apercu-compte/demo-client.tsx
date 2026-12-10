@@ -5,9 +5,10 @@ import { useState } from 'react';
 import { AddressForm, type AddressFormValues } from '../../components/compte/AddressForm';
 import { AddressList } from '../../components/compte/AddressList';
 import { AccountMenu } from '../../components/compte/AccountMenu';
+import { LoginForm } from '../../components/compte/LoginForm';
 import { OtpInput } from '../../components/compte/OtpInput';
-import { OtpStep } from '../../components/compte/OtpStep';
-import { PhoneLoginForm } from '../../components/compte/PhoneLoginForm';
+import { RegisterForm } from '../../components/compte/RegisterForm';
+import { VerifyCodeForm } from '../../components/compte/VerifyCodeForm';
 import { ProfileForm } from '../../components/compte/ProfileForm';
 import { RestockAlertForm } from '../../components/compte/RestockAlertForm';
 import { WishlistButton } from '../../components/compte/WishlistButton';
@@ -54,34 +55,40 @@ function wait(ms: number) {
   });
 }
 
-/** Connexion : version réussie (avec délai) et version en erreur. */
-export function PhoneLoginDemo({ failing = false }: { failing?: boolean }) {
-  const [sent, setSent] = useState<string | null>(null);
+/** Inscription : succès (avec délai) ou e-mail déjà utilisé (démonstration). */
+export function RegisterDemo({ failing = false }: { failing?: boolean }) {
+  const [done, setDone] = useState(false);
 
   return (
     <div className="space-y-2">
-      <PhoneLoginForm
-        initialPhone={failing ? '22000000' : undefined}
-        onSubmit={async (phone) => {
+      <RegisterForm
+        onSubmit={async () => {
           await wait(failing ? 200 : 900);
           if (failing) {
-            return {
-              ok: false,
-              message:
-                'Ce numéro ne peut pas recevoir de code en démonstration.',
-            };
+            return { ok: false, message: 'Cet e-mail est déjà utilisé.' };
           }
-          setSent(phone);
+          setDone(true);
           return { ok: true };
         }}
       />
-      {sent && (
+      {done && (
         <p role="status" className="text-sm font-medium text-stock-available">
-          Code envoyé au +216 {sent.slice(0, 2)} {sent.slice(2, 5)}{' '}
-          {sent.slice(5)} (démonstration).
+          Compte créé (démonstration) : un code a été « envoyé ».
         </p>
       )}
     </div>
+  );
+}
+
+/** Connexion : mot de passe incorrect (démonstration). */
+export function LoginDemo() {
+  return (
+    <LoginForm
+      onSubmit={async () => {
+        await wait(400);
+        return { ok: false, message: 'E-mail ou mot de passe incorrect' };
+      }}
+    />
   );
 }
 
@@ -98,42 +105,30 @@ export function OtpInputErrorDemo() {
   );
 }
 
-/** Étape SMS : compte à rebours de 10 s, code de démonstration 123456. */
-export function OtpStepDemo() {
-  const [step, setStep] = useState<'otp' | 'phone' | 'done'>('otp');
+/** Confirmation du compte : code de démonstration 123456. */
+export function VerifyCodeDemo() {
+  const [done, setDone] = useState(false);
 
-  if (step === 'done') {
+  if (done) {
     return (
       <div className="space-y-3 rounded-ui border border-line bg-white p-4">
         <p role="status" className="font-semibold text-stock-available">
-          Connexion simulée : le code 123456 est accepté.
+          Compte confirmé (démonstration) : le code 123456 est accepté.
         </p>
-        <Button variant="secondary" onClick={() => setStep('otp')}>
+        <Button variant="secondary" onClick={() => setDone(false)}>
           Recommencer la démonstration
         </Button>
       </div>
     );
   }
 
-  if (step === 'phone') {
-    return (
-      <div className="space-y-3">
-        <PhoneLoginDemo />
-        <Button variant="ghost" onClick={() => setStep('otp')}>
-          Revenir au code
-        </Button>
-      </div>
-    );
-  }
-
   return (
-    <OtpStep
-      phone8="22345678"
-      resendAfterSeconds={10}
-      onVerify={async (code) => {
+    <VerifyCodeForm
+      email="amira@example.tn"
+      onSubmit={async (code) => {
         await wait(400);
         if (code === '123456') {
-          setStep('done');
+          setDone(true);
           return { ok: true };
         }
         return {
@@ -144,7 +139,6 @@ export function OtpStepDemo() {
       onResend={async () => {
         await wait(300);
       }}
-      onChangePhone={() => setStep('phone')}
     />
   );
 }
@@ -169,17 +163,17 @@ export function AccountMenuDemo() {
   );
 }
 
-/** Informations personnelles : e-mail en @erreur.tn pour voir le refus serveur. */
+/** Informations personnelles : téléphone 22000000 pour voir le refus serveur. */
 export function ProfileFormDemo() {
   return (
     <ProfileForm
       initial={PROFILE}
-      onSubmit={async ({ email }) => {
+      onSubmit={async ({ phone }) => {
         await wait(400);
-        if (email?.endsWith('@erreur.tn')) {
+        if (phone === '22000000') {
           return {
             ok: false,
-            errors: { email: 'Cet e-mail est déjà utilisé.' },
+            errors: { phone: 'Ce numéro n’est pas accepté.' },
             message: 'Vérifiez vos informations.',
           };
         }

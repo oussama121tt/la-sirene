@@ -10,7 +10,23 @@ import {
   ValidateBy,
 } from 'class-validator';
 import { normalizeTunisianPhone } from '../common/phone.js';
+import { PASSWORD_MAX_LENGTH } from '../auth/password.js';
 import { GOVERNORATES } from '../settings/governorates.js';
+
+const emailTransform = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim().toLowerCase() : value;
+
+const codeTransform = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.replace(/\D/g, '').slice(0, 6) : value;
+
+const CodeField = () =>
+  ValidateBy({
+    name: 'code',
+    validator: {
+      validate: (value) => /^\d{6}$/.test(String(value)),
+      defaultMessage: () => 'Code invalide : 6 chiffres.',
+    },
+  });
 
 const plain = ({ value }: { value: unknown }) =>
   typeof value === 'string'
@@ -35,27 +51,113 @@ const PhoneField = () =>
     },
   });
 
-export class StartOtpDto {
+export class RegisterDto {
+  @Transform(plain)
+  @IsString()
+  @MinLength(3, { message: 'Indiquez votre nom et prénom.' })
+  @MaxLength(80, { message: 'Nom limité à 80 caractères.' })
+  fullName!: string;
+
+  @Transform(emailTransform)
+  @IsEmail({}, { message: 'Adresse e-mail invalide.' })
+  @MaxLength(254)
+  email!: string;
+
   @Transform(phoneTransform)
+  @IsOptional()
   @PhoneField()
-  phone!: string;
+  phone?: string;
+
+  // Les règles de composition sont vérifiées par le service (message en
+  // français précis) ; ici seulement la taille, pour limiter la charge.
+  @IsString()
+  @MaxLength(1024)
+  password!: string;
+
+  @IsString()
+  @MaxLength(1024)
+  confirmPassword!: string;
 }
 
-export class VerifyOtpDto {
-  @Transform(phoneTransform)
-  @PhoneField()
-  phone!: string;
+export class VerifyEmailDto {
+  @Transform(emailTransform)
+  @IsEmail({}, { message: 'Adresse e-mail invalide.' })
+  email!: string;
 
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.replace(/\D/g, '').slice(0, 6) : value,
-  )
-  @ValidateBy({
-    name: 'code',
-    validator: {
-      validate: (value) => /^\d{6}$/.test(String(value)),
-      defaultMessage: () => 'Code invalide : 6 chiffres.',
-    },
-  })
+  @Transform(codeTransform)
+  @CodeField()
+  code!: string;
+}
+
+export class ResendCodeDto {
+  @Transform(emailTransform)
+  @IsEmail({}, { message: 'Adresse e-mail invalide.' })
+  email!: string;
+}
+
+export class CustomerLoginDto {
+  @Transform(emailTransform)
+  @IsEmail({}, { message: 'Adresse e-mail invalide.' })
+  @MaxLength(254)
+  email!: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(PASSWORD_MAX_LENGTH)
+  password!: string;
+}
+
+export class ForgotPasswordDto {
+  @Transform(emailTransform)
+  @IsEmail({}, { message: 'Adresse e-mail invalide.' })
+  email!: string;
+}
+
+export class ResetPasswordDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(256)
+  token!: string;
+
+  @IsString()
+  @MaxLength(1024)
+  password!: string;
+
+  @IsString()
+  @MaxLength(1024)
+  confirmPassword!: string;
+}
+
+export class ChangeCustomerPasswordDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(PASSWORD_MAX_LENGTH)
+  currentPassword!: string;
+
+  @IsString()
+  @MaxLength(1024)
+  newPassword!: string;
+
+  @IsString()
+  @MaxLength(1024)
+  confirmPassword!: string;
+}
+
+export class RequestEmailChangeDto {
+  @Transform(emailTransform)
+  @IsEmail({}, { message: 'Adresse e-mail invalide.' })
+  @MaxLength(254)
+  newEmail!: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(PASSWORD_MAX_LENGTH)
+  currentPassword!: string;
+}
+
+export class ConfirmEmailChangeDto {
+  @Transform(codeTransform)
+  @CodeField()
   code!: string;
 }
 
@@ -72,8 +174,15 @@ export class UpdateProfileDto {
     return text === '' ? null : text;
   })
   @IsOptional()
-  @IsEmail({}, { message: 'Adresse e-mail invalide.' })
-  email?: string | null;
+  @PhoneField()
+  phone?: string | null;
+}
+
+export class DeleteAccountDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(PASSWORD_MAX_LENGTH)
+  password!: string;
 }
 
 export class AddressDto {

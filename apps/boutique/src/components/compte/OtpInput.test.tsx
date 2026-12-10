@@ -30,15 +30,15 @@ describe('OtpInput', () => {
     render(<Demo onComplete={vi.fn()} />);
     const fields = screen.getAllByRole('textbox');
     expect(fields).toHaveLength(1);
-    expect(screen.getByLabelText('Code reçu par SMS')).toHaveAttribute(
+    expect(screen.getByLabelText('Code reçu par e-mail')).toHaveAttribute(
       'inputmode',
       'numeric',
     );
-    expect(screen.getByLabelText('Code reçu par SMS')).toHaveAttribute(
+    expect(screen.getByLabelText('Code reçu par e-mail')).toHaveAttribute(
       'autocomplete',
       'one-time-code',
     );
-    expect(screen.getByLabelText('Code reçu par SMS')).toHaveAttribute(
+    expect(screen.getByLabelText('Code reçu par e-mail')).toHaveAttribute(
       'maxlength',
       '6',
     );
@@ -47,7 +47,7 @@ describe('OtpInput', () => {
   it('nettoie la saisie et n’appelle onComplete qu’à 6 chiffres', () => {
     const onComplete = vi.fn();
     render(<Demo onComplete={onComplete} />);
-    const input = screen.getByLabelText('Code reçu par SMS');
+    const input = screen.getByLabelText('Code reçu par e-mail');
 
     fireEvent.change(input, { target: { value: '12a3' } });
     expect(input).toHaveValue('123');
@@ -62,7 +62,7 @@ describe('OtpInput', () => {
     const onComplete = vi.fn();
     render(<Demo onComplete={onComplete} />);
 
-    fireEvent.change(screen.getByLabelText('Code reçu par SMS'), {
+    fireEvent.change(screen.getByLabelText('Code reçu par e-mail'), {
       target: { value: '98 76 54' },
     });
 
@@ -72,17 +72,17 @@ describe('OtpInput', () => {
   it('affiche et annonce l’erreur', () => {
     render(<Demo onComplete={vi.fn()} error="Code incorrect." />);
     expect(screen.getByText('Code incorrect.')).toBeInTheDocument();
-    expect(screen.getByLabelText('Code reçu par SMS')).toHaveAttribute(
+    expect(screen.getByLabelText('Code reçu par e-mail')).toHaveAttribute(
       'aria-invalid',
       'true',
     );
-    expect(screen.getByLabelText('Code reçu par SMS')).toHaveAttribute(
+    expect(screen.getByLabelText('Code reçu par e-mail')).toHaveAttribute(
       'aria-describedby',
     );
   });
 
   it('se désactive pendant la vérification', () => {
     render(<Demo onComplete={vi.fn()} disabled />);
-    expect(screen.getByLabelText('Code reçu par SMS')).toBeDisabled();
+    expect(screen.getByLabelText('Code reçu par e-mail')).toBeDisabled();
   });
 });
