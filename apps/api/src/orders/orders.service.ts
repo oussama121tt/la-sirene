@@ -66,7 +66,11 @@ export class OrdersService {
     private readonly cache: CacheInvalidationService,
   ) {}
 
-  async create(dto: CreateOrderDto, idempotencyKey: string): Promise<OrderPlaced> {
+  async create(
+    dto: CreateOrderDto,
+    idempotencyKey: string,
+    customerId?: string,
+  ): Promise<OrderPlaced> {
     // Même contenu, même clé : une clé réutilisée pour une commande
     // différente est un signe d'erreur (ou d'abus), jamais rejouée.
     const payloadHash = fingerprint('ORDER', {
@@ -77,7 +81,7 @@ export class OrdersService {
     });
     let placed;
     try {
-      placed = await this.place(dto, idempotencyKey, payloadHash);
+      placed = await this.place(dto, idempotencyKey, payloadHash, customerId);
     } catch (error) {
       // Deux envois simultanés avec la même clé : l'un des deux perd la
       // course sur l'index unique plutôt que sur la lecture préalable.
@@ -120,6 +124,7 @@ export class OrdersService {
     dto: CreateOrderDto,
     idempotencyKey: string,
     payloadHash: string,
+    customerId?: string,
   ): Promise<{ seq: number; createdAt: Date; total: Prisma.Decimal; created: boolean }> {
     // Un robot remplit ce champ, invisible pour une personne : rejeté sans
     // détail (même message qu'une autre erreur de saisie).
@@ -254,6 +259,7 @@ export class OrdersService {
         data: {
           clientRequestId: idempotencyKey,
           payloadHash,
+          customerId: customerId ?? null,
           fullName: dto.delivery.fullName,
           phone: dto.delivery.phone,
           email: dto.email ?? null,

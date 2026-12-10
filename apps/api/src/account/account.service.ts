@@ -1,7 +1,14 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type { AddressDto, UpdateProfileDto } from './account.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CustomerProfile } from '../auth/http.js';
+
+const MAX_ADDRESSES = 5;
 
 @Injectable()
 export class AccountService {
@@ -59,13 +66,18 @@ export class AccountService {
 
   async createAddress(customerId: string, dto: AddressDto) {
     return this.prisma.$transaction(async (tx) => {
+      const count = await tx.customerAddress.count({ where: { customerId } });
+      // Même plafond que l'affichage (AddressList) : vérifié ici aussi,
+      // l'API restant la seule source de vérité.
+      if (count >= MAX_ADDRESSES) {
+        throw new BadRequestException('Cinq adresses au maximum par compte.');
+      }
       if (dto.isDefault) {
         await tx.customerAddress.updateMany({
           where: { customerId },
           data: { isDefault: false },
         });
       }
-      const count = await tx.customerAddress.count({ where: { customerId } });
       return tx.customerAddress.create({
         data: { ...dto, customerId, isDefault: dto.isDefault ?? count === 0 },
       });

@@ -17,5 +17,6 @@ import { SmsService } from './sms.service.js';
     CustomerSessionService,
     CustomerAuthGuard,
   ],
+  exports: [CustomerSessionService],
 })
 export class AccountModule {}
