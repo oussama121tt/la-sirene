@@ -331,9 +331,25 @@ Avant de passer à l'étape F, relecture de ce qui précède et corrections :
   précédent par un nouvel envoi, plafond d'envois par heure, isolation
   entre deux comptes sur les adresses, plafond de 5 adresses.
 
+### Troisième commit : titres en double, test de liste manquant, tests rattachement/plafond
+
+- `/compte/connexion`, `/compte` et `/compte/informations` : le `<h1>` de
+  la page répétait le titre déjà affiché par le composant
+  (`PhoneLoginForm`/`OtpStep`, `AccountMenu`, `ProfileForm`) — passé en
+  `sr-only`, comme le fait déjà `commande/confirmation/[numero]`. Rembourrage
+  en double retiré (le gabarit racine pose déjà `<main>` avec son padding).
+- `apps/boutique` n'avait pas l'équivalent du test de `apps/admin`
+  (`src/routes.test.ts`) qui vérifie que chaque page figure dans la liste
+  anti-débordement — ajouté, confirme les cinq nouvelles pages.
+- Tests ajoutés : une commande passée en étant connecté (téléphone de
+  livraison différent de celui du compte) est bien rattachée à la
+  création ; un sixième envoi de code dans l'heure est refusé.
+
 **Non vérifié par moi (pour l'agent de vérification)** : suite complète de
 l'API et de la boutique, matrice complète du test anti-débordement (seule
-la largeur 320 px a été vérifiée pour les nouvelles pages), CI.
+la largeur 320 px a été vérifiée pour les nouvelles pages), CI, vérification
+visuelle des pages (changement fait par lecture du code, pas par capture
+d'écran — serveur de développement non laissé en marche).
 
 Tests exécutés avant chaque commit (ciblés, machine locale) :
 - `apps/api` : `prisma generate && tsc --noEmit` (propre), `npx oxlint
