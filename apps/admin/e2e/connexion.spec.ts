@@ -17,11 +17,22 @@ test.afterEach(() => {
   expect(violations).toEqual([]);
 });
 
+/**
+ * Statut de la dernière réponse à /auth/login, pour un message d'erreur
+ * exploitable si ce test échoue en CI (ex. 429 : débit atteint) sans que
+ * le journal des exécutions précédentes ne le confirme.
+ */
+let lastLoginStatus: number | undefined;
+
 async function signIn(page: Page, password = E2E_ADMIN.password) {
   await page.goto('/login');
   await page.getByLabel('Adresse e-mail').fill(E2E_ADMIN.email);
   await page.getByLabel('Mot de passe', { exact: true }).fill(password);
+  const response = page.waitForResponse((res) =>
+    res.url().includes('/auth/login'),
+  );
   await page.getByRole('button', { name: 'Se connecter' }).click();
+  lastLoginStatus = (await response).status();
 }
 
 test('connexion puis tableau de bord avec le nom', async ({ page }) => {
@@ -40,12 +51,17 @@ test('mauvais mot de passe : message d’erreur', async ({ page }) => {
   // Next a aussi un « alert » vide (annonce de page) : on cible par le texte.
   await expect(
     page.getByRole('alert').filter({ hasText: 'Identifiants invalides' }),
+    `Statut de /auth/login : ${lastLoginStatus} (429 = débit atteint, voir le journal)`,
   ).toBeVisible();
   await expect(page).toHaveURL('/login');
 });
 
 test('la déconnexion ramène vers /login', async ({ page }) => {
   await signIn(page);
+  await expect(
+    page.getByRole('button', { name: 'Se déconnecter' }),
+    `Statut de /auth/login : ${lastLoginStatus} (429 = débit atteint, voir le journal)`,
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Se déconnecter' }).click();
   await expect(page).toHaveURL('/login');
 
