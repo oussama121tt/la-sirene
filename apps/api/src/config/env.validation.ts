@@ -123,7 +123,10 @@ export class Env {
   )
   ADMIN_ORIGINS: string;
 
-  // Dossier des images envoyées, hors du code source.
+  // Dossier des images envoyées, hors du code source. Seulement avec
+  // STORAGE_DRIVER=local (le défaut) : en S3, LocalStorageService ne sert
+  // jamais et ce dossier n'existe pas (voir media.module.ts).
+  @IsOptional()
   @Check(
     'uploadDir',
     (v) => {
@@ -139,7 +142,7 @@ export class Env {
     },
     'doit désigner un dossier à part, hors du code source',
   )
-  UPLOAD_DIR: string;
+  UPLOAD_DIR?: string;
 
   @Check(
     'httpUrl',
@@ -313,24 +316,22 @@ export function validateEnv(rawConfig: Record<string, unknown>): Env {
   }
   const env = plainToInstance(Env, values);
   const errors = validateSync(env);
+  // On ne cite jamais les valeurs reçues : elles peuvent être secrètes.
+  const lines = errors.map((error) => {
+    const reason =
+      config[error.property] === undefined
+        ? 'variable manquante'
+        : Object.values(error.constraints ?? {})[0];
+    return `  - ${error.property} : ${reason}`;
+  });
   if (env.STORAGE_DRIVER === 's3') {
     for (const name of ['S3_ENDPOINT', 'S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'] as const) {
-      if (!env[name]) {
-        throw new Error(
-          `Configuration invalide, l'API refuse de démarrer : ${name} est obligatoire avec STORAGE_DRIVER=s3.`,
-        );
-      }
+      if (!env[name]) lines.push(`  - ${name} : variable manquante (obligatoire avec STORAGE_DRIVER=s3)`);
     }
+  } else if (!env.UPLOAD_DIR) {
+    lines.push('  - UPLOAD_DIR : variable manquante (obligatoire avec STORAGE_DRIVER=local)');
   }
-  if (errors.length > 0) {
-    // On ne cite jamais les valeurs reçues : elles peuvent être secrètes.
-    const lines = errors.map((error) => {
-      const reason =
-        config[error.property] === undefined
-          ? 'variable manquante'
-          : Object.values(error.constraints ?? {})[0];
-      return `  - ${error.property} : ${reason}`;
-    });
+  if (lines.length > 0) {
     throw new Error(
       `Configuration invalide, l'API refuse de démarrer (voir apps/api/.env.example) :\n${lines.join('\n')}`,
     );
