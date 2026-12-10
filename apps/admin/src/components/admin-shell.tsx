@@ -5,7 +5,9 @@ import { Button } from '@la-sirene/ui/button';
 import { cn } from '@la-sirene/ui/cn';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { DATA_CHANGED } from '../lib/api';
+import { ordersApi } from '../lib/commandes/api';
 import { useTrackNavigation } from '../lib/nav-history';
 import { useAdmin, type Admin } from './auth-gate';
 import { Logo } from './logo';
@@ -16,12 +18,16 @@ interface Entry {
   label: string;
   /** Absent : visible par tous. L'API contrôle les droits de toute façon. */
   roles?: Admin['role'][];
+  /** « Commandes » seulement : nombre de commandes en attente. */
+  badge?: boolean;
 }
 
 // Ajouter ici les prochaines entrées.
 const ENTRIES: Entry[] = [
   { href: '/tableau-de-bord', label: 'Tableau de bord' },
   { href: '/produits', label: 'Produits' },
+  { href: '/commandes', label: 'Commandes', badge: true },
+  { href: '/codes-promo', label: 'Codes promo' },
   { href: '/stock', label: 'Stock' },
   { href: '/categories', label: 'Catégories' },
   { href: '/marques', label: 'Marques' },
@@ -30,14 +36,31 @@ const ENTRIES: Entry[] = [
   { href: '/reglages', label: 'Réglages', roles: ['ADMIN'] },
 ];
 
+/** Nombre de commandes « En attente », relu après chaque écriture. */
+function usePendingOrders(): number {
+  const [count, setCount] = useState(0);
+  const load = useCallback(() => {
+    ordersApi
+      .list({ search: '', status: 'PENDING', period: 'all', governorate: '' })
+      .then((page) => setCount(page.total), () => undefined);
+  }, []);
+  useEffect(() => {
+    load();
+    window.addEventListener(DATA_CHANGED, load);
+    return () => window.removeEventListener(DATA_CHANGED, load);
+  }, [load]);
+  return count;
+}
+
 function Navigation({ onNavigate }: { onNavigate?: () => void }) {
   const { role } = useAdmin();
   const pathname = usePathname();
+  const pendingOrders = usePendingOrders();
   return (
     <nav aria-label="Menu principal">
       <ul className="space-y-1">
         {ENTRIES.filter((entry) => entry.roles?.includes(role) ?? true).map(
-          ({ href, label }) => {
+          ({ href, label, badge }) => {
             const active = pathname === href || pathname.startsWith(`${href}/`);
             return (
               <li key={href}>
@@ -46,7 +69,7 @@ function Navigation({ onNavigate }: { onNavigate?: () => void }) {
                   onClick={onNavigate}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'relative flex min-h-11 items-center rounded-ui pl-4 text-brand-navy',
+                    'relative flex min-h-11 items-center justify-between gap-2 rounded-ui pl-4 pr-3 text-brand-navy',
                     active ? 'bg-white font-bold' : 'font-semibold',
                   )}
                 >
@@ -57,6 +80,11 @@ function Navigation({ onNavigate }: { onNavigate?: () => void }) {
                     />
                   )}
                   {label}
+                  {badge && pendingOrders > 0 && (
+                    <span className="flex min-w-6 items-center justify-center rounded-full bg-gradient-brand px-1.5 py-0.5 text-xs font-bold text-white">
+                      {pendingOrders}
+                    </span>
+                  )}
                 </Link>
               </li>
             );

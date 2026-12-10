@@ -52,6 +52,9 @@ export interface AdminOrderDetail extends AdminOrderListItem {
   lines: AdminOrderLine[];
   address: string;
   city: string;
+  email?: string | null;
+  /** Un client inscrit a passé ou réclamé cette commande. */
+  hasAccount: boolean;
   /** Note laissée par le client à la commande. */
   note?: string | null;
   subtotal: string;

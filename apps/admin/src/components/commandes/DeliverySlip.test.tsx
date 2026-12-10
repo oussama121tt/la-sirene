@@ -15,6 +15,7 @@ const ORDER: AdminOrderDetail = {
   total: '12500.000',
   status: 'PENDING',
   paymentStatus: 'UNPAID',
+  hasAccount: false,
   lines: [
     {
       name: 'Canne Horizon',
@@ -62,5 +63,23 @@ describe('DeliverySlip', () => {
 
     expect(screen.getAllByText('11 300,000 DT').length).toBeGreaterThan(0);
     expect(screen.getAllByText(/2 500,000 DT/).length).toBeGreaterThan(0);
+  });
+
+  it('affiche la date du dernier événement, pas le premier', () => {
+    render(
+      <DeliverySlip
+        order={{
+          ...ORDER,
+          events: [
+            { status: 'PENDING', at: '2026-12-02T09:00:00Z', authorName: 'Système' },
+            { status: 'CONFIRMED', at: '2026-12-03T10:00:00Z', authorName: 'Amine' },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.getByText(/Mise à jour :/).textContent).toContain(
+      '3 décembre 2026',
+    );
   });
 });

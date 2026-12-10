@@ -109,7 +109,10 @@ export function DeliverySlip({ order, className }: DeliverySlipProps) {
         </span>
         <p className="text-xs text-stock-order">
           Mise à jour :{' '}
-          {formatDateFr(order.events[0]?.at ?? order.createdAt, true)}
+          {formatDateFr(
+            order.events.at(-1)?.at ?? order.createdAt,
+            true,
+          )}
         </p>
       </footer>
     </article>

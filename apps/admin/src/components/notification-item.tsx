@@ -7,12 +7,15 @@ import Link from 'next/link';
 import { relativeTime } from '../lib/relative-time';
 import { formatDate, type Notification } from '../lib/stock';
 
-/** Les actions d'une notification : la principale, puis une secondaire.
- *  NEW_ORDER n'en a pas encore : la page Commandes de l'admin (4.5)
- *  n'existe pas encore. */
+/** Les actions d'une notification : la principale, puis une secondaire. */
 export function notificationActions(item: Notification) {
   if (item.type === 'NEW_ORDER') {
-    return {};
+    return {
+      primary: {
+        href: `/commandes/${encodeURIComponent(item.orderId ?? '')}`,
+        label: 'Voir la commande',
+      },
+    };
   }
   return {
     // Alerte de stock : on va corriger le stock de cette variante.
