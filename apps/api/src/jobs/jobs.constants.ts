@@ -12,6 +12,8 @@ export const JOB = {
   email: 'email.envoi',
   notificationEmails: 'notifications.e-mails',
   restockAlertEmails: 'reapprovisionnement.e-mails',
+  statsDay: 'statistiques.jour',
+  statsNightly: 'statistiques.nuit',
 } as const;
 
 export type JobName = (typeof JOB)[keyof typeof JOB];
@@ -112,6 +114,25 @@ export const JOBS: JobDefinition[] = [
     retryDelay: 30,
     retryDelayMax: HOUR,
     expireInSeconds: 120,
+  },
+  {
+    name: JOB.statsDay,
+    // Déposée par l'admin à chaque changement de statut ; singletonKey (voir
+    // l'appelant) fusionne les dépôts rapprochés pour un même jour.
+    retryLimit: 5,
+    retryDelay: 30,
+    retryDelayMax: HOUR,
+    expireInSeconds: 300,
+  },
+  {
+    name: JOB.statsNightly,
+    // Rattrapage : recalcule hier et aujourd'hui (heure de Tunis), au cas où
+    // un dépôt immédiat aurait été perdu.
+    cron: '10 1 * * *',
+    retryLimit: 5,
+    retryDelay: 60,
+    retryDelayMax: HOUR,
+    expireInSeconds: 600,
   },
   {
     name: JOB.email,

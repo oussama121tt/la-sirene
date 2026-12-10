@@ -28,6 +28,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { ProductsModule } from './products/products.module.js';
 import { PublicCatalogModule } from './public-catalog/public-catalog.module.js';
 import { ReviewsModule } from './reviews/reviews.module.js';
+import { StatsModule } from './stats/stats.module.js';
 import { StockModule } from './stock/stock.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { SearchModule } from './search/search.module.js';
@@ -81,6 +82,7 @@ import { SearchModule } from './search/search.module.js';
     AccountModule,
     CouponsModule,
     ReviewsModule,
+    StatsModule,
   ],
   providers: [
     // L'ordre compte : débit par IP, CSRF, authentification, débit par

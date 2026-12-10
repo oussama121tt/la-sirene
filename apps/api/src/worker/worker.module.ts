@@ -12,6 +12,7 @@ import { MediaModule } from '../media/media.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { SearchModule } from '../search/search.module.js';
 import { SettingsModule } from '../settings/settings.module.js';
+import { StatsModule } from '../stats/stats.module.js';
 import { StockModule } from '../stock/stock.module.js';
 
 @Module({
@@ -30,6 +31,7 @@ import { StockModule } from '../stock/stock.module.js';
     SearchModule,
     StockModule,
     SettingsModule,
+    StatsModule,
   ],
   providers: [PurgeService, JobsWorker],
 })

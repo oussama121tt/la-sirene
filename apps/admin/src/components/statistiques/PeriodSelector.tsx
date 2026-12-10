@@ -74,7 +74,11 @@ export function PeriodSelector({
       <div
         role="radiogroup"
         aria-label="Période"
-        className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        // contain:layout — sans quoi Chromium (émulation mobile) élargit la
+        // fenêtre visuelle entière à la largeur défilante de cette liste,
+        // au lieu de la laisser défiler dans sa propre boîte (constaté avec
+        // le test anti-débordement à 320 px).
+        className="flex gap-2 overflow-x-auto pb-1 [contain:layout] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {PERIODS.map((period) => {
           const checked = value === period;

@@ -1011,3 +1011,78 @@ plus large) : 603/603, verte.
 
 **Puis étapes J à N**, en relisant chaque consigne exacte avant de
 commencer.
+
+## Étape J : tableau de bord et statistiques (sprint6/statistiques)
+
+Branche recréée depuis la pointe corrigée de `infra/acces-telephone` (après
+le correctif ci-dessus), pour ne pas embarquer la régression.
+
+**Fait :**
+- `DailySales` (migration manuscrite, jamais d'édition d'une migration
+  déjà appliquée) : agrégat quotidien, **recalculé en entier** (jamais
+  incrémenté) par `DailySalesService.recomputeDay(jour)`, pour qu'une
+  annulation ou un retour ultérieur se reflète sans comptabilité séparée.
+  Déposé par deux tâches pg-boss : `statistiques.jour` (déclenchée après
+  chaque changement de statut d'une commande, `singletonKey`/`singletonSeconds`
+  pour fusionner les dépôts rapprochés d'un même jour ; jamais fatal si le
+  dépôt échoue, le rattrapage de nuit s'en charge) et `statistiques.nuit`
+  (cron 01h10 heure de Tunis, hier + aujourd'hui, en rattrapage).
+- Jour civil à Tunis : `tunisDayBounds()` (`src/stats/tunis-day.ts`), même
+  décalage fixe UTC+1 sans heure d'été que `excel/cells.ts::tunisDay`.
+- `GET /api/admin/stats` (`AdminStatsService.report`) : totaux et courbe
+  depuis `DailySales` (période ≤ 366 jours, comme `PeriodSelector`, mais
+  vérifié aussi côté serveur) ; classements (produits, gouvernorats,
+  familles, marques, codes promo) calculés en direct sur les commandes de
+  la période — familles via les catégories **actuelles** du produit
+  (`OrderItem` n'en garde pas : un produit sans famille classé « Non
+  classé », un produit dans plusieurs familles compté dans chacune, donc
+  les sommes par famille n'ont pas à retomber sur le total) ; marge et
+  valeur du stock **réservées à ADMIN**, retirées de la réponse (pas
+  seulement masquées) pour EMPLOYE, y compris dans l'export Excel ; marge
+  jamais calculée à zéro pour un article sans prix d'achat (`variantId`
+  nullable, `costPrice` nullable) — exclu et compté à part
+  (`marginExcludedItems`). Valeur du stock : réutilise le calcul déjà
+  exact en SQL de `StockReadsService.value()` (étape stock existante),
+  plutôt que de le dupliquer.
+- Export Excel (`StatsExportService`, `GET /api/admin/stats/export.xlsx`) :
+  réutilise `src/excel/cells.ts` (mêmes conventions que les exports déjà
+  en place), mêmes colonnes réservées à ADMIN omises.
+- Page « Tableau de bord » de l'admin : les composants préparés
+  (`PeriodSelector`, `KpiGrid`, `SalesLineChart`, `BarChartHorizontal`,
+  `TopProductsTable`, `GovernorateTable`, `LowStockWidget`, `ChartCard`)
+  branchés sur l'API ci-dessus ; stock bas via le filtre `lowStock=true`
+  déjà existant de `/api/admin/stock/variants` (pas de nouvelle route) ;
+  commandes en attente mises en avant (lien vers `/commandes?status=PENDING`
+  si au moins une) ; marge et valeur du stock jamais demandées ni
+  affichées pour EMPLOYE (décidé côté API, répété côté écran). La carte
+  « Bonjour {prénom} », le rôle, « Changer mon mot de passe » et
+  « Se déconnecter » restent inchangés (dépendance de
+  `e2e/connexion.spec.ts`).
+
+**Bug réel trouvé en vérifiant à 320 px (test anti-débordement), dans un
+composant préparé par l'autre agent, jamais encore monté dans une vraie
+page :** la liste de boutons de `PeriodSelector` (« Aujourd'hui », « 7
+jours »…) est volontairement plus large que l'écran et défilante
+(`overflow-x-auto`) — mais sous l'émulation mobile de Chromium, un tel
+contenu, même correctement contenu par `overflow-x-auto`, élargit
+`window.innerWidth` et la page entière à sa largeur défilante (confirmé en
+isolant la cause par mutation du DOM en direct : rétablir `flex-wrap:
+wrap`, ou poser `contain: layout`, ramène aussitôt la fenêtre à sa largeur
+demandée). **Corrigé** en ajoutant `contain: layout` sur cette liste (elle
+défile toujours normalement ; seul l'effet sur la mise en page des
+ancêtres est supprimé) — confirmé par la suite complète de l'admin à 320,
+768, 1024, 1280 et 1440 px (37/37, y compris le mode paysage). Un test
+unitaire vérifie que la classe reste posée (le bug lui-même n'est pas
+observable en jsdom).
+
+**Tests :** sommes exactes, limite du jour civil à Tunis (23h30 ≠ 00h30
+le lendemain), commandes `PENDING` exclues, annulées et retournées
+déduites, recalcul idempotent (6 tests e2e `admin-stats.e2e-spec.ts`) ;
+droits par rôle (ADMIN voit marge/valeur du stock, EMPLOYE jamais, même
+sur `/export.xlsx`) ; période > 366 jours refusée (400) ; composants du
+tableau de bord (3 tests, `StatsPanel.test.tsx`).
+
+**Non vérifié** (régime allégé de cette étape) : suite e2e complète de la
+boutique et de l'API, `pnpm verify` sur tout le monorepo, CI. Relancés
+cette fois : `tsc`, oxlint ciblé, tests ciblés API et admin, et la suite
+e2e complète de l'admin (anti-débordement), tous verts.
