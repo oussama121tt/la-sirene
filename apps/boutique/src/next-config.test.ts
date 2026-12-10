@@ -21,11 +21,12 @@ describe('configuration de la boutique', () => {
     vi.stubEnv('API_INTERNAL_URL', 'http://api-interne:3001');
     const { default: config } = await import('../next.config');
     const headers = await config.headers?.();
-    const csp = headers
+    const names = headers
       ?.flatMap((entry) => entry.headers)
-      .find((header) => header.key === 'Content-Security-Policy')?.value;
-    expect(csp).toContain('https://api.example.tn');
-    expect(csp).not.toContain('api-interne');
+      .map((header) => header.key);
+    // La CSP (qui référence l'adresse de l'API) vient de middleware.ts, qui
+    // a besoin d'un nonce distinct par requête : pas ici, voir son test.
+    expect(names).not.toContain('Content-Security-Policy');
   });
 
   it('échoue clairement sans SITE_URL', async () => {
