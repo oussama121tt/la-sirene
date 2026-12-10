@@ -37,10 +37,14 @@ export function CouponForm({ initial, onSave }: CouponFormProps) {
   const [value, setValue] = useState(initial?.value ?? '');
   const [minSubtotal, setMinSubtotal] = useState(initial?.minSubtotal ?? '');
   const [startsAt, setStartsAt] = useState(
-    initial?.startsAt ?? localDateTime(new Date()),
+    initial?.startsAt
+      ? localDateTime(new Date(initial.startsAt))
+      : localDateTime(new Date()),
   );
   const [endsAt, setEndsAt] = useState(
-    initial?.endsAt ?? localDateTime(new Date(Date.now() + 30 * 86_400_000)),
+    initial?.endsAt
+      ? localDateTime(new Date(initial.endsAt))
+      : localDateTime(new Date(Date.now() + 30 * 86_400_000)),
   );
   const [usageLimit, setUsageLimit] = useState(
     initial?.usageLimit ? String(initial.usageLimit) : '',

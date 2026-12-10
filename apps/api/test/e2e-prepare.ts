@@ -107,7 +107,7 @@ await seedDemo(prisma, storage);
 // Une commande de démonstration : la page Commandes de l'admin (4.5) n'a
 // rien à montrer sinon, et son détail n'est atteignable que par un clic.
 const firstAccessory = await prisma.product.findUniqueOrThrow({
-  where: { slug: 'accessoire-de-serie-01' },
+  where: { slug: 'accessoire-de-serie-1' },
   include: { variants: true },
 });
 const demoVariant = firstAccessory.variants[0];

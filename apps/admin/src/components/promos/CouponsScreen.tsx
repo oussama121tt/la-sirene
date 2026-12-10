@@ -76,6 +76,7 @@ export function CouponsScreen() {
       {editing && (
         <div className="rounded-ui border border-line bg-white p-4">
           <CouponForm
+            key={editing === 'new' ? 'new' : editing.id}
             initial={editing === 'new' ? null : editing}
             onSave={save}
           />

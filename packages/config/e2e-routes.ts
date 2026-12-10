@@ -34,9 +34,9 @@ export const ADMIN_ROUTES: PageRoute[] = [
   { path: '/commandes', heading: 'Commandes', auth: true },
   {
     path: '/commandes/[id]',
-    heading: 'Commande',
+    heading: 'Commande LS-',
     auth: true,
-    from: { page: '/commandes', link: 'Hichem E2E Test' },
+    from: { page: '/commandes', link: 'LS-' },
   },
   { path: '/codes-promo', heading: 'Codes promo', auth: true },
   { path: '/stock', heading: 'Stock', auth: true },
