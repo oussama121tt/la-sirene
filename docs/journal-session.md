@@ -504,10 +504,12 @@ relance sa CI, puisque la base du diff change), puis `git push origin
   lecture du compteur) plutôt que comme une régression réelle — mais si ce
   test échoue à nouveau ailleurs dans cette session, le traiter comme une
   vraie régression de `sprint4/panier`, pas comme du bruit.
-- PR #21 et la base de #22 (`sprint4/commande`) : pas encore touchées à ce
-  stade — #21 a `sprint4/panier` pour base (la tête de #20), donc à
-  anticiper comme fermeture automatique dès que #20 sera fusionnée avec
-  suppression de branche.
+- PR #21 (base `sprint4/panier`, la tête de #20) et PR #22 (base
+  `sprint4/commande`, la tête de #21) : retargées sur `main` par avance
+  (`gh pr edit 21/22 --base main`), cette fois-ci **avant** de fusionner
+  #20 — évite le cycle fermeture/réouverture pour ces deux-là (il a déjà
+  fallu deux fois, pour #19 et #20). Leur CI est donc relancée dès
+  maintenant plutôt qu'après coup.
 - `main` (origine) après #18 et #19 : `f6efd80`.
 
 ## Étape F (commandes et codes promo dans l'admin, sprint 4.5) — branche `sprint4/admin-commandes`
