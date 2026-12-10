@@ -2,11 +2,13 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { RegisterForm, type RegisterValues } from '../../components/compte/RegisterForm';
 import { VerifyCodeForm } from '../../components/compte/VerifyCodeForm';
 import { register, resendCode, verifyEmail } from '../../lib/compte/account-api';
 
 export function InscriptionClient() {
+  const searchParams = useSearchParams();
   const [step, setStep] = useState<'formulaire' | 'code' | 'fait'>('formulaire');
   const [email, setEmail] = useState('');
 
@@ -57,5 +59,10 @@ export function InscriptionClient() {
     );
   }
 
-  return <RegisterForm onSubmit={handleRegister} />;
+  return (
+    <RegisterForm
+      onSubmit={handleRegister}
+      initialEmail={searchParams.get('email') ?? ''}
+    />
+  );
 }

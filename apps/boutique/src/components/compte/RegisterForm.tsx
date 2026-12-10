@@ -18,16 +18,21 @@ export type RegisterResult = { ok: true } | { ok: false; message: string };
 
 export interface RegisterFormProps {
   onSubmit: (values: RegisterValues) => Promise<RegisterResult>;
+  initialEmail?: string;
   className?: string;
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Inscription : compte toujours facultatif pour commander. */
-export function RegisterForm({ onSubmit, className }: RegisterFormProps) {
+export function RegisterForm({
+  onSubmit,
+  initialEmail = '',
+  className,
+}: RegisterFormProps) {
   const uid = useId();
   const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(initialEmail);
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');

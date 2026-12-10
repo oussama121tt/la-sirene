@@ -69,6 +69,11 @@ describe('RegisterForm', () => {
     });
   });
 
+  it('préremplit l’e-mail quand il vient de la commande', () => {
+    render(<RegisterForm onSubmit={vi.fn()} initialEmail="amira@example.tn" />);
+    expect(screen.getByLabelText('E-mail')).toHaveValue('amira@example.tn');
+  });
+
   it('affiche l’erreur du serveur', async () => {
     const onSubmit = vi.fn(async () => ({ ok: false as const, message: 'Cet e-mail est déjà utilisé.' }));
     render(<RegisterForm onSubmit={onSubmit} />);
