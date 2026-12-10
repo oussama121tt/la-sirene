@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Placeholder } from '../../components/placeholder';
+import { CompteClient } from './compte-client';
 import { pageMetadata } from '../../lib/seo';
 
 export const metadata: Metadata = pageMetadata({
@@ -10,5 +10,14 @@ export const metadata: Metadata = pageMetadata({
 });
 
 export default function Page() {
-  return <Placeholder title="Compte" />;
+  return (
+    <main className="mx-auto max-w-md px-4 py-8">
+      <h1 className="font-display text-title font-semibold text-brand-navy">
+        Compte
+      </h1>
+      <div className="mt-6">
+        <CompteClient />
+      </div>
+    </main>
+  );
 }
