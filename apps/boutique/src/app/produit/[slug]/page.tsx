@@ -4,6 +4,7 @@ import { ProductCard } from '../../../components/catalogue/ProductCard';
 import { ProductGrid } from '../../../components/catalogue/ProductGrid';
 import { SectionHeader } from '../../../components/catalogue/SectionHeader';
 import { ProductView } from '../../../components/product/product-view';
+import { ReviewsSection } from '../../../components/avis/ReviewsSection';
 import { JsonLd } from '../../../components/json-ld';
 import { CatalogError, getProduct, getProducts } from '../../../lib/api';
 import { breadcrumbJsonLd, productJsonLd } from '../../../lib/json-ld';
@@ -89,6 +90,13 @@ export default async function Page({ params, searchParams }: Props) {
       <ProductView
         product={product}
         initialSku={typeof v === 'string' ? v : null}
+      />
+      <ReviewsSection
+        productId={product.id}
+        slug={slug}
+        average={product.reviews.average}
+        count={product.reviews.count}
+        distribution={product.reviews.distribution}
       />
       {related.length > 0 && (
         <section aria-label="Vous aimerez aussi" className="space-y-4">
