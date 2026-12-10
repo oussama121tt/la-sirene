@@ -5,12 +5,18 @@ import {
   render,
   screen,
 } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import type { ProductData } from '../../lib/api/types';
+import { CartProvider } from '../cart-provider';
 import { ShopProvider } from '../shop-provider';
 import { Description, ProductView } from './product-view';
 
 const replace = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }));
+
+function renderProduct(node: ReactElement) {
+  return render(<CartProvider>{node}</CartProvider>);
+}
 
 afterEach(() => {
   cleanup();
@@ -106,30 +112,30 @@ describe('ProductView', () => {
   ];
 
   it('choisit la variante par défaut : la moins chère en stock', () => {
-    render(<ProductView product={product(two)} initialSku={null} />);
+    renderProduct(<ProductView product={product(two)} initialSku={null} />);
     expect(screen.getByText('Réf. B')).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: '3' })).toBeChecked();
   });
 
   it('prend la variante de ?v= et ignore un code inconnu', () => {
-    const { unmount } = render(
+    const { unmount } = renderProduct(
       <ProductView product={product(two)} initialSku="A" />,
     );
     expect(screen.getByText('Réf. A')).toBeInTheDocument();
     unmount();
-    render(<ProductView product={product(two)} initialSku="ZZZ" />);
+    renderProduct(<ProductView product={product(two)} initialSku="ZZZ" />);
     expect(screen.getByText('Réf. B')).toBeInTheDocument();
   });
 
   it('change de variante et met ?v= dans l’adresse', () => {
-    render(<ProductView product={product(two)} initialSku={null} />);
+    renderProduct(<ProductView product={product(two)} initialSku={null} />);
     fireEvent.click(screen.getByRole('radio', { name: '2,5' }));
     expect(screen.getByText('Réf. A')).toBeInTheDocument();
     expect(replace).toHaveBeenCalledWith('?v=A', { scroll: false });
   });
 
   it('n’affiche pas de sélecteur sans déclinaison', () => {
-    render(
+    renderProduct(
       <ProductView
         product={product([variant('A', {}, '5.000')], { axes: [] })}
         initialSku={null}
@@ -139,7 +145,7 @@ describe('ProductView', () => {
   });
 
   it('propose d’appeler pour la date de retour en cas de rupture', () => {
-    render(
+    renderProduct(
       <ShopProvider value={{ name: 'La Sirène', phone: '+21622345678' }}>
         <ProductView
           product={product([
@@ -158,13 +164,13 @@ describe('ProductView', () => {
   });
 
   it('sans numéro dans les réglages, aucune action d’appel', () => {
-    render(<ProductView product={product(two)} initialSku={null} />);
+    renderProduct(<ProductView product={product(two)} initialSku={null} />);
     expect(screen.queryByRole('link', { name: /Commander/ })).toBeNull();
     expect(screen.queryByText(/Indiquez la référence/)).toBeNull();
   });
 
   it('montre en information un axe à une seule valeur, sans sélecteur', () => {
-    render(
+    renderProduct(
       <ProductView
         product={product([variant('A', { taille: 3 }, '5.000')], {
           axes: [
@@ -191,7 +197,7 @@ describe('ProductView', () => {
       return next++;
     });
     vi.stubGlobal('cancelAnimationFrame', (id: number) => queue.delete(id));
-    render(<ProductView product={product(two)} initialSku={null} />);
+    renderProduct(<ProductView product={product(two)} initialSku={null} />);
 
     const scroll = add.mock.calls.find(([type]) => type === 'scroll');
     expect(scroll?.[2]).toEqual({ passive: true });
@@ -208,7 +214,7 @@ describe('ProductView', () => {
   });
 
   it('montre la barre fixe quand le bouton sort par le haut', () => {
-    render(<ProductView product={product(two)} initialSku={null} />);
+    renderProduct(<ProductView product={product(two)} initialSku={null} />);
     const bar = screen.getByTestId('barre-fixe');
     expect(bar).toHaveAttribute('inert');
     scrollTo(-10);

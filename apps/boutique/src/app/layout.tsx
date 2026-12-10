@@ -3,6 +3,7 @@ import { Inter, Oswald } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { AnnouncementBar } from '../components/announcement-bar';
 import { BottomNav } from '../components/bottom-nav';
+import { CartProvider } from '../components/cart-provider';
 import { ChatBubble } from '../components/chat-bubble';
 import { Footer } from '../components/Footer';
 import { Header } from '../components/header';
@@ -58,17 +59,19 @@ export default async function RootLayout({
           visible (unités cqw), sans compter la barre de défilement. */}
       <body className="@container/page min-h-dvh antialiased">
         <ShopProvider value={{ name: shop.name, phone: shop.phone }}>
-          <SearchProvider techniques={menu?.techniques ?? []}>
-            <AnnouncementBar />
-            <Header menu={menu} />
-            {/* Marge basse : la barre fixe ne masque pas le contenu. */}
-            <main className="px-safe mx-auto w-full max-w-5xl py-6 pb-10 lg:pb-16">
-              {children}
-            </main>
-            <Footer shop={shop} />
-            <ChatBubble />
-            <BottomNav />
-          </SearchProvider>
+          <CartProvider>
+            <SearchProvider techniques={menu?.techniques ?? []}>
+              <AnnouncementBar />
+              <Header menu={menu} />
+              {/* Marge basse : la barre fixe ne masque pas le contenu. */}
+              <main className="px-safe mx-auto w-full max-w-5xl py-6 pb-10 lg:pb-16">
+                {children}
+              </main>
+              <Footer shop={shop} />
+              <ChatBubble />
+              <BottomNav />
+            </SearchProvider>
+          </CartProvider>
         </ShopProvider>
       </body>
     </html>

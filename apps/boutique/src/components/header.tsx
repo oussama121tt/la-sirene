@@ -1,6 +1,7 @@
 'use client';
 
 import { Button, buttonVariants } from '@la-sirene/ui/button';
+import { cn } from '@la-sirene/ui/cn';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
@@ -13,6 +14,8 @@ import {
 import { trapTab } from '../lib/dialog';
 import type { MenuData } from '../lib/menu';
 import { phoneHref } from '../lib/shop';
+import { useCart } from './cart-provider';
+import { CartBadge } from './commande/CartBadge';
 import { Logo } from './logo';
 import { useShop } from './shop-provider';
 import { MenuContent } from './menu-drawer';
@@ -63,6 +66,7 @@ export function Header({ menu }: { menu: MenuData | null }) {
   const close = () => drawer.current?.close();
   const { open: openSearch } = useSearch();
   const shop = useShop();
+  const { count } = useCart();
   const wide = useSyncExternalStore(subscribeWide, isWide, () => false);
 
   /** Un toucher sur le fond (hors du tiroir) le referme. */
@@ -135,6 +139,27 @@ export function Header({ menu }: { menu: MenuData | null }) {
               Appeler
             </a>
           )}
+          {/* Sur téléphone, le panier est déjà dans la barre du bas. */}
+          <Link
+            prefetch={false}
+            href="/panier"
+            className={cn(buttonVariants({ variant: 'ghost' }), 'hidden lg:inline-flex')}
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              className="size-6 fill-none stroke-current stroke-2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M3 4h2l2.5 11h10L20 8H6M9 20h.01M17 20h.01" />
+            </svg>
+            <span className="sr-only">Panier</span>
+            <CartBadge
+              count={count}
+              label={`${count} article${count > 1 ? 's' : ''} dans le panier`}
+            />
+          </Link>
         </div>
       </div>
 

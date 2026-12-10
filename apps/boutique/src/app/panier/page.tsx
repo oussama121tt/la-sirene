@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
-import { Placeholder } from '../../components/placeholder';
+import { Breadcrumb } from '../../components/catalogue/Breadcrumb';
 import { pageMetadata } from '../../lib/seo';
+import { PanierContent } from './panier-content';
 
 export const metadata: Metadata = pageMetadata({
   title: 'Panier',
@@ -10,5 +11,13 @@ export const metadata: Metadata = pageMetadata({
 });
 
 export default function Page() {
-  return <Placeholder title="Panier" />;
+  return (
+    <div className="space-y-6">
+      <Breadcrumb items={[{ label: 'Accueil', href: '/' }, { label: 'Panier' }]} />
+      <h1 className="font-display text-title font-semibold text-brand-navy">
+        Panier
+      </h1>
+      <PanierContent />
+    </div>
+  );
 }
