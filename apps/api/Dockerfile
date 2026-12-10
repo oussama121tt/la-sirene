@@ -50,8 +50,9 @@ RUN apk add --no-cache curl
 WORKDIR /app
 ENV NODE_ENV=production
 RUN addgroup -S lasirene && adduser -S lasirene -G lasirene
-# npm (donc son node-tar) ne sert jamais ici : seul "node dist/main.js"
-# tourne. On l'enlève plutôt que d'attendre un correctif de l'image de base.
+# npm (donc son node-tar) ne sert jamais ici : seul "node apps/api/dist/main.js"
+# (ou worker.js) tourne. On l'enlève plutôt que d'attendre un correctif de
+# l'image de base.
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 # dist reste sous apps/api/ (pas aplati à la racine) : pnpm installe les
 # dépendances propres à l'API dans apps/api/node_modules, pas à la racine, et
