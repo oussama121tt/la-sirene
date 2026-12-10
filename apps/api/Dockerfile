@@ -53,11 +53,15 @@ RUN addgroup -S lasirene && adduser -S lasirene -G lasirene
 # npm (donc son node-tar) ne sert jamais ici : seul "node dist/main.js"
 # tourne. On l'enlève plutôt que d'attendre un correctif de l'image de base.
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
-COPY --from=build /app/apps/api/dist ./dist
+# dist reste sous apps/api/ (pas aplati à la racine) : pnpm installe les
+# dépendances propres à l'API dans apps/api/node_modules, pas à la racine, et
+# la résolution de modules de Node remonte depuis le dossier de main.js — il
+# faut donc qu'apps/api/node_modules soit un ancêtre de dist/main.js.
+COPY --from=build /app/apps/api/dist ./apps/api/dist
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=prod-deps /app/apps/api/node_modules ./apps/api/node_modules
 USER lasirene
 EXPOSE 3001
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD curl -fsS "http://127.0.0.1:${PORT:-3001}/api/health/live" || exit 1
-CMD ["node", "dist/main.js"]
+CMD ["node", "apps/api/dist/main.js"]
