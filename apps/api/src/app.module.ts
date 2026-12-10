@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
+import { AccountModule } from './account/account.module.js';
 import { AdminAuthGuard } from './auth/admin-auth.guard.js';
 import { AttributesModule } from './attributes/attributes.module.js';
 import { AuthModule } from './auth/auth.module.js';
@@ -75,6 +76,7 @@ import { SearchModule } from './search/search.module.js';
     SettingsModule,
     CartModule,
     OrdersModule,
+    AccountModule,
   ],
   providers: [
     // L'ordre compte : débit par IP, CSRF, authentification, débit par
