@@ -2,6 +2,13 @@
 // rédige le message en français. Les modèles des commandes et des comptes
 // s'ajoutent ici.
 import type { RenderedEmail } from './layout.js';
+import {
+  accountAlreadyExists,
+  accountVerifyCode,
+  emailChangeCode,
+  passwordResetDone,
+  passwordResetLink,
+} from './account.js';
 import { newOrderAlert, orderReceived } from './order.js';
 import { backInStock, lowStock, outOfStock } from './stock-alert.js';
 
@@ -11,6 +18,11 @@ export const TEMPLATES = {
   'commande-recue': orderReceived,
   'nouvelle-commande': newOrderAlert,
   'produit-de-retour': backInStock,
+  'compte-code-confirmation': accountVerifyCode,
+  'compte-deja-existant': accountAlreadyExists,
+  'compte-changement-email': emailChangeCode,
+  'compte-mot-de-passe-oublie': passwordResetLink,
+  'compte-mot-de-passe-change': passwordResetDone,
 } as const satisfies Record<string, (data: unknown) => RenderedEmail>;
 
 export type EmailTemplate = keyof typeof TEMPLATES;

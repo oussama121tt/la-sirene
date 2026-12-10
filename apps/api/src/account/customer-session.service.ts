@@ -65,4 +65,16 @@ export class CustomerSessionService {
       data: { revokedAt: new Date() },
     });
   }
+
+  /** Révoque toutes les sessions d'un client (mot de passe changé ou oublié). */
+  async revokeAll(customerId: string, exceptSessionId?: string): Promise<void> {
+    await this.prisma.customerSession.updateMany({
+      where: {
+        customerId,
+        revokedAt: null,
+        ...(exceptSessionId ? { id: { not: exceptSessionId } } : {}),
+      },
+      data: { revokedAt: new Date() },
+    });
+  }
 }

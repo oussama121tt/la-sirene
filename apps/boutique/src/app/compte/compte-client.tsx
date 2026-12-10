@@ -18,7 +18,7 @@ export function CompteClient() {
       profile={profile}
       onLogout={async () => {
         await logout();
-        router.replace('/compte/connexion');
+        router.replace('/connexion');
       }}
     />
   );

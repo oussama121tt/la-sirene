@@ -366,6 +366,99 @@ Tests exécutés avant chaque commit (ciblés, machine locale) :
   compte.spec.ts` (3/3), `playwright test responsive.spec.ts -g "pages du
   compte"` à 320 px seulement (2/2).
 
+## Correction d'étape E : la première version suivait la page de démo, pas la consigne
+
+En reprenant le travail après une compaction, j'ai retrouvé — en relisant le
+texte brut de la consigne d'étape E dans la transcription, pas en me fiant à
+mon propre résumé — que la consigne réelle demande un compte **e-mail et mot
+de passe** (argon2id, code de confirmation par e-mail, mot de passe oublié
+par lien). La première version (ci-dessus) est un compte **téléphone et SMS**
+: je l'ai construite à partir d'une page de démonstration déjà présente dans
+le dépôt (`apercu-compte`), sans relire la consigne écrite. Cette page de
+démo n'est pas une consigne — elle contenait d'ailleurs aussi une alerte par
+SMS, alors que le SMS avait déjà été écarté explicitement plus tôt dans cette
+même session (« jamais SMS », voir CLAUDE.md).
+
+Corrigé sur cette même branche (`sprint4/comptes`), sans rouvrir de PR :
+
+- Nouvelle migration (`20261210050000_comptes_clients_email_mot_de_passe`,
+  jamais d'édition d'une migration déjà appliquée) : `Customer.email`
+  devient obligatoire et unique, `phone` devient facultatif et non unique,
+  ajout de `passwordHash`/`emailVerifiedAt`/`failedLoginCount`/
+  `lockedUntil`/`lastLoginAt` (mêmes noms que `AdminUser`). `OtpCode`
+  (téléphone) remplacé par `EmailCode` (e-mail, avec un `purpose` :
+  inscription ou changement d'adresse) et `PasswordResetToken` (lien à
+  usage unique). Ajout de `WishlistItem`.
+- Mot de passe : réutilisation directe de `auth/password.ts`
+  (argon2id, déjà utilisé par `AdminUser`) — aucune nouvelle dépendance de
+  hachage. Verrouillage après 5 échecs, temps de réponse égal pour une
+  adresse inconnue (haché fictif), même principe que `AuthService` (admin).
+- `EmailCodeService` : même durcissement que l'ancien `OtpService`
+  (scrypt pour le code à faible entropie, compteur d'essais atomique,
+  plafond d'envois par heure, invalidation du code précédent), mais par
+  e-mail et sans code fixe en test.
+- `SmsService` et le code de test fixe (`'123456'`) supprimés. Les e-mails
+  (code de confirmation, adresse déjà utilisée, mot de passe oublié,
+  changement d'adresse, confirmation de changement de mot de passe) passent
+  par `EmailService`, comme les e-mails de commande.
+- Cookie de session client : `SameSite=Lax` (celui de l'admin reste
+  `Strict`) — `cookieOptions()` accepte maintenant un `sameSite` facultatif.
+- Rattachement des commandes passées en invité : par **adresse e-mail
+  confirmée**, jamais par téléphone (le téléphone reste facultatif et non
+  vérifié sur le compte — le rattacher aurait pu révéler l'historique d'un
+  autre client à qui n'importe qui connaîtrait son numéro).
+- `/inscription` et `/connexion` (pages de premier niveau, comme le demande
+  la consigne) remplacent `/compte/connexion` ; ajout de
+  `/mot-de-passe-oublie` et `/reinitialiser-mot-de-passe`. Lien
+  `/compte/envies` restauré dans `AccountMenu` (il avait été retiré par
+  erreur, pensant la liste d'envies hors périmètre) et page `/compte/envies`
+  construite avec `WishlistButton`/`WishlistGrid`, déjà présents dans le
+  dépôt. Ajout de `/compte/commandes/[numero]` (détail, `OrderTimeline`) et
+  `/compte/donnees-personnelles`. `/compte/informations` complétée :
+  changement de mot de passe (avec l'actuel), changement d'adresse e-mail
+  (par code), suppression du compte (mot de passe requis, commandes
+  conservées mais anonymisées : nom, téléphone et e-mail effacés).
+- `packages/config/e2e-routes.ts` mis à jour (nouvelles pages, routes
+  disparues retirées).
+- Tests ajoutés (`apps/api/test/account.e2e-spec.ts`, 16 scénarios) :
+  inscription puis code correct/incorrect, réponse identique si l'adresse
+  existe déjà (avec e-mail au titulaire), rattachement des commandes
+  d'invité par e-mail confirmé, rattachement à la création en étant
+  connecté, verrouillage après 5 échecs de connexion, connexion refusée
+  avant confirmation du compte, renvoi de code limité et invalidation du
+  précédent, blocage après 5 essais de code, isolation entre deux comptes
+  sur les adresses, plafond de 5 adresses, mot de passe oublié (réponse
+  identique, lien à usage unique, révocation des sessions), changement de
+  mot de passe, liste d'envies, suppression de compte (anonymisation).
+- Côté boutique : nouveaux composants (`RegisterForm`, `LoginForm`,
+  `VerifyCodeForm`, `ForgotPasswordForm`, `ResetPasswordForm`,
+  `ChangePasswordForm`, `EmailChangeForm`, `DeleteAccountForm`), chacun avec
+  son propre test unitaire ; `OtpStep`/`PhoneLoginForm` (téléphone)
+  supprimés avec leurs tests ; `ProfileForm` et `AccountMenu` adaptés au
+  nouveau profil (e-mail obligatoire, téléphone facultatif) ; page de
+  démonstration `apercu-compte` mise à jour (elle importait les composants
+  supprimés, ce qui aurait cassé la construction).
+- e2e Playwright (`compte.spec.ts`, `session.setup.ts`) : lit le vrai code
+  de confirmation dans Mailpit (`e2e/mailpit.ts`, API REST de Mailpit)
+  plutôt qu'un code fixe — conforme à la consigne (« inscription avec le
+  code lu dans Mailpit »). Exécuté réellement cette fois (pile complète :
+  build API + build boutique + Postgres + Mailpit), 3/3, plus
+  `responsive.spec.ts` complet (32/32, les 5 largeurs) : les nouvelles
+  pages ne débordent nulle part.
+
+**Vérifié avant ce commit** (contrairement aux étapes précédentes où seule
+une largeur avait été testée) : `tsc --noEmit` et `oxlint` sur `apps/api` et
+`apps/boutique` (propres), `vitest run test/account.e2e-spec.ts` (16/16),
+`vitest run test/orders.e2e-spec.ts test/restock-alert.e2e-spec.ts` (26/26,
+non régression), `vitest run src` sur la boutique (420/420, non régression),
+`playwright test compte.spec.ts` (3/3, pile complète) et `playwright test
+responsive.spec.ts` (32/32, 5 largeurs, pile complète).
+
+**Non vérifié par moi (pour l'agent de vérification)** : suite complète de
+l'API (seuls les fichiers ci-dessus ont été lancés, pas les 46 fichiers/566
+tests), CI, revue de code, test capricieux. PR #22 à relire en entier (sa
+description sera mise à jour pour refléter cette correction).
+
 ## Reste à faire (dans l'ordre)
 
 1. Étapes F à N (commandes/codes promo admin, avis, sécurité, accès

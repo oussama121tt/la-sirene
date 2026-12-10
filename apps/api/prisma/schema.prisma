@@ -188,6 +188,7 @@ model Product {
   categories ProductCategory[]
   variants   ProductVariant[]
   images     ProductImage[]
+  wishlistedBy WishlistItem[]
 
   @@index([brandId])
   @@index([status, createdAt])
@@ -569,19 +570,27 @@ model Order {
   @@index([customerId])
 }
 
-// Compte client : identité par numéro de téléphone, vérifié par code à usage
-// unique envoyé par SMS (jamais de mot de passe côté boutique).
+// Compte client : identité par e-mail, mot de passe (argon2id, même schéma
+// que AdminUser), actif seulement après le code reçu par e-mail. Le
+// téléphone est facultatif (utile à la livraison, jamais à l'identité).
 model Customer {
-  id        String   @id @default(cuid())
+  id               String    @id @default(cuid())
+  email            String    @unique
+  passwordHash     String
+  fullName         String
   // 8 chiffres, sans indicatif.
-  phone     String   @unique
-  fullName  String?
-  email     String?  @unique
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  phone            String?
+  emailVerifiedAt  DateTime? @db.Timestamptz(3)
+  failedLoginCount Int       @default(0)
+  lockedUntil      DateTime? @db.Timestamptz(3)
+  lastLoginAt      DateTime? @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @db.Timestamptz(3)
 
-  sessions  CustomerSession[]
-  addresses CustomerAddress[]
-  orders    Order[]
+  sessions      CustomerSession[]
+  addresses     CustomerAddress[]
+  wishlist      WishlistItem[]
+  orders        Order[]
+  resetTokens   PasswordResetToken[]
 }
 
 model CustomerSession {
@@ -620,13 +629,17 @@ model CustomerAddress {
   @@index([customerId])
 }
 
-// Code à usage unique envoyé par SMS. Une ligne par envoi (jamais réécrite) :
-// le dernier envoi valide pour un numéro est le plus récent, non consommé,
-// non expiré.
-model OtpCode {
+// Code à usage unique envoyé par e-mail (activation du compte, ou
+// changement d'adresse). Une ligne par envoi (jamais réécrite) : le
+// dernier envoi valide pour cette adresse est le plus récent, non
+// consommé, non expiré.
+model EmailCode {
   id         String    @id @default(cuid())
-  // 8 chiffres, sans indicatif.
-  phone      String
+  email      String
+  purpose    EmailCodePurpose
+  // Rempli seulement pour EMAIL_CHANGE : la nouvelle adresse, pas encore
+  // affectée au compte tant que le code n'est pas confirmé.
+  customerId String?
   // SHA-256 du code. Le code en clair n'est jamais stocké.
   codeHash   String
   attempts   Int       @default(0)
@@ -634,7 +647,40 @@ model OtpCode {
   consumedAt DateTime? @db.Timestamptz(3)
   createdAt  DateTime  @default(now()) @db.Timestamptz(3)
 
-  @@index([phone, createdAt])
+  @@index([email, purpose, createdAt])
+}
+
+enum EmailCodePurpose {
+  SIGNUP
+  EMAIL_CHANGE
+}
+
+// Lien à usage unique (mot de passe oublié), jamais un code à saisir.
+model PasswordResetToken {
+  id         String    @id @default(cuid())
+  customerId String
+  // SHA-256 du jeton. Le jeton en clair n'est jamais stocké.
+  tokenHash  String    @unique
+  expiresAt  DateTime  @db.Timestamptz(3)
+  consumedAt DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+}
+
+model WishlistItem {
+  id         String   @id @default(cuid())
+  customerId String
+  productId  String
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([customerId, productId])
+  @@index([productId])
 }
 
 // Figé à la commande : le prix et le nom affichés ne changent plus après

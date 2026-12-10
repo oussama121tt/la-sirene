@@ -1,5 +1,5 @@
-// Compte client (4.4) : connexion par SMS (code à usage unique), jamais de
-// mot de passe. Commander reste toujours possible sans compte (invité), voir
+// Compte client (4.4) : e-mail et mot de passe (argon2id). Toujours
+// facultatif : commander reste possible sans compte (invité), voir
 // orders.controller.ts.
 import {
   Body,
@@ -27,13 +27,26 @@ import { Public } from '../auth/decorators.js';
 import { orderNumber } from '../common/order-number.js';
 import { Env } from '../config/env.validation.js';
 import { AccountService } from './account.service.js';
-import { AddressDto, StartOtpDto, UpdateProfileDto, VerifyOtpDto } from './account.dto.js';
+import { CustomerAuthService } from './customer-auth.service.js';
+import {
+  AddressDto,
+  ChangeCustomerPasswordDto,
+  ConfirmEmailChangeDto,
+  CustomerLoginDto,
+  DeleteAccountDto,
+  ForgotPasswordDto,
+  RegisterDto,
+  RequestEmailChangeDto,
+  ResendCodeDto,
+  ResetPasswordDto,
+  UpdateProfileDto,
+  VerifyEmailDto,
+} from './account.dto.js';
 import { CustomerAuth } from './decorators.js';
 import { CustomerAuthGuard } from './customer-auth.guard.js';
 import { CustomerSessionService } from './customer-session.service.js';
-import { OtpService } from './otp.service.js';
 
-/** 5 requêtes par minute et par IP : un code par SMS coûte de l'argent. */
+/** 5 requêtes par minute et par IP : un code ou un envoi coûte de l'argent. */
 const Strict = () => Throttle({ default: { limit: 5, ttl: 60_000 } });
 
 const money = (value: { toFixed(n: number): string }) => value.toFixed(3);
@@ -42,40 +55,73 @@ const money = (value: { toFixed(n: number): string }) => value.toFixed(3);
 @Controller('account')
 export class AccountController {
   private readonly production: boolean;
+  private readonly siteUrl: string;
 
   constructor(
     private readonly account: AccountService,
-    private readonly otp: OtpService,
+    private readonly customerAuth: CustomerAuthService,
     private readonly sessions: CustomerSessionService,
     config: ConfigService<Env, true>,
   ) {
     this.production = config.get('NODE_ENV', { infer: true }) === 'production';
+    this.siteUrl = config.get('SITE_PUBLIC_URL', { infer: true });
   }
 
   @Strict()
-  @Post('otp/start')
+  @Post('register')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async startOtp(@Body() { phone }: StartOtpDto) {
-    await this.otp.start(phone);
+  async register(@Body() dto: RegisterDto) {
+    await this.customerAuth.register(dto, `${this.siteUrl}/connexion`);
+  }
+
+  @Strict()
+  @Post('verify-email')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async verifyEmail(@Body() dto: VerifyEmailDto) {
+    await this.customerAuth.verifyEmail(dto);
+  }
+
+  @Strict()
+  @Post('verify-email/resend')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async resendCode(@Body() { email }: ResendCodeDto) {
+    await this.customerAuth.sendVerificationCode(email);
   }
 
   @Strict()
   @Post('login')
   @HttpCode(HttpStatus.OK)
   async login(
-    @Body() { phone, code }: VerifyOtpDto,
+    @Body() dto: CustomerLoginDto,
     @Req() request: AdminRequest,
     @Res({ passthrough: true }) reply: AdminReply,
   ) {
-    await this.otp.verify(phone, code);
-    const customer = await this.account.findOrCreateByPhone(phone);
-    const token = await this.sessions.create(customer.id, clientInfo(request));
-    reply.setCookie(
-      CUSTOMER_SESSION_COOKIE,
-      token,
-      cookieOptions(this.production, { maxAge: this.sessions.maxAgeSeconds }),
+    const { token, profile } = await this.customerAuth.login(
+      dto,
+      clientInfo(request),
     );
-    return customer;
+    reply.setCookie(CUSTOMER_SESSION_COOKIE, token, {
+      ...cookieOptions(this.production, { maxAge: this.sessions.maxAgeSeconds }),
+      sameSite: 'lax',
+    });
+    return profile;
+  }
+
+  @Strict()
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async forgotPassword(@Body() dto: ForgotPasswordDto) {
+    await this.customerAuth.forgotPassword(
+      dto,
+      `${this.siteUrl}/reinitialiser-mot-de-passe?jeton=`,
+    );
+  }
+
+  @Strict()
+  @Post('reset-password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async resetPassword(@Body() dto: ResetPasswordDto) {
+    await this.customerAuth.resetPassword(dto);
   }
 
   @UseGuards(CustomerAuthGuard)
@@ -86,7 +132,10 @@ export class AccountController {
     @Res({ passthrough: true }) reply: AdminReply,
   ) {
     await this.sessions.revoke(auth.sessionId);
-    reply.clearCookie(CUSTOMER_SESSION_COOKIE, cookieOptions(this.production));
+    reply.clearCookie(CUSTOMER_SESSION_COOKIE, {
+      ...cookieOptions(this.production),
+      sameSite: 'lax',
+    });
   }
 
   @UseGuards(CustomerAuthGuard)
@@ -102,6 +151,54 @@ export class AccountController {
     @Body() dto: UpdateProfileDto,
   ) {
     return this.account.updateProfile(customer.id, dto);
+  }
+
+  @UseGuards(CustomerAuthGuard)
+  @Post('password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async changePassword(
+    @CustomerAuth() auth: CustomerAuthContext,
+    @Body() dto: ChangeCustomerPasswordDto,
+  ) {
+    await this.customerAuth.changePassword(
+      auth.customer.id,
+      auth.sessionId,
+      dto,
+    );
+  }
+
+  @UseGuards(CustomerAuthGuard)
+  @Post('email')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async requestEmailChange(
+    @CustomerAuth() { customer }: CustomerAuthContext,
+    @Body() dto: RequestEmailChangeDto,
+  ) {
+    await this.customerAuth.requestEmailChange(customer.id, dto);
+  }
+
+  @UseGuards(CustomerAuthGuard)
+  @Post('email/confirm')
+  async confirmEmailChange(
+    @CustomerAuth() { customer }: CustomerAuthContext,
+    @Body() dto: ConfirmEmailChangeDto,
+  ) {
+    return this.customerAuth.confirmEmailChange(customer.id, dto);
+  }
+
+  @UseGuards(CustomerAuthGuard)
+  @Delete('me')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async deleteAccount(
+    @CustomerAuth() auth: CustomerAuthContext,
+    @Body() dto: DeleteAccountDto,
+    @Res({ passthrough: true }) reply: AdminReply,
+  ) {
+    await this.customerAuth.deleteAccount(auth.customer.id, dto);
+    reply.clearCookie(CUSTOMER_SESSION_COOKIE, {
+      ...cookieOptions(this.production),
+      sameSite: 'lax',
+    });
   }
 
   @UseGuards(CustomerAuthGuard)
@@ -150,16 +247,66 @@ export class AccountController {
   }
 
   @UseGuards(CustomerAuthGuard)
+  @Get('wishlist')
+  wishlist(@CustomerAuth() { customer }: CustomerAuthContext) {
+    return this.account.listWishlist(customer.id);
+  }
+
+  @UseGuards(CustomerAuthGuard)
+  @Post('wishlist/:productId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  addToWishlist(
+    @CustomerAuth() { customer }: CustomerAuthContext,
+    @Param('productId') productId: string,
+  ) {
+    return this.account.addToWishlist(customer.id, productId);
+  }
+
+  @UseGuards(CustomerAuthGuard)
+  @Delete('wishlist/:productId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  removeFromWishlist(
+    @CustomerAuth() { customer }: CustomerAuthContext,
+    @Param('productId') productId: string,
+  ) {
+    return this.account.removeFromWishlist(customer.id, productId);
+  }
+
+  @UseGuards(CustomerAuthGuard)
   @Get('orders')
   async orders(@CustomerAuth() { customer }: CustomerAuthContext) {
     const orders = await this.account.listOrders(customer.id);
     return orders.map((order) => ({
-      href: `/commande/confirmation/${orderNumber(order.createdAt, order.seq)}`,
+      href: `/compte/commandes/${orderNumber(order.createdAt, order.seq)}`,
       number: orderNumber(order.createdAt, order.seq),
       createdAt: order.createdAt.toISOString(),
       status: order.status,
       itemCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
       total: money(order.total),
     }));
+  }
+
+  @UseGuards(CustomerAuthGuard)
+  @Get('orders/:number')
+  async orderDetail(
+    @CustomerAuth() { customer }: CustomerAuthContext,
+    @Param('number') number: string,
+  ) {
+    const order = await this.account.getOrderDetail(customer.id, number);
+    return {
+      status: order.status,
+      createdAt: order.createdAt.toISOString(),
+      total: money(order.total),
+      items: order.items.map((item) => ({
+        name: item.productName,
+        quantity: item.quantity,
+        unitPrice: money(item.unitPrice),
+      })),
+      statusEvents: order.events.map((event) => ({
+        status: event.status,
+        createdAt: event.createdAt.toISOString(),
+        note: event.note,
+      })),
+    };
   }
 }
