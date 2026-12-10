@@ -7,6 +7,9 @@ if (!apiUrl) {
   );
 }
 
+/** Adresse de l'API vue du serveur de la boutique, jamais envoyée au navigateur. */
+const apiInternalUrl = process.env.API_INTERNAL_URL ?? apiUrl;
+
 if (!process.env.SITE_URL) {
   throw new Error(
     "SITE_URL manquante : adresse publique de la boutique (canoniques, plan du site)",
@@ -15,7 +18,7 @@ if (!process.env.SITE_URL) {
 
 const dev = process.env.NODE_ENV === 'development';
 
-// Content-Security-Policy : middleware.ts, qui a besoin d'un nonce distinct
+// Content-Security-Policy : src/proxy.ts, qui a besoin d'un nonce distinct
 // par requête (impossible ici, ces en-têtes sont figés à la construction).
 const securityHeaders = [
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
@@ -46,6 +49,21 @@ const nextConfig: NextConfig = {
   // lieu de tout transmettre comme le ferait une réécriture) : elles
   // s'affichent quelle que soit l'adresse du site, et l'URL interne reste
   // côté serveur, jamais envoyée au navigateur.
+  //
+  // Le reste de l'API (panier, commande, compte, avis…) est relayé de la
+  // même façon que l'admin (voir apps/admin/next.config.ts) : le navigateur
+  // ne parle qu'à l'adresse de la boutique, quelle qu'elle soit (Wi-Fi local
+  // compris). Le cookie du compte client reste ainsi du même site.
+  async rewrites() {
+    const apiTarget = apiInternalUrl.replace(/\/$/, '');
+    // Jamais /api/admin/* : rien d'autre que la boutique elle-même ici.
+    return [
+      {
+        source: '/api/:path((?!admin/).*)',
+        destination: `${apiTarget}/api/:path`,
+      },
+    ];
+  },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

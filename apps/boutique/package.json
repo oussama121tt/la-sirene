@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "NEXT_TELEMETRY_DISABLED=1 next dev -p 3000 -H 127.0.0.1",
+    "dev": "node ../../scripts/dev-host.mjs 3000",
     "build": "NEXT_TELEMETRY_DISABLED=1 next build",
     "start": "NEXT_TELEMETRY_DISABLED=1 next start -p 3000 -H 127.0.0.1",
     "lint": "oxlint src/ e2e/",

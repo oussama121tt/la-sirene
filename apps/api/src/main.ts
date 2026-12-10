@@ -4,12 +4,14 @@ import { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module.js';
 import { configureApp, createFastifyAdapter } from './app.setup.js';
-import { Env } from './config/env.validation.js';
+import { Env, parseTrustProxy } from './config/env.validation.js';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
-    createFastifyAdapter({ trustProxy: process.env.TRUST_PROXY === 'true' }),
+    createFastifyAdapter({
+      trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
+    }),
     { bufferLogs: true },
   );
   // Journaux JSON (pino), avec un identifiant de requête qui suit l'appel.

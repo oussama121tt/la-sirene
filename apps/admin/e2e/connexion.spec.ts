@@ -38,6 +38,21 @@ test('connexion puis tableau de bord avec le nom', async ({ page }) => {
   await expect(page.getByText('Administrateur')).toBeVisible();
 });
 
+test('le cookie de session n’est jamais lisible par JavaScript (étape 4.8)', async ({
+  page,
+}) => {
+  await signIn(page);
+  await expect(page).toHaveURL('/tableau-de-bord');
+
+  const cookies = await page.context().cookies();
+  const session = cookies.find((cookie) => cookie.name === 'admin_session');
+  expect(session?.httpOnly).toBe(true);
+  // document.cookie ne peut lister que les cookies non httpOnly (le jeton
+  // CSRF, à double dépôt, doit rester lisible : ce n'est pas lui qu'on teste).
+  const visible = await page.evaluate(() => document.cookie);
+  expect(visible).not.toContain('admin_session=');
+});
+
 test('mauvais mot de passe : message d’erreur', async ({ page }) => {
   await signIn(page, 'Mauvais2026');
 

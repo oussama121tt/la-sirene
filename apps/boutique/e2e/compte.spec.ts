@@ -34,6 +34,22 @@ test.describe('Compte client', () => {
   test.describe('connecté', () => {
     test.use({ storageState: SESSION_FILE });
 
+    test('le cookie de session n’est jamais lisible par JavaScript (étape 4.8)', async ({
+      page,
+    }) => {
+      await page.goto('/compte');
+      const cookies = await page.context().cookies();
+      const session = cookies.find(
+        (cookie) => cookie.name === 'customer_session',
+      );
+      expect(session?.httpOnly).toBe(true);
+      // document.cookie ne peut lister que les cookies non httpOnly (le
+      // jeton CSRF, à double dépôt, doit rester lisible : ce n'est pas lui
+      // qu'on teste).
+      const visible = await page.evaluate(() => document.cookie);
+      expect(visible).not.toContain('customer_session=');
+    });
+
     test('modifie le profil, ajoute une adresse, liste d’envies et commandes', async ({ page }) => {
       await page.goto('/compte/informations');
       await page.getByLabel('Nom et prénom').fill('Amira Ben Salah');

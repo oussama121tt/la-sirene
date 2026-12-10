@@ -46,8 +46,16 @@ test.describe('recherche sur téléphone', () => {
   test('« turlute » : suggestions, puis choix d’un produit', async ({
     page,
   }) => {
+    const suggest = page.waitForResponse((res) =>
+      res.url().includes('/api/search/suggest'),
+    );
     await openSearch(page);
     await field(page).fill('turlute');
+    // Relayé par next.config.ts (étape 4.8) : jamais l'adresse interne de
+    // l'API, même origine que la page elle-même.
+    expect(new URL((await suggest).url()).origin).toBe(
+      new URL(page.url()).origin,
+    );
     const list = surface(page).getByRole('listbox', { name: 'Suggestions' });
     await expect(list).toBeVisible();
     await expect(list.getByRole('group', { name: 'Produits' })).toBeVisible();

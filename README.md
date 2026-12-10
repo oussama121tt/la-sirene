@@ -70,24 +70,42 @@ Avant d'envoyer : `pnpm verify`, puis `pnpm test:e2e`.
 
 ## Tester depuis un téléphone
 
-Sur un Wi-Fi de confiance, avec par exemple l'adresse `192.168.1.20` :
+Le navigateur (boutique ou admin) ne parle jamais à l'API directement : elle
+est relayée par le serveur Next lui-même (`API_INTERNAL_URL`, voir
+`src/proxy.ts` et `next.config.ts` de chaque front). Un téléphone n'a donc
+besoin de joindre que la boutique ou l'admin, jamais l'API, PostgreSQL ou les
+autres services, qui restent sur `127.0.0.1` dans tous les cas.
 
-1. Dans `apps/api/.env` : `HOST=0.0.0.0`,
-   `CORS_ORIGINS=http://192.168.1.20:3000` et
-   `ADMIN_ORIGINS=http://192.168.1.20:3002`.
-2. Dans les `.env.local` des fronts :
-   `NEXT_PUBLIC_API_URL=http://192.168.1.20:3001`.
-3. Lancer, chacun dans son terminal :
+**Sur le Wi-Fi de confiance du propriétaire (visibilité « Privé » seulement) :**
 
-```sh
-pnpm build
-pnpm --filter api start:prod
-pnpm --filter boutique start -H 0.0.0.0
-pnpm --filter admin start -H 0.0.0.0
-```
+1. `DEV_LAN=1 pnpm --filter boutique dev` (ou `--filter admin`) : le serveur
+   Next écoute alors sur toutes les interfaces (`0.0.0.0`), au lieu de
+   `127.0.0.1` par défaut. L'API continue de n'écouter que sur `127.0.0.1` :
+   rien à changer dans `apps/api/.env`.
+2. Trouver l'adresse IPv4 locale de ce PC (`ipconfig` sous Windows) et ouvrir
+   `http://<cette-adresse>:3000` (boutique) ou `:3002` (admin) depuis le
+   téléphone, connecté au même Wi-Fi.
+3. Le rechargement à chaud (HMR) peut ne pas fonctionner entre deux appareils
+   différents (observé : la connexion WebSocket `/_next/hmr` échoue) ;
+   recharger la page à la main après une modification.
 
-`NODE_ENV=development` doit rester dans `apps/api/.env` : sans HTTPS, des cookies
-`Secure` seraient refusés. Remettre les valeurs d'origine après le test.
+**Avec le partage de port de VS Code** (utile en HTTPS, ou sans Wi-Fi
+partagé) : partager uniquement le port de la boutique ou de l'admin (3000 ou
+3002), jamais celui de l'API (3001), en visibilité **Private** seulement.
+`DEV_LAN=1` n'est pas nécessaire dans ce cas (VS Code expose le port local
+sans que le serveur doive écouter sur `0.0.0.0`).
+
+Pour se connecter à l'admin ou créer une commande depuis le téléphone,
+l'origine qu'il affiche (Wi-Fi : `http://<ip-locale>:3002` ; partage de
+port : l'adresse `*.devtunnels.ms` fournie) doit figurer dans `ADMIN_ORIGINS`
+ou `CORS_ORIGINS` de `apps/api/.env` (plusieurs valeurs séparées par une
+virgule) — sinon le contrôle CSRF refuse la requête (403), par construction.
+
+`NODE_ENV=development` doit rester dans `apps/api/.env` : sans HTTPS (Wi-Fi
+local, sans TLS), un cookie `Secure` serait refusé par le téléphone. Avec le
+partage de port VS Code (HTTPS), le cookie de session reste donc sans
+l'attribut `Secure` pendant ce test : décision prise sciemment, documentée
+dans le journal, à ne jamais reproduire en production.
 
 ## Télémétrie
 

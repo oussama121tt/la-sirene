@@ -1,19 +1,22 @@
 'use client';
 
-// Appel client (navigateur) vers l'API publique : jamais le relais interne
-// réservé au serveur (voir lib/api/index.ts). Le panier n'a pas de session,
-// mais toute requête qui modifie quelque chose reste soumise au contrôle
-// CSRF (origine connue ET jeton à double dépôt) : on va chercher le jeton
-// une fois, on le garde en mémoire pour la session de la page.
+// Appel client (navigateur) vers l'adresse de la boutique elle-même, jamais
+// directement vers l'API (relayée par next.config.ts, comme pour l'admin) :
+// le navigateur ne parle qu'à un seul site, ce qui garde le cookie du compte
+// client du même site même depuis un autre appareil du réseau local (étape
+// 4.8). Le panier n'a pas de session, mais toute requête qui modifie
+// quelque chose reste soumise au contrôle CSRF (origine connue ET jeton à
+// double dépôt) : on va chercher le jeton une fois, on le garde en mémoire
+// pour la session de la page.
 import { withSameOriginMedia } from '../media';
 import type { CartItem } from './cart-storage';
 import type { CartLine, CartTotals } from '../../components/commande/types';
 
 export class CartPriceError extends Error {}
 
-/** Partagé avec order-api.ts. */
+/** Partagé avec order-api.ts : toujours relative, relayée par Next. */
 export function apiBase(): string {
-  return process.env.NEXT_PUBLIC_API_URL ?? '';
+  return '';
 }
 
 let csrfToken: string | null = null;

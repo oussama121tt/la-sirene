@@ -16,18 +16,25 @@ import { StorageService } from './media/storage.service.js';
 
 export const BODY_LIMIT_BYTES = 1024 * 1024;
 
+/** Fastify n'accepte pas un nombre directement : une fonction par saut. */
+function trustProxyHops(hops: number) {
+  return (_address: string, hop: number) => hop < hops;
+}
+
 export function createFastifyAdapter(
   options: {
     logger?: boolean | { stream: NodeJS.WritableStream };
-    trustProxy?: boolean;
+    /** Nombre de relais de confiance immédiatement devant l'API (0 = aucun). */
+    trustProxy?: number;
   } = {},
 ): FastifyAdapter {
   return new FastifyAdapter({
     logger: options.logger ?? false,
     bodyLimit: BODY_LIMIT_BYTES,
-    // Seulement derrière le répartiteur prévu (Caddy/nginx) : sinon un
-    // en-tête X-Forwarded-For forgé tromperait la limitation de débit par IP.
-    trustProxy: options.trustProxy ?? false,
+    // Seulement derrière le répartiteur prévu (Caddy/nginx), et comme un
+    // nombre de relais (jamais `true`, qui croirait la valeur revendiquée
+    // par le client plutôt que celle, plus à droite, ajoutée par le relais).
+    trustProxy: trustProxyHops(options.trustProxy ?? 0),
   });
 }
 

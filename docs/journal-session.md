@@ -871,3 +871,133 @@ ci-dessus, et le point ouvert sur l'affichage de l'avis.
 
 **Puis étapes I à N**, en relisant chaque consigne exacte avant de
 commencer.
+
+## Étape I : accès par téléphone (branche `infra/acces-telephone`)
+
+Consigne relue intégralement dans la transcription brute (recherche directe
+dans le fichier JSONL de la session, pas le résumé) avant de commencer.
+Branche créée à partir de `sprint4/securite` (pas de `main`) : `main` n'a
+pas encore F, G, H, et l'étape I doit s'empiler sur le travail de CSP de
+l'étape H, pas le dupliquer.
+
+**Découverte critique en cours de route : la CSP de l'étape H (PR #32)
+n'était jamais appliquée du tout.** Next 16 a renommé le fichier
+`middleware.ts` en `proxy.ts` (constaté en comparant au fichier de l'admin,
+qui, lui, s'appelle déjà `src/proxy.ts` et fonctionne) ; celui de la
+boutique était resté à l'ancien nom **et** au mauvais endroit
+(`apps/boutique/middleware.ts` au lieu de `apps/boutique/src/proxy.ts`) :
+Next ne le chargeait jamais, silencieusement (aucune CSP du tout, aucune
+erreur). Vérifié par une requête directe (`curl -I`) : aucun en-tête
+`Content-Security-Policy` avant correction, présent après. Déplacé et
+renommé, fonction renommée `middleware` → `proxy` (cohérence avec l'admin),
+et complété : le fichier ne posait que `x-nonce` sur la requête, jamais la
+CSP elle-même — recopié le mécanisme de l'admin (CSP posée à la fois sur la
+requête, pour que Next y lise le nonce, et sur la réponse). Vérifié dans un
+vrai navigateur, build de production : page d'accueil hydratée, recherche
+fonctionnelle, aucune violation CSP en console.
+
+**Travail de l'étape proprement dit :**
+- **Relais `/api/*`** de la boutique vers `API_INTERNAL_URL`, par
+  `rewrites()` dans `next.config.ts` — même mécanisme, déjà en place et
+  fonctionnel, que l'admin. `apiBase()` (`cart-api.ts`, partagé par
+  `order-api.ts`, `account-api.ts`, les avis) renvoie désormais toujours une
+  adresse relative ; `use-suggestions.ts` idem. Plus aucun appel du
+  navigateur à `NEXT_PUBLIC_API_URL` : vérifié par recherche dans tout
+  `src/` (seul `media/[folder]/[file]/route.ts`, côté serveur, le lit
+  encore, en repli).
+- **`/api/admin/*` exclu du relais de la boutique** (`source:
+  '/api/:path((?!admin/).*)'`) : vérifié, renvoie 404 par la boutique.
+- **CSP resserrée** (boutique et admin) : `img-src`/`connect-src` ne
+  listent plus l'adresse de l'API (tout est relayé sous `/api` et
+  `/media` désormais, rien d'autre n'en a besoin). Test retourné en
+  conséquence (il vérifiait avant l'inverse).
+- **IP réelle du client, vérifié expérimentalement, pas supposé.** Essai
+  direct : un en-tête `X-Forwarded-For` forgé envoyé par le client à travers
+  le relais (`rewrites()`) **traverse sans modification** — Next ne le
+  filtre ni ne le recalcule (seul `X-Forwarded-Host`, ajouté par Next
+  lui-même, ne pose pas ce risque). Donc : `src/proxy.ts` (boutique et
+  admin) retire cet en-tête par défaut avant le relais, sauf
+  `TRUST_PROXY=true` posé sur CE serveur Next (seulement légitime derrière
+  un relais de confiance, p. ex. Caddy en production). Vérifié avec un
+  point de diagnostic temporaire côté API (jamais commité) : sans
+  `TRUST_PROXY`, l'en-tête forgé n'arrive plus à l'API (`request.ip` =
+  l'adresse du serveur Next) ; avec, il passe.
+- **`TRUST_PROXY` de l'API changé de booléen à un nombre de relais de
+  confiance** (`apps/api/src/config/env.validation.ts`,
+  `app.setup.ts`) : avec `true` (`trustProxy` de Fastify, qui prend alors
+  l'adresse la plus à gauche), un attaquant qui ajoute lui-même un
+  `X-Forwarded-For` avant un relais qui, legitimement, AJOUTE le sien
+  (comme le fait `reverse_proxy` de Caddy) ferait croire l'adresse forgée
+  plutôt que celle, plus à droite, que Caddy a réellement constatée.
+  Vérifié : avec `TRUST_PROXY=1`, un en-tête à deux valeurs
+  (`"forgé, réel"`) résout bien sur la valeur de droite, pas celle de
+  gauche. `docker-compose.prod.yml` et `.env.example` mis à jour
+  (`TRUST_PROXY=1` sur l'API, un seul relais — Caddy — devant elle, direct
+  ou via la boutique/l'admin qui n'en ajoutent pas un autre ;
+  `TRUST_PROXY=true` sur la boutique et l'admin, qui n'ont jamais qu'un
+  seul relais possible devant eux). `API_INTERNAL_URL` ajouté aux variables
+  d'environnement de l'admin dans `docker-compose.prod.yml`, qui en était
+  dépourvu (il retombait sur l'adresse publique de l'API, en sortant par
+  Caddy pour y revenir — fonctionnel mais inutilement détourné).
+- **`DEV_LAN`** (`scripts/dev-host.mjs`, appelé par `pnpm dev` de la
+  boutique et de l'admin) : sans lui, serveur sur `127.0.0.1` comme avant ;
+  avec `DEV_LAN=1`, sur `0.0.0.0` (réglage volontaire). L'API et les
+  autres services ne changent jamais. Vérifié : page d'accueil et
+  recherche accessibles et fonctionnelles depuis l'adresse IPv4 locale du
+  PC, dans un vrai navigateur. Point laissé ouvert, documenté dans le
+  README plutôt que creusé (hors budget) : le rechargement à chaud (HMR)
+  échoue entre deux appareils (`ws://.../​_next/hmr` : 504) — n'empêche pas
+  de tester la fonctionnalité, juste de voir une modification sans recharger
+  à la main.
+- **README** : section « Tester depuis un téléphone » réécrite en entier —
+  l'ancienne version (déjà présente, jamais mise à jour) disait d'exposer
+  l'API elle-même sur le réseau (`HOST=0.0.0.0` côté API) et de pointer
+  `NEXT_PUBLIC_API_URL` dessus : exactement le schéma que cette étape
+  remplace. Alternative « partage de port VS Code » documentée aussi
+  (HTTPS, sans Wi-Fi partagé), avec la décision assumée que le cookie de
+  session y perd son attribut `Secure` (`NODE_ENV` reste `development`)
+  puisqu'il n'y a pas de TLS de bout en bout dans ce cas précis.
+
+**Tests ajoutés (ciblés, tous exécutés et verts) :**
+- `apps/boutique/src/proxy.test.ts` : CSP (nonce, pas d'adresse d'API),
+  retrait de `X-Forwarded-For` par défaut, conservé si `TRUST_PROXY=true`.
+- `apps/admin/src/proxy.test.ts` : même chose côté admin (pas encore testé
+  du tout avant cette étape).
+- `apps/boutique/src/next-config.test.ts` : relais `/api/*` vers l'adresse
+  interne, jamais `/api/admin/*`.
+- `apps/api/src/config/env.validation.spec.ts` : `TRUST_PROXY` en nombre
+  (compatibilité avec `true`), refuse un nombre négatif.
+- `apps/api/test/csrf-origin.e2e-spec.ts` (nouveau) : une seconde origine
+  listée dans `CORS_ORIGINS` est acceptée, une origine absente est refusée
+  (403) même avec un jeton CSRF valide — rien n'existait avant pour ce
+  contrôle, pourtant global (`APP_GUARD`).
+- `apps/admin/e2e/connexion.spec.ts` : le cookie `admin_session` est
+  `httpOnly` et absent de `document.cookie` après connexion par le relais.
+- `apps/boutique/e2e/compte.spec.ts` : même test pour `customer_session`
+  (placé dans le bloc déjà connecté par `storageState`, pour ne pas
+  dépendre du test d'inscription — voir le bug ci-dessous).
+- `apps/boutique/e2e/recherche.spec.ts` : la requête de suggestions arrive
+  bien à la même origine que la page (pas à une adresse interne).
+
+**Bug pré-existant découvert, non corrigé (hors étape, budget insuffisant
+pour l'élucider) :** `compte.spec.ts`, test d'inscription — `getByLabel('Nom
+et prénom')` trouve deux éléments (deux identifiants React de générations
+différentes, `_r_…` et `_R_…`). Reproduit de façon déterministe en CI/local
+*par Playwright uniquement* (build de production, 2/2 essais) ; **non
+reproduit** en navigation manuelle réelle, ni en développement ni en
+production, sans aucune violation de CSP ni erreur console dans les deux
+cas — donc probablement sans rapport avec la CSP corrigée ci-dessus,
+plutôt une course liée à `<Suspense>` (voir `app/inscription/page.tsx`)
+spécifique à l'automatisation. Le second élément ne figure même pas dans
+l'arbre d'accessibilité capturé par Playwright au moment de l'échec (texte
+caché/détaché). Non marqué flaky, non contourné : juste documenté, pour
+l'étape N ou une passe dédiée.
+
+**Non vérifié** (régime allégé de cette étape, comme indiqué par le
+propriétaire) : suite e2e complète de l'admin, `pnpm verify` sur tout le
+monorepo, CI. Suite complète de l'API relancée quand même par prudence
+après le changement de `TRUST_PROXY` (type différent, risque de régression
+plus large) : 603/603, verte.
+
+**Puis étapes J à N**, en relisant chaque consigne exacte avant de
+commencer.
