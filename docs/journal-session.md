@@ -576,3 +576,73 @@ PR #29 ouverte, empilée sur `sprint4/comptes` (PR #22).
 3. Étape N (recette) : suites complètes (`pnpm verify`, `pnpm test:e2e`),
    revue de code, test capricieux de `apps/boutique/e2e/liste.spec.ts` à
    reconfirmer s'il réapparaît ailleurs.
+
+## Changement d'organisation (10/12/2026, suite 2) : fusion de #20-#21, correctifs comptes, étape G
+
+**Fusion.** PR #20 (`sprint4/panier`) : CI verte au second essai (le premier
+échec était bien le `liste.spec.ts` capricieux, confirmé non reproduit),
+fusionnée. PR #21 (`sprint4/commande`) et #22 (`sprint4/comptes`) avaient été
+retargetées vers `main` par avance (avant la fusion de #20) : aucune n'a été
+fermée automatiquement cette fois, contrairement aux fusions précédentes — la
+retarge préventive a fonctionné. #21 : CI déjà verte (contre l'état fusionné
+de #20), fusionnée.
+
+**PR #22, bloquée sur un problème d'infrastructure CI, pas de code.**
+Après la fusion de #20/#21, aucune nouvelle exécution de CI ne se déclenche
+plus pour cette PR : ni un `git push` avec du vrai contenu (deux fois), ni
+`gh pr edit --base`, ni une fermeture/réouverture (qui avait pourtant
+fonctionné pour #19 et #20 plus tôt dans la session) ne déclenche quoi que ce
+soit — confirmé par `gh api .../actions/runs?branch=sprint4/comptes` : aucune
+exécution après 03:09, y compris pour un commit de fonctionnalité poussé à
+08:28, avant toute intervention de cette passe. Le code lui-même est propre
+(`tsc`, `oxlint`, tests ciblés tous verts). Je laisse cette PR non fusionnée :
+un redémarrage manuel du workflow depuis l'interface GitHub, ou la
+réouverture d'une PR neuve avec le même contenu, débloquerait probablement la
+situation — à faire par le propriétaire ou une prochaine passe.
+
+**Corrections sur `sprint4/comptes` (consigne du propriétaire, en plus de
+l'étape 4.4 déjà faite) :**
+- Renommage de la PR (« comptes clients par SMS » → « comptes clients
+  (e-mail et mot de passe) ») et réécriture de sa description (plus de
+  mention de l'agent de vérification, arrêté).
+- Recherche de « SMS » dans tout le dépôt : seul `RestockAlertForm.tsx`
+  (boutique) restait sur l'ancien système téléphone + SMS, alors que le
+  backend (`RestockAlert.email`) est par e-mail depuis la correction de
+  l'étape E — composant jamais câblé en dehors de la page de démo, mais
+  adapté à l'e-mail plutôt que supprimé (c'est la seule UI prévue pour
+  cette fonctionnalité). Garde-fou ajouté dans les deux fronts : un test
+  échoue si « SMS » apparaît dans un texte visible hors commentaires et
+  fichiers de test.
+- Vérifié qu'aucune colonne ni table de l'ancien système (téléphone, OTP)
+  ne subsiste : déjà nettoyé par la migration
+  `20261210050000_comptes_clients_email_mot_de_passe` (table `OtpCode`
+  supprimée, contrainte unique sur le téléphone retirée) — aucune nouvelle
+  migration nécessaire.
+- `/commande/livraison` propose maintenant les adresses enregistrées d'un
+  client connecté (`SavedAddressPicker`, nouveau composant) : choix rapide,
+  adresse par défaut présélectionnée, « Utiliser une autre adresse » ;
+  nom, téléphone et e-mail préremplis depuis le profil pour le formulaire
+  libre.
+- Variable d'environnement de l'image S3 (étape D) : `rustfs/rustfs:1.0.7`
+  (digest `sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c`),
+  inchangée depuis la fusion de #19.
+
+**Étape G (avis clients), PR #30 (`sprint4/avis` → `main`) ouverte.** Suit
+le design validé par un second avis (advisor) avant de coder : dénormalisé
+sur `Product` (`reviewsCount`/`reviewsSum`, jamais incrémenté, recalculé
+dans la transaction d'approbation/refus), rôles ADMIN/EMPLOYE (plus de
+SUPPORT), `verifiedPurchase` recalculé à chaque modification (pas fixé à la
+création), avis du client jamais dans la réponse publique mise en cache.
+Backend complet et testé (5 tests e2e), admin `/avis` câblé, cartes produit
+et JSON-LD `aggregateRating` câblés sans requête supplémentaire (les
+appelants chargent déjà tous les scalaires de `Product` via `include`).
+**Non fait dans cette passe** : le formulaire client sur la fiche produit
+(laisser/modifier un avis) — les composants d'affichage et le point d'accès
+API existent, mais ne sont pas encore reliés à un formulaire de saisie.
+
+**Hash de `main` après fusion de #18, #19, #20, #21** : à relire avec
+`git log origin/main -1` (non noté ici faute de budget ; les quatre PR
+listées sont fusionnées, #22 reste ouverte pour la raison ci-dessus).
+
+**Reste à faire** : PR #22 (débloquer la CI, puis fusionner), terminer le
+formulaire client des avis (étape G), étapes H à N.
