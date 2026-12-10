@@ -35,6 +35,10 @@ RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 COPY --from=build /app/apps/admin/.next/standalone ./
 COPY --from=build /app/apps/admin/.next/static ./apps/admin/.next/static
 COPY --from=build /app/apps/admin/public ./apps/admin/public
+# Voir apps/boutique/Dockerfile : la sortie "standalone" exclut toujours
+# .next/cache, qu'il faut créer et posséder avant de basculer sur
+# l'utilisateur non racine, sous peine d'EACCES au cache ISR.
+RUN mkdir -p apps/admin/.next/cache && chown -R lasirene:lasirene apps/admin/.next/cache
 USER lasirene
 EXPOSE 3002
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

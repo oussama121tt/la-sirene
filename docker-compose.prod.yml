@@ -171,6 +171,11 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+    # Même image que api (donc même HEALTHCHECK hérité du Dockerfile :
+    # curl sur /api/health/live) mais le worker ne lance aucun serveur
+    # HTTP — jamais « healthy », désactivée explicitement.
+    healthcheck:
+      disable: true
 
   boutique-1: &boutique
     build:

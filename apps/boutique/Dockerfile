@@ -37,6 +37,11 @@ RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 COPY --from=build /app/apps/boutique/.next/standalone ./
 COPY --from=build /app/apps/boutique/.next/static ./apps/boutique/.next/static
 COPY --from=build /app/apps/boutique/public ./apps/boutique/public
+# La sortie "standalone" n'inclut jamais .next/cache (exclu volontairement
+# par Next.js) : sans ce dossier, créé et possédé par l'utilisateur non
+# racine avant de basculer dessus, le cache ISR échoue en silence
+# (EACCES) au premier rafraîchissement.
+RUN mkdir -p apps/boutique/.next/cache && chown -R lasirene:lasirene apps/boutique/.next/cache
 USER lasirene
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
