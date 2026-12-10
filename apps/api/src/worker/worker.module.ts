@@ -7,6 +7,7 @@ import { EmailModule } from '../email/email.module.js';
 import { JobsModule } from '../jobs/jobs.module.js';
 import { JobsWorker } from '../jobs/jobs.worker.js';
 import { PurgeService } from '../jobs/purge.service.js';
+import { AppLoggingModule } from '../logging/logging.module.js';
 import { MediaModule } from '../media/media.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { SearchModule } from '../search/search.module.js';
@@ -20,6 +21,7 @@ import { StockModule } from '../stock/stock.module.js';
       validate: validateEnv,
       envFilePath: process.env.NODE_ENV === 'test' ? '.env.test' : '.env',
     }),
+    AppLoggingModule,
     PrismaModule,
     CacheInvalidationModule,
     MediaModule,

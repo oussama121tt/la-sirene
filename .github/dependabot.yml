@@ -20,3 +20,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+
+  - package-ecosystem: docker
+    directories:
+      - /apps/api
+      - /apps/admin
+      - /apps/boutique
+    schedule:
+      interval: weekly

@@ -5,6 +5,7 @@ dist
 .env.*
 !.env.example
 !.env.test.example
+!.env.prod.example
 coverage
 
 *.tsbuildinfo
@@ -23,3 +24,7 @@ playwright-report
 
 # Anciens journaux de Turborepo (retiré du projet)
 .turbo
+
+# Secrets de production (docker-compose.prod.yml) : jamais dans le dépôt.
+secrets/*
+!secrets/README.md

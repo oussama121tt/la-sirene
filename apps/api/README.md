@@ -55,7 +55,7 @@ L'API refuse de démarrer si une variable obligatoire manque ou est invalide.
 | `MEILI_API_KEY`           | oui         | Clé d'API Meilisearch (jamais la clé maître)      |
 | `CORS_ORIGINS`            | oui         | Origines de la boutique (routes publiques)        |
 | `ADMIN_ORIGINS`           | oui         | Origines de l'administration (`/api/admin/**`)    |
-| `UPLOAD_DIR`              | oui         | Dossier des images, hors du code source           |
+| `UPLOAD_DIR`              | si local    | Dossier des images, hors du code source (`STORAGE_DRIVER=local`, défaut) ; ignoré avec `STORAGE_DRIVER=s3` |
 | `NODE_ENV`                | non         | `development` en local ; sinon cookies `Secure`   |
 | `SESSION_MAX_AGE_MINUTES` | non         | Durée maximale d'une session (`480`, au plus 480) |
 | `SESSION_IDLE_MINUTES`    | non         | Expiration après inactivité (`30`, au plus 30)    |

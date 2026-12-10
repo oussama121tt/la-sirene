@@ -50,6 +50,19 @@ describe('validateEnv', () => {
     );
   });
 
+  it('accepte UPLOAD_DIR manquant avec STORAGE_DRIVER=s3', () => {
+    const env = validateEnv({
+      ...valid,
+      UPLOAD_DIR: undefined,
+      STORAGE_DRIVER: 's3',
+      S3_ENDPOINT: 'http://127.0.0.1:9000',
+      S3_BUCKET: 'bucket-test',
+      S3_ACCESS_KEY_ID: 'cle-test',
+      S3_SECRET_ACCESS_KEY: 'secret-test',
+    });
+    expect(env.UPLOAD_DIR).toBeUndefined();
+  });
+
   it.each([
     ['PORT', 'abc'],
     ['PORT', '70000'],
