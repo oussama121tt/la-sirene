@@ -396,8 +396,9 @@ model AdminUser {
   createdAt        DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime  @updatedAt @db.Timestamptz(3)
 
-  loginLogs LoginLog[]
-  sessions  AdminSession[]
+  loginLogs  LoginLog[]
+  sessions   AdminSession[]
+  orderNotes OrderNote[]
 }
 
 model AdminSession {
@@ -555,6 +556,11 @@ model Order {
   // fois, à la création, si le client était alors connecté.
   customerId String?
 
+  // Paiement à la livraison : encaissé au passage à « Livrée ». Jamais
+  // remis à null (une commande livrée puis retournée reste « payée » dans
+  // l'historique comptable).
+  paidAt DateTime? @db.Timestamptz(3)
+
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
@@ -562,12 +568,27 @@ model Order {
   customer      Customer?            @relation(fields: [customerId], references: [id], onDelete: SetNull)
   items         OrderItem[]
   events        OrderStatusEvent[]
+  notes         OrderNote[]
   notifications AdminNotification[]
 
   @@index([phone])
   @@index([email])
   @@index([status, createdAt])
   @@index([customerId])
+}
+
+// Note interne à l'équipe, jamais visible du client.
+model OrderNote {
+  id        String   @id @default(cuid())
+  orderId   String
+  authorId  String
+  text      String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  order  Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  author AdminUser @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
 }
 
 // Compte client : identité par e-mail, mot de passe (argon2id, même schéma
