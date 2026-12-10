@@ -7,9 +7,9 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { createHash } from 'node:crypto';
 import { CacheInvalidationService } from '../cache-invalidation/cache-invalidation.service.js';
 import { Actor, writeAudit } from '../common/audit.js';
+import { fingerprint, IDEMPOTENCY_KEY_UUID } from '../common/idempotency.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { AdminRole } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -36,31 +36,11 @@ export interface Author {
   key: string | undefined;
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 // Plusieurs envois simultanés attendent leur tour plutôt que d'échouer.
 const TRANSACTION = { maxWait: 15_000, timeout: 20_000 };
 
 function fieldError(field: string, message: string) {
   return { message, errors: { [field]: message } };
-}
-
-/** Même contenu, même empreinte, quel que soit l'ordre des champs. */
-function fingerprint(kind: string, payload: unknown): string {
-  const stable = (value: unknown): unknown =>
-    Array.isArray(value)
-      ? value.map(stable)
-      : value && typeof value === 'object'
-        ? Object.fromEntries(
-            Object.entries(value)
-              .filter(([, entry]) => entry !== undefined)
-              .sort(([a], [b]) => a.localeCompare(b))
-              .map(([name, entry]) => [name, stable(entry)]),
-          )
-        : value;
-  return createHash('sha256')
-    .update(JSON.stringify([kind, stable(payload)]))
-    .digest('hex');
 }
 
 function summary(lines: Applied[]): OperationResult {
@@ -199,7 +179,7 @@ export class StockOperationsService {
     { actor, key }: Author,
     work: (tx: Tx, operationId: string) => Promise<OperationResult>,
   ): Promise<OperationResult> {
-    if (!key || !UUID.test(key)) {
+    if (!key || !IDEMPOTENCY_KEY_UUID.test(key)) {
       throw new BadRequestException(
         'En-tête Idempotency-Key manquant ou invalide (UUID attendu).',
       );

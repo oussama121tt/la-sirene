@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Actor, writeAudit } from '../common/audit.js';
+import { orderNumber } from '../common/order-number.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { NotificationsQueryDto } from './stock.dto.js';
 
@@ -23,22 +24,30 @@ export class NotificationsService {
         ],
         skip: (page - 1) * pageSize,
         take: pageSize,
-        include: { variant: { select: { productId: true, sku: true } } },
+        include: {
+          variant: { select: { productId: true, sku: true } },
+          order: { select: { seq: true, createdAt: true } },
+        },
       }),
     ]);
     return {
       total,
       page,
       pageSize,
+      // LOW_STOCK/OUT_OF_STOCK portent une variante ; NEW_ORDER, une commande.
       items: rows.map((row) => ({
         id: row.id,
         type: row.type,
         message: row.message,
         read: row.readAt !== null,
         createdAt: row.createdAt,
-        productId: row.variant.productId,
+        productId: row.variant?.productId ?? null,
         variantId: row.variantId,
-        sku: row.variant.sku,
+        sku: row.variant?.sku ?? null,
+        orderId: row.orderId,
+        orderNumber: row.order
+          ? orderNumber(row.order.createdAt, row.order.seq)
+          : null,
       })),
     };
   }

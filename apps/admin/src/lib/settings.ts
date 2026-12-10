@@ -16,6 +16,7 @@ export interface Settings {
   emailOrderShipped: boolean;
   emailOrderCancelled: boolean;
   adminAlertEmail: string | null;
+  maxOrderAmount: string | null;
   updatedAt: string;
 }
 

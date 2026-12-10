@@ -21,6 +21,7 @@ import { JobsModule } from './jobs/jobs.module.js';
 import { HealthModule } from './health/health.module.js';
 import { AppLoggingModule } from './logging/logging.module.js';
 import { MediaModule } from './media/media.module.js';
+import { OrdersModule } from './orders/orders.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ProductsModule } from './products/products.module.js';
 import { PublicCatalogModule } from './public-catalog/public-catalog.module.js';
@@ -73,6 +74,7 @@ import { SearchModule } from './search/search.module.js';
     SearchModule,
     SettingsModule,
     CartModule,
+    OrdersModule,
   ],
   providers: [
     // L'ordre compte : débit par IP, CSRF, authentification, débit par

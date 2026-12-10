@@ -44,3 +44,33 @@ export function outOfStock(data: unknown): RenderedEmail {
     ],
   });
 }
+
+export interface RestockData {
+  /** « Turlutte Sele Eging Pro — 3,0 · Orange » */
+  product: string;
+  productUrl: string;
+}
+
+export function parseRestock(data: unknown): RestockData {
+  const value = (data ?? {}) as Record<string, unknown>;
+  if (!value.product || !value.productUrl) {
+    throw new Error('Données de l’alerte de réapprovisionnement invalides.');
+  }
+  return {
+    product: oneLine(value.product),
+    productUrl: oneLine(value.productUrl, 300),
+  };
+}
+
+/** Au client (RestockAlert), une seule fois : la ligne est supprimée après. */
+export function backInStock(data: unknown): RenderedEmail {
+  const { product, productUrl } = parseRestock(data);
+  return layout({
+    subject: `De retour en stock : ${product}`,
+    title: 'De retour en stock',
+    paragraphs: [
+      `Bonne nouvelle : ${product} est de nouveau disponible.`,
+      `Voir le produit : ${productUrl}`,
+    ],
+  });
+}

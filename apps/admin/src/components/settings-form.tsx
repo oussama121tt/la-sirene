@@ -49,7 +49,11 @@ export function SettingsForm() {
   const [pending, setPending] = useState(false);
   const [form, setForm] = useState<Settings | null>(null);
   // Les montants se saisissent avec une virgule : on garde le texte tel quel.
-  const [fees, setFees] = useState({ defaultFee: '', freeAbove: '' });
+  const [fees, setFees] = useState({
+    defaultFee: '',
+    freeAbove: '',
+    maxOrderAmount: '',
+  });
   const [perGovernorate, setPerGovernorate] = useState<Record<string, string>>(
     {},
   );
@@ -60,6 +64,7 @@ export function SettingsForm() {
     setFees({
       defaultFee: priceInput(settings.defaultFee),
       freeAbove: priceInput(settings.freeAbove),
+      maxOrderAmount: priceInput(settings.maxOrderAmount),
     });
     setPerGovernorate(
       Object.fromEntries(
@@ -114,6 +119,7 @@ export function SettingsForm() {
         ...form,
         defaultFee: priceValue(fees.defaultFee),
         freeAbove: priceValue(fees.freeAbove),
+        maxOrderAmount: priceValue(fees.maxOrderAmount),
         feePerGovernorate: Object.keys(governorates).length
           ? governorates
           : null,
@@ -333,6 +339,23 @@ export function SettingsForm() {
               autoComplete="off"
               value={text('adminAlertEmail')}
               onChange={(event) => set('adminAlertEmail', event.target.value)}
+            />
+          )}
+        </Field>
+        <Field
+          name="maxOrderAmount"
+          label="Montant maximum par commande"
+          errors={errors}
+          hint="Au-delà, la commande est refusée (anti-abus). Vide : aucune limite."
+        >
+          {(props) => (
+            <Input
+              {...props}
+              inputMode="decimal"
+              value={fees.maxOrderAmount}
+              onChange={(event) =>
+                setFees({ ...fees, maxOrderAmount: event.target.value })
+              }
             />
           )}
         </Field>

@@ -65,6 +65,8 @@ describe('Panier (e2e)', () => {
     ]);
     expect(response.body.totals).toEqual({
       subtotal: '99.800',
+      discount: null,
+      couponCode: null,
       deliveryFee: null,
       total: '99.800',
     });
@@ -133,6 +135,59 @@ describe('Panier (e2e)', () => {
       ),
     ).toBe(true);
     expect(response.body.unknownIds).toEqual(['inconnu0000000000000000000']);
+  });
+
+  it('ajoute les vrais frais de livraison du gouvernorat quand il est fourni', async () => {
+    const product = await prisma.product.create({
+      data: {
+        name: 'Canne Akami',
+        slug: 'canne-akami-livraison',
+        status: 'ACTIVE',
+        variants: {
+          create: { sku: 'AKA-CANNE-2', label: '2,40 m', price: '50.000', stock: 5 },
+        },
+      },
+      include: { variants: true },
+    });
+    const variantId = product.variants[0].id;
+    await prisma.shopSettings.upsert({
+      where: { id: 'shop' },
+      create: {
+        id: 'shop',
+        defaultFee: '7.000',
+        freeAbove: null,
+        feePerGovernorate: { Tunis: '4.000' },
+      },
+      update: { defaultFee: '7.000', freeAbove: null, feePerGovernorate: { Tunis: '4.000' } },
+    });
+
+    const withoutGovernorate = await price([{ variantId, quantity: 1 }]);
+    expect(withoutGovernorate.body.totals).toEqual(
+      expect.objectContaining({ deliveryFee: null, total: '50.000' }),
+    );
+
+    const defaultFee = await agent
+      .post('/api/cart/price')
+      .set('Origin', SHOP)
+      .set('X-CSRF-Token', csrfToken)
+      .send({ items: [{ variantId, quantity: 1 }], governorate: 'Sfax' })
+      .expect(200);
+    expect(defaultFee.body.totals).toEqual(
+      expect.objectContaining({ deliveryFee: '7.000', total: '57.000' }),
+    );
+
+    const governorateFee = await agent
+      .post('/api/cart/price')
+      .set('Origin', SHOP)
+      .set('X-CSRF-Token', csrfToken)
+      .send({ items: [{ variantId, quantity: 1 }], governorate: 'Tunis' })
+      .expect(200);
+    expect(governorateFee.body.totals).toEqual(
+      expect.objectContaining({ deliveryFee: '4.000', total: '54.000' }),
+    );
+
+    // Ne pas laisser ce réglage pour les tests suivants (commande, etc.).
+    await prisma.shopSettings.deleteMany();
   });
 
   it('refuse un panier vide ou une quantité hors limites', async () => {

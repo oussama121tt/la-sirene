@@ -60,6 +60,13 @@ export const BOUTIQUE_ROUTES: PageRoute[] = [
     heading: 'Turlutte Sele Eging Pro',
   },
   { path: '/panier', heading: 'Panier' },
+  { path: '/commande/livraison', heading: 'Livraison' },
+  { path: '/commande/recapitulatif', heading: 'Récapitulatif' },
+  {
+    path: '/commande/confirmation/[numero]',
+    url: '/commande/confirmation/LS-2026-000000',
+    heading: 'Commande enregistrée',
+  },
   { path: '/compte', heading: 'Compte' },
   { path: '/livraison-paiement', heading: 'Livraison et paiement' },
   { path: '/contact', heading: 'Contact' },

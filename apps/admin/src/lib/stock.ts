@@ -58,12 +58,16 @@ export interface Movement {
 
 export interface Notification {
   id: string;
-  type: 'LOW_STOCK' | 'OUT_OF_STOCK';
+  type: 'LOW_STOCK' | 'OUT_OF_STOCK' | 'NEW_ORDER';
   message: string;
   read: boolean;
   createdAt: string;
-  productId: string;
-  variantId: string;
+  // LOW_STOCK/OUT_OF_STOCK seulement.
+  productId: string | null;
+  variantId: string | null;
+  // NEW_ORDER seulement.
+  orderId: string | null;
+  orderNumber: string | null;
 }
 
 export interface Page<T> {

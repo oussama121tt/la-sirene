@@ -7,16 +7,21 @@ import Link from 'next/link';
 import { relativeTime } from '../lib/relative-time';
 import { formatDate, type Notification } from '../lib/stock';
 
-/** Les actions d'une notification : la principale, puis une secondaire. */
+/** Les actions d'une notification : la principale, puis une secondaire.
+ *  NEW_ORDER n'en a pas encore : la page Commandes de l'admin (4.5)
+ *  n'existe pas encore. */
 export function notificationActions(item: Notification) {
+  if (item.type === 'NEW_ORDER') {
+    return {};
+  }
   return {
     // Alerte de stock : on va corriger le stock de cette variante.
     primary: {
-      href: `/stock?variante=${encodeURIComponent(item.variantId)}`,
+      href: `/stock?variante=${encodeURIComponent(item.variantId ?? '')}`,
       label: 'Ajuster le stock',
     },
     secondary: {
-      href: `/produits/${encodeURIComponent(item.productId)}`,
+      href: `/produits/${encodeURIComponent(item.productId ?? '')}`,
       label: 'Voir la fiche produit',
     },
   };
@@ -46,8 +51,20 @@ export function NotificationItem({
       )}
     >
       <p className="flex flex-wrap items-center gap-2">
-        <Badge tone={item.type === 'OUT_OF_STOCK' ? 'onOrder' : 'incoming'}>
-          {item.type === 'OUT_OF_STOCK' ? 'Rupture' : 'Stock bas'}
+        <Badge
+          tone={
+            item.type === 'OUT_OF_STOCK'
+              ? 'onOrder'
+              : item.type === 'NEW_ORDER'
+                ? 'available'
+                : 'incoming'
+          }
+        >
+          {item.type === 'OUT_OF_STOCK'
+            ? 'Rupture'
+            : item.type === 'NEW_ORDER'
+              ? 'Nouvelle commande'
+              : 'Stock bas'}
         </Badge>
         {!item.read && (
           <span className="rounded-full bg-brand-orange-dark px-2 text-xs font-bold text-white">
@@ -67,20 +84,24 @@ export function NotificationItem({
         {item.message}
       </p>
       <div className={cn('flex flex-wrap gap-2', compact && 'items-center')}>
-        <Link
-          href={primary.href}
-          onClick={() => onOpen(item)}
-          className={buttonVariants({ variant: 'primary' })}
-        >
-          {primary.label}
-        </Link>
-        <Link
-          href={secondary.href}
-          onClick={() => onOpen(item)}
-          className={buttonVariants({ variant: 'secondary' })}
-        >
-          {secondary.label}
-        </Link>
+        {primary && (
+          <Link
+            href={primary.href}
+            onClick={() => onOpen(item)}
+            className={buttonVariants({ variant: 'primary' })}
+          >
+            {primary.label}
+          </Link>
+        )}
+        {secondary && (
+          <Link
+            href={secondary.href}
+            onClick={() => onOpen(item)}
+            className={buttonVariants({ variant: 'secondary' })}
+          >
+            {secondary.label}
+          </Link>
+        )}
         {!item.read && canMark && onMarkRead && (
           <Button variant="ghost" onClick={() => onMarkRead(item)}>
             Marquer comme lu

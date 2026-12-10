@@ -26,6 +26,7 @@ export interface AdminSettings {
   emailOrderShipped: boolean;
   emailOrderCancelled: boolean;
   adminAlertEmail: string | null;
+  maxOrderAmount: string | null;
   updatedAt: Date;
 }
 
@@ -52,6 +53,7 @@ function adminView(row: ShopSettings): AdminSettings {
     emailOrderShipped: row.emailOrderShipped,
     emailOrderCancelled: row.emailOrderCancelled,
     adminAlertEmail: row.adminAlertEmail,
+    maxOrderAmount: money(row.maxOrderAmount),
     updatedAt: row.updatedAt,
   };
 }
@@ -130,6 +132,7 @@ export class SettingsService {
           emailOrderShipped: dto.emailOrderShipped,
           emailOrderCancelled: dto.emailOrderCancelled,
           adminAlertEmail: dto.adminAlertEmail ?? null,
+          maxOrderAmount: dto.maxOrderAmount ?? null,
         },
       });
       // Le journal garde les réglages publics et les choix, pas l'e-mail de l'équipe.

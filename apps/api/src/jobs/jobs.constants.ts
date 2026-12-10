@@ -11,6 +11,7 @@ export const JOB = {
   purgePreviews: 'purge.apercus-d-import',
   email: 'email.envoi',
   notificationEmails: 'notifications.e-mails',
+  restockAlertEmails: 'reapprovisionnement.e-mails',
 } as const;
 
 export type JobName = (typeof JOB)[keyof typeof JOB];
@@ -90,6 +91,16 @@ export const JOBS: JobDefinition[] = [
   {
     name: JOB.notificationEmails,
     // Chaque minute : une alerte part au plus une minute après sa création.
+    cron: '* * * * *',
+    retryLimit: 3,
+    retryDelay: 30,
+    retryDelayMax: HOUR,
+    expireInSeconds: 120,
+  },
+  {
+    name: JOB.restockAlertEmails,
+    // Chaque minute : un client est prévenu au plus une minute après le
+    // réapprovisionnement.
     cron: '* * * * *',
     retryLimit: 3,
     retryDelay: 30,
