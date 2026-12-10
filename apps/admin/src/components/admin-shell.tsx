@@ -35,6 +35,7 @@ const ENTRIES: Entry[] = [
   { href: '/import-export', label: 'Import / Export' },
   // Réservé à l'administrateur : numéro, textes, livraison, alertes.
   { href: '/reglages', label: 'Réglages', roles: ['ADMIN'] },
+  { href: '/taches-en-echec', label: 'Tâches en échec', roles: ['ADMIN'] },
 ];
 
 /** Nombre de commandes « En attente », relu après chaque écriture. */

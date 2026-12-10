@@ -263,6 +263,65 @@ describe('Worker', () => {
     expect(JSON.stringify(failed)).not.toContain('at ');
   }, 40_000);
 
+  it('détail d’un échec, puis relance : la tâche repart dans sa file d’origine', async () => {
+    let calls = 0;
+    await boss.createQueue('test.echec2', {
+      // Un seul essai : le premier échec part directement en file des échecs.
+      retryLimit: 0,
+      retryDelay: 1,
+      deadLetter: DEAD_LETTER,
+    });
+    await boss.work('test.echec2', { pollingIntervalSeconds: 1 }, async () => {
+      calls += 1;
+      if (calls === 1) {
+        throw new Error('panne, puis ça repart');
+      }
+    });
+    await boss.send('test.echec2', null);
+
+    const admin = await createClient(app);
+    const user = await createUser(prisma);
+    await admin.login(user.email).expect(200);
+    const failed = await vi.waitFor(
+      async () => {
+        const res = await admin.get('/api/admin/jobs/failed').expect(200);
+        const item = res.body.items.find(
+          (entry: { task: string }) => entry.task === 'test.echec2',
+        );
+        expect(item).toBeDefined();
+        return item;
+      },
+      { timeout: 25_000, interval: 500 },
+    );
+
+    const detail = await admin
+      .get(`/api/admin/jobs/failed/${failed.id}`)
+      .expect(200);
+    expect(detail.body).toMatchObject({
+      task: 'test.echec2',
+      message: expect.stringContaining('panne, puis ça repart'),
+    });
+    // Jamais la charge brute de la tâche (données de clients potentielles).
+    expect(detail.body).not.toHaveProperty('data');
+
+    await admin.post(`/api/admin/jobs/failed/${failed.id}/relancer`).expect(204);
+
+    // La tâche a bien été réinjectée dans sa file d’origine et y a réussi.
+    await vi.waitFor(() => expect(calls).toBe(2), {
+      timeout: 15_000,
+      interval: 250,
+    });
+    const after = await admin.get('/api/admin/jobs/failed').expect(200);
+    expect(
+      after.body.items.some(
+        (entry: { task: string }) => entry.task === 'test.echec2',
+      ),
+    ).toBe(false);
+
+    await admin.get('/api/admin/jobs/failed/inconnu').expect(404);
+    await admin.post('/api/admin/jobs/failed/inconnu/relancer').expect(404);
+  }, 40_000);
+
   it('la file des échecs est réservée à l’administrateur', async () => {
     const other = await createUser(prisma, 'EMPLOYE');
     const client = await createClient(app);
