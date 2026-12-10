@@ -4,7 +4,7 @@
 #
 #   docker build -f apps/api/Dockerfile -t la-sirene-api .
 
-FROM node:24-alpine AS base
+FROM node:25-alpine AS base
 RUN corepack enable
 WORKDIR /app
 
@@ -45,7 +45,7 @@ COPY packages/format/package.json packages/format/package.json
 COPY packages/ui/package.json packages/ui/package.json
 RUN pnpm install --frozen-lockfile --prod --filter api
 
-FROM node:24-alpine AS runtime
+FROM node:25-alpine AS runtime
 RUN apk add --no-cache curl
 WORKDIR /app
 ENV NODE_ENV=production
