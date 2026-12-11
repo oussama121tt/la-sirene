@@ -1212,3 +1212,30 @@ Les PR #33, #34, #35 héritent de ces causes ; leur CI n'a pas été attendue.
   sur `main`, branche supprimée de nouveau. #34 (base `infra/acces-telephone`)
   et #35 (base `sprint6/statistiques`) sont intactes, rebasées en cascade.
 - #33, #34, #35 : CI non attendue, non fusionnées.
+
+## #30 corrigée et fusionnée ; CI de #33, #34, #35 (2026-12-11, fin)
+
+- **Cause réelle de `compte.spec.ts` en CI** : la file d'e-mails n'était lue
+  que toutes les 5 s, un e-mail par cycle (`pollingIntervalSeconds: 5`). Les
+  e-mails des tests précédents faisaient patienter le code de confirmation
+  au-delà des 10 s du test. Worker, Mailpit/SMTP et limites d'envoi étaient
+  corrects (le setup de session recevait son e-mail dans la même exécution).
+  Preuve : le test `jobs.int-spec.ts` « les e-mails en file partent vite »
+  (6 e-mails) échoue avec 5 s (2 partis sur 6 en 15 s) et passe avec 1 s.
+  Correction : intervalle réglable par tâche (`pollingIntervalSeconds`), 1 s
+  pour la file d'e-mails ; le délai du test (10 s) est inchangé.
+- **#30 fusionnée** (CI verte, sans `--delete-branch`) ; aucune PR ne dépendait
+  de sa branche, supprimée ensuite. Main : `68e859d`.
+- **Règle de fusion** désormais : pas de `--delete-branch` ; recibler d'abord
+  les PR dépendantes sur `main`, vérifier qu'elles sont ouvertes, puis
+  supprimer la branche.
+- **#33, #34, #35 : CI rouge, même cause, NON corrigée** :
+  `apps/admin/e2e/stock.spec.ts:158` (« scanner : le même code augmente la
+  quantité ») appelle `fetch('http://localhost:3001/api/admin/stock/variants…')`
+  directement depuis la page ; avec la CSP de l'étape 4.8 (#33 : l'API n'est
+  plus jamais jointe directement par le navigateur, seulement via le relais de
+  même origine), la requête est bloquée (`TypeError: Failed to fetch`).
+  À corriger : appeler le chemin relayé de l'admin dans ce test.
+  #34 et #35 en héritent ; seul ce test échoue.
+- Reste à faire : cette correction de `stock.spec.ts`, puis fusion de #33, #34,
+  #35 (dans l'ordre, avec recible sur main), puis 1.2, L, M, N.
