@@ -1239,3 +1239,30 @@ Les PR #33, #34, #35 héritent de ces causes ; leur CI n'a pas été attendue.
   #34 et #35 en héritent ; seul ce test échoue.
 - Reste à faire : cette correction de `stock.spec.ts`, puis fusion de #33, #34,
   #35 (dans l'ordre, avec recible sur main), puis 1.2, L, M, N.
+
+## Fusions de #33, #34 (et #35) (2026-12-12)
+
+- **stock.spec.ts:158** : appelait l'API en direct ; passe maintenant par le
+  chemin relayé de l'admin. Aucun appel direct à l'API dans le code client
+  (admin et boutique : tout est en URL relative). Nouveau test
+  `origine.spec.ts` (admin et boutique) : aucune page n'appelle une autre
+  origine que la sienne.
+- **Vérifications de sécurité** postées en commentaire sur #33, #34 et #35.
+  Corrigé avant fusion : le relais (admin et boutique) refuse maintenant les
+  méthodes hors GET/HEAD/POST/PUT/PATCH/DELETE/OPTIONS (405) et retire
+  `X-Forwarded-For/Host`, `X-Real-IP`, `Forwarded` sans reverse proxy de
+  confiance ; tests d'exposition réseau (`exposition.spec.ts` : ports Docker
+  sur 127.0.0.1, DEV_LAN désactivé par défaut) ; test EMPLOYE renforcé (#34) ;
+  liste blanche exacte des clés de `/api/associated` (#35). Limite connue : le
+  relais de Next ne filtre pas les autres en-têtes un par un, l'API les valide.
+- **Fusionnées, CI verte, sans `--delete-branch`, dépendantes recibles sur
+  main avant suppression de la branche** : #33, puis #34 (main : `de430a0`),
+  puis #35.
+- **`compte.spec.ts` reste intermittent en CI** : échec sur #30 (2×, avant le
+  correctif de la file d'e-mails), vert sur #30, #33, #34, puis échec sur #35
+  (tête précédente) et vert sur #35 (tête suivante, sans autre changement que
+  le message d'erreur). Le correctif de la file (lecture chaque seconde) est
+  prouvé par test, mais ce n'est donc peut-être pas la seule cause. Le message
+  d'échec indique désormais ce que Mailpit a reçu (nombre de messages,
+  destinataires) : à lire au prochain échec avant toute autre hypothèse.
+- **Reste à faire** : 1.2 (parcours e2e mobile complet), L, M, N.
