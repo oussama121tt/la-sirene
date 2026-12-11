@@ -50,11 +50,31 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<CartStatus>('idle');
   const [couponCode, setCouponCode] = useState<string | null>(null);
   const hydrated = useRef(false);
+  // Source de vérité synchrone du panier : les fonctions d'ajout, de
+  // quantité et de retrait calculent à partir d'elle, jamais dans une
+  // fonction passée à setItems (le mode strict de React l'exécute deux fois :
+  // écrire dans localStorage ou envoyer un événement là-dedans doublait
+  // chaque ajout).
+  const itemsRef = useRef<CartItem[]>([]);
+
+  /** Applique un nouveau panier : mémoire, état, localStorage, autres écouteurs. */
+  const commit = useCallback((next: CartItem[]) => {
+    itemsRef.current = next;
+    saveCart(next);
+    setItems(next);
+    notifyCartChanged();
+  }, []);
 
   // Hydraté après le premier rendu seulement : le serveur n'a pas accès au
   // localStorage, et un contenu différent casserait l'hydratation React.
   useEffect(() => {
-    const sync = () => setItems(loadCart());
+    const sync = () => {
+      const stored = loadCart();
+      // Notre propre écriture (CART_EVENT) revient ici : rien à refaire.
+      if (JSON.stringify(stored) === JSON.stringify(itemsRef.current)) return;
+      itemsRef.current = stored;
+      setItems(stored);
+    };
     sync();
     hydrated.current = true;
     window.addEventListener(CART_EVENT, sync);
@@ -79,11 +99,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
         if (result.couponError && couponCode) setCouponCode(null);
         if (result.unknownIds.length > 0) {
           const unknown = new Set(result.unknownIds);
-          setItems((current) => {
-            const next = current.filter((item) => !unknown.has(item.variantId));
-            saveCart(next);
-            return next;
-          });
+          commit(
+            itemsRef.current.filter((item) => !unknown.has(item.variantId)),
+          );
         }
       })
       .catch(() => {
@@ -94,47 +112,43 @@ export function CartProvider({ children }: { children: ReactNode }) {
     };
     // items.length et un résumé des quantités suffisent : la référence du
     // tableau change à chaque modification de toute façon.
-  }, [items, couponCode]);
+  }, [items, couponCode, commit]);
 
   const add = useCallback(
     (variantId: string, quantity = 1) => {
-      setItems((current) => {
-        const existing = current.find((item) => item.variantId === variantId);
-        const next = existing
+      const current = itemsRef.current;
+      const existing = current.find((item) => item.variantId === variantId);
+      commit(
+        existing
           ? current.map((item) =>
               item.variantId === variantId
                 ? { ...item, quantity: item.quantity + quantity }
                 : item,
             )
-          : [...current, { variantId, quantity }];
-        saveCart(next);
-        notifyCartChanged();
-        return next;
-      });
+          : [...current, { variantId, quantity }],
+      );
     },
-    [],
+    [commit],
   );
 
   const setQuantity = useCallback(
     (variantId: string, quantity: number) => {
-      setItems((current) => {
-        const next =
-          quantity <= 0
-            ? current.filter((item) => item.variantId !== variantId)
-            : current.map((item) =>
-                item.variantId === variantId ? { ...item, quantity } : item,
-              );
-        saveCart(next);
-        notifyCartChanged();
-        return next;
-      });
+      const current = itemsRef.current;
+      commit(
+        quantity <= 0
+          ? current.filter((item) => item.variantId !== variantId)
+          : current.map((item) =>
+              item.variantId === variantId ? { ...item, quantity } : item,
+            ),
+      );
     },
-    [],
+    [commit],
   );
 
-  const remove = useCallback((variantId: string) => setQuantity(variantId, 0), [
-    setQuantity,
-  ]);
+  const remove = useCallback(
+    (variantId: string) => setQuantity(variantId, 0),
+    [setQuantity],
+  );
 
   const applyCoupon = useCallback(
     async (code: string): Promise<CouponApplyResult> => {
@@ -156,11 +170,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const removeCoupon = useCallback(() => setCouponCode(null), []);
 
   const clear = useCallback(() => {
-    saveCart([]);
-    notifyCartChanged();
-    setItems([]);
+    commit([]);
     setCouponCode(null);
-  }, []);
+  }, [commit]);
 
   const count = items.reduce((total, item) => total + item.quantity, 0);
 

@@ -41,3 +41,13 @@ describe('AssociatedProducts', () => {
     ).toHaveAttribute('href', '/produit/canne');
   });
 });
+
+describe('AssociatedProducts : double appui', () => {
+  it('un second appui pendant « Ajouté » n’ajoute pas une deuxième fois', () => {
+    render(<AssociatedProducts items={[item('leurre', 'v1')]} />);
+    const button = screen.getByRole('button', { name: 'Ajouter' });
+    fireEvent.click(button);
+    fireEvent.click(screen.getByRole('button', { name: /Ajouté/ }));
+    expect(add).toHaveBeenCalledTimes(1);
+  });
+});

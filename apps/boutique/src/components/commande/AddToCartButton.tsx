@@ -29,8 +29,13 @@ export function AddToCartButton({
   return (
     <button
       type="button"
-      onClick={onClick}
+      // « Ajouté » : un deuxième appui rapide n'ajoute rien (la quantité se
+      // règle dans le panier). aria-disabled garde le focus sur le bouton.
+      onClick={() => {
+        if (!added) onClick();
+      }}
       disabled={loading || unavailable}
+      aria-disabled={added || undefined}
       aria-busy={loading || undefined}
       className={cn(
         'inline-flex min-h-13 w-full items-center justify-center gap-2 rounded-ui px-4 py-2 text-base font-semibold text-white transition-[transform,opacity] duration-200 ease-brand active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-brand-teal motion-reduce:transition-none',
