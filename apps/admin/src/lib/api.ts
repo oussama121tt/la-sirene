@@ -43,7 +43,8 @@ interface Options {
 
 /** Émis après une écriture sur le stock, les produits ou les notifications. */
 export const DATA_CHANGED = 'admin:data-changed';
-const WATCHED = /^\/api\/admin\/(stock|products|notifications)(\/|\?|$)/;
+const WATCHED =
+  /^\/api\/admin\/(stock|products|notifications|orders|coupons)(\/|\?|$)/;
 
 // Le jeton reste en mémoire : /csrf est limité à 5 requêtes par minute.
 let csrfToken: Promise<string> | null = null;

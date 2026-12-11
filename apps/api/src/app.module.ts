@@ -12,6 +12,7 @@ import { CartModule } from './cart/cart.module.js';
 import { CsrfGuard } from './auth/csrf.guard.js';
 import { RolesGuard } from './auth/roles.guard.js';
 import { CategoriesModule } from './categories/categories.module.js';
+import { CouponsModule } from './coupons/coupons.module.js';
 import { CacheInvalidationModule } from './cache-invalidation/cache-invalidation.module.js';
 import { AllExceptionsFilter } from './common/all-exceptions.filter.js';
 import { IpThrottleGuard, UserThrottleGuard } from './common/throttle.js';
@@ -77,6 +78,7 @@ import { SearchModule } from './search/search.module.js';
     CartModule,
     OrdersModule,
     AccountModule,
+    CouponsModule,
   ],
   providers: [
     // L'ordre compte : débit par IP, CSRF, authentification, débit par

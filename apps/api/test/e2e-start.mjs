@@ -22,6 +22,9 @@ Object.assign(process.env, env, {
   THROTTLE_LIMIT: '10000',
   USER_THROTTLE_LIMIT: '10000',
   ADMIN_IP_THROTTLE_LIMIT: '20000',
+  // /csrf et /login : 5 par minute en vrai ; les tests enchaînent plus de
+  // connexions que cela en CI (lue seulement parce que NODE_ENV = test).
+  AUTH_THROTTLE_LIMIT: '1000',
 });
 await import('../dist/main.js');
 // Le worker tourne aussi, comme en vrai : boîte d'envoi de la recherche, etc.

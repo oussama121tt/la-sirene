@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Badge } from '@la-sirene/ui/badge';
 import { cn } from '@la-sirene/ui/cn';
 import { formatPrice } from '../../lib/money';
@@ -11,6 +12,8 @@ import {
 
 export interface CouponListProps {
   coupons: Coupon[];
+  /** Modifier / désactiver, à côté de chaque code. */
+  renderActions?: (coupon: Coupon) => ReactNode;
   emptyLabel?: string;
   className?: string;
 }
@@ -37,6 +40,7 @@ function kindLabel(coupon: Coupon): string {
 /** Codes promo : cartes sur téléphone, tableau à partir de 1024 px. */
 export function CouponList({
   coupons,
+  renderActions,
   emptyLabel = 'Aucun code promo',
   className,
 }: CouponListProps) {
@@ -71,6 +75,9 @@ export function CouponList({
                 {coupon.usedCount}
                 {coupon.usageLimit ? ` / ${coupon.usageLimit}` : ' utilisations'}
               </p>
+              {renderActions && (
+                <div className="mt-2 flex gap-2">{renderActions(coupon)}</div>
+              )}
             </li>
           );
         })}
@@ -86,6 +93,11 @@ export function CouponList({
               <th scope="col" className="py-2 pr-3 text-right font-semibold">Valeur</th>
               <th scope="col" className="py-2 pr-3 text-right font-semibold">Utilisations</th>
               <th scope="col" className="py-2 pr-3 font-semibold">État</th>
+              {renderActions && (
+                <th scope="col" className="py-2 font-semibold">
+                  Actions
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -109,6 +121,11 @@ export function CouponList({
                   <td className="py-2 pr-3">
                     <Badge tone={STATE_TONES[state]}>{COUPON_STATE_LABELS[state]}</Badge>
                   </td>
+                  {renderActions && (
+                    <td className="py-2">
+                      <div className="flex gap-2">{renderActions(coupon)}</div>
+                    </td>
+                  )}
                 </tr>
               );
             })}

@@ -16,12 +16,19 @@ export type CouponRow = {
 };
 
 export interface Queryable {
-  coupon: { findUnique: (args: { where: { code: string } }) => Promise<CouponRow | null> };
+  coupon: {
+    findUnique: (args: {
+      where: { code: string };
+    }) => Promise<CouponRow | null>;
+  };
 }
 
 export type CouponEvaluation =
   | { ok: true; coupon: CouponRow; discount: Prisma.Decimal }
-  | { ok: false; message: string };
+  | { ok: false; message: string; exhausted?: true };
+
+/** Un code épuisé répond pareil, que la 2e commande arrive pendant ou après la 1re. */
+export const COUPON_EXHAUSTED = 'Ce code promo n’est plus disponible.';
 
 const money = (value: Prisma.Decimal) => value.toFixed(3);
 
@@ -48,7 +55,7 @@ export async function evaluateCoupon(
     };
   }
   if (coupon.usageLimit !== null && coupon.usedCount >= coupon.usageLimit) {
-    return { ok: false, message: 'Ce code a atteint sa limite d’utilisation.' };
+    return { ok: false, message: COUPON_EXHAUSTED, exhausted: true };
   }
   const raw =
     coupon.type === 'PERCENT'

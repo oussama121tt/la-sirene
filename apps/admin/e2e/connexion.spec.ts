@@ -21,7 +21,11 @@ async function signIn(page: Page, password = E2E_ADMIN.password) {
   await page.goto('/login');
   await page.getByLabel('Adresse e-mail').fill(E2E_ADMIN.email);
   await page.getByLabel('Mot de passe', { exact: true }).fill(password);
+  const response = page.waitForResponse((res) =>
+    res.url().includes('/auth/login'),
+  );
   await page.getByRole('button', { name: 'Se connecter' }).click();
+  await response;
 }
 
 test('connexion puis tableau de bord avec le nom', async ({ page }) => {
@@ -46,6 +50,9 @@ test('mauvais mot de passe : message d’erreur', async ({ page }) => {
 
 test('la déconnexion ramène vers /login', async ({ page }) => {
   await signIn(page);
+  await expect(
+    page.getByRole('button', { name: 'Se déconnecter' }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Se déconnecter' }).click();
   await expect(page).toHaveURL('/login');
 

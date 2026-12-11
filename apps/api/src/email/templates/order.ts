@@ -31,6 +31,44 @@ export function orderReceived(data: unknown): RenderedEmail {
   });
 }
 
+export interface OrderNumberOnlyData {
+  orderNumber: string;
+}
+
+function parseOrderNumber(data: unknown): OrderNumberOnlyData {
+  const value = (data ?? {}) as Record<string, unknown>;
+  if (!value.orderNumber) {
+    throw new Error('Données de l’e-mail de commande invalides.');
+  }
+  return { orderNumber: oneLine(value.orderNumber, 40) };
+}
+
+/** Au client, quand la commande est expédiée (admin, étape 4.5). */
+export function orderShipped(data: unknown): RenderedEmail {
+  const { orderNumber } = parseOrderNumber(data);
+  return layout({
+    subject: `Commande ${orderNumber} expédiée`,
+    title: 'Commande expédiée',
+    paragraphs: [
+      `Votre commande ${orderNumber} est en route.`,
+      'Le livreur vous contactera avant de passer.',
+    ],
+  });
+}
+
+/** Au client, quand la commande est annulée (admin, étape 4.5). */
+export function orderCancelled(data: unknown): RenderedEmail {
+  const { orderNumber } = parseOrderNumber(data);
+  return layout({
+    subject: `Commande ${orderNumber} annulée`,
+    title: 'Commande annulée',
+    paragraphs: [
+      `Votre commande ${orderNumber} a été annulée.`,
+      'Pour toute question, contactez-nous.',
+    ],
+  });
+}
+
 /** À l'équipe (adminAlertEmail), pour chaque nouvelle commande. */
 export function newOrderAlert(data: unknown): RenderedEmail {
   const { orderNumber, total } = parseOrderReceived(data);

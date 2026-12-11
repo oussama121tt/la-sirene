@@ -13,7 +13,7 @@ import { CacheInvalidationService } from '../cache-invalidation/cache-invalidati
 import { priceItems } from '../cart/cart.service.js';
 import { fingerprint } from '../common/idempotency.js';
 import { orderNumber } from '../common/order-number.js';
-import { evaluateCoupon } from './coupon.js';
+import { COUPON_EXHAUSTED, evaluateCoupon } from './coupon.js';
 import { deliveryFeeFor } from './delivery-fee.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { CouponRow } from './coupon.js';
@@ -125,7 +125,12 @@ export class OrdersService {
     idempotencyKey: string,
     payloadHash: string,
     customerId?: string,
-  ): Promise<{ seq: number; createdAt: Date; total: Prisma.Decimal; created: boolean }> {
+  ): Promise<{
+    seq: number;
+    createdAt: Date;
+    total: Prisma.Decimal;
+    created: boolean;
+  }> {
     // Un robot remplit ce champ, invisible pour une personne : rejeté sans
     // détail (même message qu'une autre erreur de saisie).
     if (dto.website) {
@@ -165,7 +170,9 @@ export class OrdersService {
       );
     }
     if (recent >= MAX_ORDERS_PER_PHONE_IN_WINDOW) {
-      tooManyRequests('Trop de commandes pour ce numéro : réessayez plus tard.');
+      tooManyRequests(
+        'Trop de commandes pour ce numéro : réessayez plus tard.',
+      );
     }
 
     const order = await this.prisma.$transaction(async (tx) => {
@@ -184,10 +191,11 @@ export class OrdersService {
       if (dto.couponCode) {
         const result = await evaluateCoupon(tx, dto.couponCode, subtotal);
         if (!result.ok) {
-          throw new BadRequestException({
-            code: 'CODE_PROMO_INVALIDE',
-            message: result.message,
-          });
+          const body = { code: 'CODE_PROMO_INVALIDE', message: result.message };
+          // Épuisé : 409, comme à l'incrément atomique plus bas.
+          throw result.exhausted
+            ? new ConflictException(body)
+            : new BadRequestException(body);
         }
         discount = result.discount.toDecimalPlaces(3);
         coupon = result.coupon;
@@ -215,7 +223,10 @@ export class OrdersService {
 
       // Anti-abus : montant maximum configurable (Réglages), vérifié sur le
       // total final (après remise et livraison).
-      if (settings?.maxOrderAmount && total.greaterThan(settings.maxOrderAmount)) {
+      if (
+        settings?.maxOrderAmount &&
+        total.greaterThan(settings.maxOrderAmount)
+      ) {
         throw new BadRequestException({
           code: 'MONTANT_TROP_ELEVE',
           message:
@@ -251,7 +262,7 @@ export class OrdersService {
       if (coupon && !(await consumeCoupon(tx, coupon))) {
         throw new ConflictException({
           code: 'CODE_PROMO_INVALIDE',
-          message: 'Ce code promo vient d’atteindre sa limite d’utilisation.',
+          message: COUPON_EXHAUSTED,
         });
       }
 

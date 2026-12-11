@@ -9,13 +9,15 @@ import {
   passwordResetDone,
   passwordResetLink,
 } from './account.js';
-import { newOrderAlert, orderReceived } from './order.js';
+import { newOrderAlert, orderCancelled, orderReceived, orderShipped } from './order.js';
 import { backInStock, lowStock, outOfStock } from './stock-alert.js';
 
 export const TEMPLATES = {
   'stock-bas': lowStock,
   'rupture-de-stock': outOfStock,
   'commande-recue': orderReceived,
+  'commande-expediee': orderShipped,
+  'commande-annulee': orderCancelled,
   'nouvelle-commande': newOrderAlert,
   'produit-de-retour': backInStock,
   'compte-code-confirmation': accountVerifyCode,

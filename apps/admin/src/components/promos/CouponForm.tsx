@@ -7,6 +7,12 @@ import { Alert } from '../alert';
 import { type Coupon, type CouponKind } from '../../lib/promos/discount';
 import { useState, type FormEvent } from 'react';
 
+/** Format attendu par <input type="datetime-local"> : minutes locales. */
+function localDateTime(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 export interface CouponFormValues {
   code: string;
   kind: CouponKind;
@@ -30,8 +36,16 @@ export function CouponForm({ initial, onSave }: CouponFormProps) {
   const [kind, setKind] = useState<CouponKind>(initial?.kind ?? 'PERCENT');
   const [value, setValue] = useState(initial?.value ?? '');
   const [minSubtotal, setMinSubtotal] = useState(initial?.minSubtotal ?? '');
-  const [startsAt, setStartsAt] = useState(initial?.startsAt ?? '2026-12-02T09:00');
-  const [endsAt, setEndsAt] = useState(initial?.endsAt ?? '2026-12-31T23:59');
+  const [startsAt, setStartsAt] = useState(
+    initial?.startsAt
+      ? localDateTime(new Date(initial.startsAt))
+      : localDateTime(new Date()),
+  );
+  const [endsAt, setEndsAt] = useState(
+    initial?.endsAt
+      ? localDateTime(new Date(initial.endsAt))
+      : localDateTime(new Date(Date.now() + 30 * 86_400_000)),
+  );
   const [usageLimit, setUsageLimit] = useState(
     initial?.usageLimit ? String(initial.usageLimit) : '',
   );

@@ -14,7 +14,7 @@ import { seed } from '../prisma/seed-data.js';
 import { sha256 } from '../src/auth/crypto.js';
 import { hashPassword } from '../src/auth/password.js';
 import { createAdmin } from '../src/cli/create-admin.js';
-import { PrismaClient } from '../src/generated/prisma/client.js';
+import { Prisma, PrismaClient } from '../src/generated/prisma/client.js';
 import { ImagesService } from '../src/media/images.service.js';
 import { LocalStorageService } from '../src/media/local-storage.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -104,6 +104,42 @@ for (let index = 1; index <= 30; index += 1) {
   });
 }
 await seedDemo(prisma, storage);
+// Une commande de démonstration : la page Commandes de l'admin (4.5) n'a
+// rien à montrer sinon, et son détail n'est atteignable que par un clic.
+const firstAccessory = await prisma.product.findUniqueOrThrow({
+  where: { slug: 'accessoire-de-serie-1' },
+  include: { variants: true },
+});
+const demoVariant = firstAccessory.variants[0];
+const demoPrice = demoVariant.price ?? new Prisma.Decimal('11.000');
+const demoOrder = await prisma.order.create({
+  data: {
+    clientRequestId: 'e2e-commande-demo',
+    payloadHash: 'e2e-commande-demo',
+    fullName: 'Hichem E2E Test',
+    phone: '98765432',
+    governorate: 'Tunis',
+    city: 'Tunis',
+    address: '1 rue de la Démonstration',
+    subtotal: demoPrice,
+    deliveryFee: '5.000',
+    total: demoPrice.add('5.000'),
+    items: {
+      create: {
+        variantId: demoVariant.id,
+        productSlug: firstAccessory.slug,
+        productName: firstAccessory.name,
+        variantLabel: demoVariant.label,
+        sku: demoVariant.sku,
+        unitPrice: demoPrice,
+        quantity: 1,
+      },
+    },
+  },
+});
+await prisma.orderStatusEvent.create({
+  data: { orderId: demoOrder.id, status: 'PENDING', note: null },
+});
 // Réglages de la boutique : ce que l'administrateur saisirait (numéro fictif).
 await prisma.shopSettings.upsert({
   where: { id: 'shop' },
