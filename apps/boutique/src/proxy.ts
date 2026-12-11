@@ -13,6 +13,24 @@ const dev = process.env.NODE_ENV === 'development';
 // défaut ; jamais fabriqué ici (voir API_INTERNAL_URL et TRUST_PROXY côté API).
 const trustProxy = process.env.TRUST_PROXY === 'true';
 
+/** Méthodes relayées vers l'API : aucune autre (TRACE, CONNECT…) ne passe. */
+export const RELAY_METHODS = [
+  'GET',
+  'HEAD',
+  'POST',
+  'PUT',
+  'PATCH',
+  'DELETE',
+  'OPTIONS',
+];
+/** En-têtes d'adresse que seul un reverse proxy de confiance peut fournir. */
+export const FORWARDED_HEADERS = [
+  'x-forwarded-for',
+  'x-forwarded-host',
+  'x-real-ip',
+  'forwarded',
+];
+
 /** CSP par requête : un nonce distinct pour chaque page, jamais réutilisé. */
 export function buildCsp(nonce: string): string {
   return [
@@ -42,8 +60,16 @@ export function proxy(request: NextRequest) {
   // gardent ses en-têtes, CSP comprise ; seul le retrait éventuel de
   // X-Forwarded-For les concerne ici.
   if (/^\/(api|media)\//.test(request.nextUrl.pathname)) {
+    if (!RELAY_METHODS.includes(request.method)) {
+      return new NextResponse(null, {
+        status: 405,
+        headers: { Allow: RELAY_METHODS.join(', ') },
+      });
+    }
     const headers = new Headers(request.headers);
-    if (!trustProxy) headers.delete('x-forwarded-for');
+    if (!trustProxy) {
+      for (const name of FORWARDED_HEADERS) headers.delete(name);
+    }
     return NextResponse.next({ request: { headers } });
   }
 

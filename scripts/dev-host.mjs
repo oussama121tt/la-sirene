@@ -6,6 +6,7 @@
 //
 // Usage : node ../../scripts/dev-host.mjs <port>
 import { spawn } from 'node:child_process';
+import { devHost } from './dev-host-config.mjs';
 
 const port = process.argv[2];
 if (!port) {
@@ -14,7 +15,7 @@ if (!port) {
 }
 
 const lan = process.env.DEV_LAN === '1';
-const host = lan ? '0.0.0.0' : '127.0.0.1';
+const host = devHost();
 
 if (lan) {
   console.log(

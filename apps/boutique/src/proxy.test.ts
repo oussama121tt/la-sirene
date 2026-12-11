@@ -73,3 +73,48 @@ describe('proxy (CSP)', () => {
     ).toBe('9.9.9.9');
   });
 });
+
+describe('proxy (relais vers l’API)', () => {
+  it('refuse toute méthode hors liste (PROPFIND, LOCK…) avec 405', async () => {
+    const { proxy } = await import('./proxy');
+    const { NextRequest } = await import('next/server');
+    for (const method of ['PROPFIND', 'LOCK', 'PURGE']) {
+      const response = proxy(
+        new NextRequest('https://la-sirene.tn/api/csrf', { method }),
+      );
+      expect(response.status, method).toBe(405);
+    }
+    for (const method of ['GET', 'POST', 'DELETE']) {
+      const response = proxy(
+        new NextRequest('https://la-sirene.tn/api/csrf', { method }),
+      );
+      expect(response.status, method).toBe(200);
+    }
+  });
+
+  it('retire toutes les en-têtes d’adresse usurpables sans reverse proxy de confiance', async () => {
+    const { proxy } = await import('./proxy');
+    const { NextRequest } = await import('next/server');
+    const response = proxy(
+      new NextRequest('https://la-sirene.tn/api/csrf', {
+        headers: {
+          'x-forwarded-for': '9.9.9.9',
+          'x-forwarded-host': 'evil.example',
+          'x-real-ip': '9.9.9.9',
+          forwarded: 'for=9.9.9.9',
+        },
+      }),
+    );
+    for (const name of [
+      'x-forwarded-for',
+      'x-forwarded-host',
+      'x-real-ip',
+      'forwarded',
+    ]) {
+      expect(
+        response.headers.get(`x-middleware-request-${name}`),
+        name,
+      ).toBeNull();
+    }
+  });
+});
