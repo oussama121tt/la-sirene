@@ -170,6 +170,11 @@ describe('Tableau de bord : agrégat quotidien et rapport (e2e)', () => {
       expect(res.status).toBe(200);
       expect(res.body.margin).toBeUndefined();
       expect(res.body.stockValue).toBeUndefined();
+      // Nulle part dans la réponse : ni marge, ni valeur du stock, ni prix
+      // d'achat (le variant de test a un prix d'achat de 30,000).
+      expect(JSON.stringify(res.body)).not.toMatch(
+        /margin|stockValue|costPrice|purchase|achat/i,
+      );
       // Le reste (commandes, chiffre d'affaires) reste visible.
       expect(res.body.totals).toBeDefined();
     });
