@@ -73,28 +73,28 @@ export function OrdersList({
           <caption className="sr-only">Liste des commandes</caption>
           <thead>
             <tr className="border-b border-line text-stock-order">
-              <th scope="col" className="py-2 pr-3 font-semibold">
+              <th scope="col" className="py-2 pr-3 font-semibold whitespace-nowrap">
                 Numéro
               </th>
-              <th scope="col" className="py-2 pr-3 font-semibold">
+              <th scope="col" className="py-2 pr-3 font-semibold whitespace-nowrap">
                 Date
               </th>
-              <th scope="col" className="py-2 pr-3 font-semibold">
+              <th scope="col" className="py-2 pr-3 font-semibold whitespace-nowrap">
                 Client
               </th>
-              <th scope="col" className="py-2 pr-3 font-semibold">
+              <th scope="col" className="py-2 pr-3 font-semibold whitespace-nowrap">
                 Gouvernorat
               </th>
-              <th scope="col" className="py-2 pr-3 text-right font-semibold">
+              <th scope="col" className="py-2 pr-3 text-right font-semibold whitespace-nowrap">
                 Articles
               </th>
-              <th scope="col" className="py-2 pr-3 text-right font-semibold">
+              <th scope="col" className="py-2 pr-3 text-right font-semibold whitespace-nowrap">
                 Total
               </th>
-              <th scope="col" className="py-2 pr-3 font-semibold">
+              <th scope="col" className="py-2 pr-3 font-semibold whitespace-nowrap">
                 Statut
               </th>
-              <th scope="col" className="py-2 font-semibold">
+              <th scope="col" className="py-2 font-semibold whitespace-nowrap">
                 Paiement
               </th>
             </tr>

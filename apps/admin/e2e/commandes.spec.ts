@@ -26,8 +26,10 @@ test('liste, détail, changement de statut et note interne', async () => {
   await page.goto('/commandes');
   await expect(page.getByRole('heading', { name: 'Commandes' })).toBeVisible();
   // Les deux affichages (cartes et tableau) coexistent dans le DOM, basculés
-  // par CSS selon la largeur : viser la carte, seule visible sur téléphone.
-  await expect(page.getByRole('list').getByText('Hichem E2E Test')).toBeVisible();
+  // par CSS selon la largeur : viser la carte (un élément de liste), seule
+  // visible sur téléphone, et le nom du client à l'intérieur.
+  const card = page.getByRole('listitem').filter({ hasText: 'Hichem E2E Test' });
+  await expect(card.getByText('Hichem E2E Test', { exact: true })).toBeVisible();
 
   await page.getByRole('link', { name: /LS-/ }).click();
   await expect(page.getByRole('heading', { name: /Commande LS-/ })).toBeVisible();
