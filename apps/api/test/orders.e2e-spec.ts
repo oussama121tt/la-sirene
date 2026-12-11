@@ -140,8 +140,8 @@ describe('Commande (e2e)', () => {
   it('refuse (409) la même clé réutilisée pour une commande différente', async () => {
     const variantId = await variant(5);
     const key = randomUUID();
-    await create({ items: [{ variantId, quantity: 1 }], delivery }, key).then((res) =>
-      expect(res.status).toBe(201),
+    await create({ items: [{ variantId, quantity: 1 }], delivery }, key).then(
+      (res) => expect(res.status).toBe(201),
     );
 
     const second = await create(
@@ -161,7 +161,9 @@ describe('Commande (e2e)', () => {
       email: 'client@exemple.com',
     };
     // Compte avant, pas après : rien ne vide emailLog entre les tests.
-    const before = await prisma.emailLog.count({ where: { template: 'commande-recue' } });
+    const before = await prisma.emailLog.count({
+      where: { template: 'commande-recue' },
+    });
 
     const first = await create(body, key);
     const second = await create(body, key);
@@ -169,7 +171,9 @@ describe('Commande (e2e)', () => {
     expect(first.status).toBe(201);
     expect(second.status).toBe(201);
     expect(await prisma.order.count()).toBe(1);
-    const after = await prisma.emailLog.count({ where: { template: 'commande-recue' } });
+    const after = await prisma.emailLog.count({
+      where: { template: 'commande-recue' },
+    });
     expect(after - before).toBe(1);
   });
 
@@ -227,7 +231,10 @@ describe('Commande (e2e)', () => {
       .send({ items: [{ variantId, quantity: 1 }], delivery });
     expect(missing.status).toBe(400);
 
-    const invalid = await create({ items: [{ variantId, quantity: 1 }], delivery }, 'pas-un-uuid');
+    const invalid = await create(
+      { items: [{ variantId, quantity: 1 }], delivery },
+      'pas-un-uuid',
+    );
     expect(invalid.status).toBe(400);
   });
 
@@ -301,25 +308,53 @@ describe('Commande (e2e)', () => {
     }
   });
 
-  it('un code à usage unique utilisé deux fois en parallèle ne réussit qu’une fois', async () => {
-    const variantId = await variant(5, '100.000');
-    await prisma.coupon.create({
-      data: { code: 'UNIQUE1', type: 'AMOUNT', value: '5', usageLimit: 1 },
-    });
-    const bodyFor = () => ({
-      items: [{ variantId, quantity: 1 }],
-      delivery,
-      couponCode: 'UNIQUE1',
+  describe('code à usage unique épuisé', () => {
+    const EXHAUSTED = 'Ce code promo n’est plus disponible.';
+
+    async function scenario() {
+      const variantId = await variant(5, '100.000');
+      await prisma.coupon.create({
+        data: { code: 'UNIQUE1', type: 'AMOUNT', value: '5', usageLimit: 1 },
+      });
+      const bodyFor = () => ({
+        items: [{ variantId, quantity: 1 }],
+        delivery,
+        couponCode: 'UNIQUE1',
+      });
+      return bodyFor;
+    }
+
+    async function expectOneDiscountedOne(
+      results: { status: number; body: { message?: string } }[],
+    ) {
+      expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+      const refused = results.find((r) => r.status === 409)!;
+      expect(refused.body.message).toBe(EXHAUSTED);
+      const orders = await prisma.order.findMany({
+        where: { couponCode: 'UNIQUE1' },
+      });
+      // Exactement une commande porte la remise ; l'autre n'existe pas.
+      expect(orders).toHaveLength(1);
+      expect(orders[0].discountAmount?.toFixed(3)).toBe('5.000');
+      expect(await prisma.order.count()).toBe(1);
+      const coupon = await prisma.coupon.findUniqueOrThrow({
+        where: { code: 'UNIQUE1' },
+      });
+      expect(coupon.usedCount).toBe(1);
+    }
+
+    it('en parallèle : une seule commande réussit, l’autre reçoit 409 et le même message', async () => {
+      const bodyFor = await scenario();
+      const results = await Promise.all([create(bodyFor()), create(bodyFor())]);
+      await expectOneDiscountedOne(results);
     });
 
-    const [a, b] = await Promise.all([create(bodyFor()), create(bodyFor())]);
-    const statuses = [a.status, b.status].sort();
-    expect(statuses).toEqual([201, 409]);
-
-    const coupon = await prisma.coupon.findUniqueOrThrow({
-      where: { code: 'UNIQUE1' },
+    it('après coup : même statut, même message, aucune remise', async () => {
+      const bodyFor = await scenario();
+      const first = await create(bodyFor());
+      const second = await create(bodyFor());
+      await expectOneDiscountedOne([first, second]);
     });
-    expect(coupon.usedCount).toBe(1);
   });
 
   it('refuse un POST sans l’origine et le jeton CSRF attendus', async () => {
