@@ -814,6 +814,25 @@ model OrderStatusEvent {
   @@index([orderId, createdAt])
 }
 
+// Agrégat quotidien des ventes (étape 4.9), pour le tableau de bord. Recalculé
+// EN ENTIER (jamais incrémenté) à chaque changement de statut d'une commande
+// de ce jour, et chaque nuit en rattrapage — voir worker/daily-sales.service.
+// « day » est le jour civil à Tunis où la commande a été créée (voir
+// excel/cells.ts::tunisDay, même fuseau fixe, sans heure d'été).
+model DailySales {
+  day             String   @id
+  // Statut CONFIRMED et au-delà au moment du calcul ; CANCELLED/RETURNED
+  // exclus (voir note ci-dessus : recalculer en entier les déduit déjà).
+  orderCount      Int      @default(0)
+  cancelledCount  Int      @default(0)
+  returnedCount   Int      @default(0)
+  // Chiffre d'affaires : sous-total moins remise, hors frais de livraison.
+  revenue         Decimal  @default(0) @db.Decimal(14, 3)
+  itemsSold       Int      @default(0)
+  couponUsedCount Int      @default(0)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(3)
+}
+
 model ShopSettings {
   id                  String   @id @default("shop")
   name                String   @default("La Sirène")

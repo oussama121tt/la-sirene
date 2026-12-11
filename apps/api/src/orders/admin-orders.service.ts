@@ -7,6 +7,9 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { EmailService } from '../email/email.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { CacheInvalidationService } from '../cache-invalidation/cache-invalidation.service.js';
+import { JOB } from '../jobs/jobs.constants.js';
+import { BossService } from '../jobs/boss.service.js';
+import { tunisDay } from '../stats/tunis-day.js';
 import { StockService } from '../stock/stock.service.js';
 import { canTransition, paysOn, restocksOn } from './order-status.js';
 import type { AddNoteDto, ChangeStatusDto, OrdersQueryDto } from './admin-orders.dto.js';
@@ -74,6 +77,7 @@ export class AdminOrdersService {
     private readonly email: EmailService,
     private readonly settings: SettingsService,
     private readonly cache: CacheInvalidationService,
+    private readonly boss: BossService,
   ) {}
 
   private where(query: OrdersQueryDto, now = new Date()): Prisma.OrderWhereInput {
@@ -236,11 +240,23 @@ export class AdminOrdersService {
         after: { status: dto.to },
       });
 
-      return { email: current.email, number: orderNumber(current.createdAt, current.seq) };
+      return {
+        email: current.email,
+        number: orderNumber(current.createdAt, current.seq),
+        createdAt: current.createdAt,
+      };
     });
 
     this.cache.invalidate();
     await this.notify(dto.to, result.email, result.number);
+    // Étape 4.9 : jamais fatal, le worker rattrape de toute façon chaque nuit.
+    const day = tunisDay(result.createdAt);
+    await this.boss
+      .get()
+      .then((boss) =>
+        boss.send(JOB.statsDay, { day }, { singletonKey: day, singletonSeconds: 5 }),
+      )
+      .catch(() => undefined);
   }
 
   async addNote(id: string, dto: AddNoteDto, actor: Actor) {

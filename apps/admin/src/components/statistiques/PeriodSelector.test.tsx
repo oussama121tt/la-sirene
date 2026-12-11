@@ -88,4 +88,13 @@ describe('PeriodSelector', () => {
       screen.getByText('La période ne peut pas dépasser 366 jours.'),
     ).toBeInTheDocument();
   });
+
+  // Sans ce confinement, Chromium (émulation mobile) élargit toute la
+  // fenêtre visuelle à la largeur défilante de cette liste de boutons, au
+  // lieu de la laisser défiler dans sa propre boîte — vu avec le test
+  // anti-débordement à 320 px, invisible en jsdom.
+  it('confine la liste défilante (contain: layout)', () => {
+    render(<Demo />);
+    expect(screen.getByRole('radiogroup').className).toContain('[contain:layout]');
+  });
 });

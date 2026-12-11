@@ -35,6 +35,7 @@ import { StockController } from './stock.controller.js';
     NotificationEmailsService,
     ReconcileAlertsInterceptor,
     RestockAlertEmailsService,
+    StockReadsService,
   ],
 })
 export class StockModule {}
