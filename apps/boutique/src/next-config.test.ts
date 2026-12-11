@@ -24,9 +24,20 @@ describe('configuration de la boutique', () => {
     const names = headers
       ?.flatMap((entry) => entry.headers)
       .map((header) => header.key);
-    // La CSP (qui référence l'adresse de l'API) vient de middleware.ts, qui
+    // La CSP (qui référence l'adresse de l'API) vient de src/proxy.ts, qui
     // a besoin d'un nonce distinct par requête : pas ici, voir son test.
     expect(names).not.toContain('Content-Security-Policy');
+  });
+
+  it('relaie /api/* vers l’adresse interne, jamais /api/admin/* ni l’adresse publique', async () => {
+    vi.stubEnv('SITE_URL', 'https://la-sirene.tn');
+    vi.stubEnv('NEXT_PUBLIC_API_URL', 'https://api.example.tn');
+    vi.stubEnv('API_INTERNAL_URL', 'http://api-interne:3001');
+    const { default: config } = await import('../next.config');
+    const rewrites = await config.rewrites?.();
+    const apiRewrite = Array.isArray(rewrites) ? rewrites[0] : undefined;
+    expect(apiRewrite?.source).toBe('/api/:path((?!admin/).*)');
+    expect(apiRewrite?.destination).toBe('http://api-interne:3001/api/:path');
   });
 
   it('échoue clairement sans SITE_URL', async () => {

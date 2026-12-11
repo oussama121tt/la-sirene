@@ -30,6 +30,16 @@ describe('validateEnv', () => {
     expect(validateEnv(valid).NODE_ENV).toBe('production');
   });
 
+  it('TRUST_PROXY est un nombre de relais, jamais un booléen cru', () => {
+    expect(validateEnv(valid).TRUST_PROXY).toBe(0);
+    expect(validateEnv({ ...valid, TRUST_PROXY: '1' }).TRUST_PROXY).toBe(1);
+    // Compatibilité : true équivaut à un seul relais.
+    expect(validateEnv({ ...valid, TRUST_PROXY: 'true' }).TRUST_PROXY).toBe(
+      1,
+    );
+    expect(() => validateEnv({ ...valid, TRUST_PROXY: '-1' })).toThrow();
+  });
+
   it('fournit uniquement en test les URL et le secret locaux manquants', () => {
     const env = validateEnv({
       ...valid,

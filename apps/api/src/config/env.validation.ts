@@ -47,6 +47,12 @@ export function parseOrigins(value: string): string[] {
   return value.split(',').map((origin) => origin.trim());
 }
 
+/** Nombre de relais de confiance ; `true` (compatibilité) équivaut à 1. */
+export function parseTrustProxy(value: string | undefined): number {
+  if (value === 'true') return 1;
+  return Number(value ?? 0) || 0;
+}
+
 // Une origine exacte : schéma + hôte + port, sans chemin ni joker.
 function isOrigin(value: string): boolean {
   const url = URL.parse(value);
@@ -219,9 +225,16 @@ export class Env {
   @Matches(/^rediss?:\/\/.+/, { message: 'doit être une URL redis(s)://' })
   VALKEY_URL?: string;
 
-  // Confiance aux en-têtes X-Forwarded-* : seulement derrière le proxy prévu.
-  @Transform(({ value }) => value === true || value === 'true')
-  TRUST_PROXY: boolean = false;
+  // Confiance aux en-têtes X-Forwarded-* : nombre de relais de confiance
+  // immédiatement devant cette API (0 = aucun). En production : 1, pour
+  // Caddy seul (direct, ou via le relais de la boutique/l'admin, qui ne
+  // s'ajoute pas lui-même à la chaîne). Jamais `true` : avec un nombre de
+  // relais non précisé, l'adresse revendiquée par le client lui-même serait
+  // crue au lieu de celle, plus à droite, que Caddy a réellement constatée.
+  @Transform(({ value }) => (value === true ? 1 : parseTrustProxy(value)))
+  @IsInt()
+  @Min(0)
+  TRUST_PROXY: number = 0;
 
   @IsIn(['fatal', 'error', 'warn', 'info', 'debug', 'trace'], {
     message: 'doit être fatal, error, warn, info, debug ou trace',

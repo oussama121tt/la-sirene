@@ -32,9 +32,15 @@ contrôler en production) :
   bucket, région) — `local` écrit sur le disque du conteneur, perdu à
   chaque redéploiement.
 - `NODE_ENV=production`.
-- `TRUST_PROXY=true` si l'API est derrière un reverse proxy/CDN (sinon les
-  limites de débit par IP comptent toutes les requêtes comme venant du
-  proxy, pas du client).
+- `TRUST_PROXY=1` : nombre de relais de confiance immédiatement devant
+  l'API (Caddy seul, même en passant par le relais `/api` de la boutique
+  ou de l'admin, qui n'en ajoute pas un autre). Jamais `true` : avec un
+  nombre non précisé, l'adresse revendiquée par le client lui-même serait
+  crue au lieu de celle, ajoutée plus à droite, que Caddy a réellement
+  constatée — les limites de débit par IP deviendraient contournables.
+  `TRUST_PROXY=true` sur la boutique et sur l'admin (eux, un seul relais
+  possible devant eux) : sans quoi, derrière Caddy, ils retireraient
+  l'en-tête avant de le transmettre à l'API.
 - `SMTP_HOST`/`SMTP_PORT`/`SMTP_SECURE`/`SMTP_USER`/`SMTP_PASSWORD` (ou
   `..._FILE`) — un vrai serveur d'envoi, pas Mailpit (développement/CI
   seulement). `MAIL_FROM` avec un domaine qui a ses enregistrements SPF/DKIM.

@@ -168,7 +168,8 @@ test('scanner : le même code augmente la quantité', async () => {
 
   const sku = await page.evaluate(async () => {
     const response = await fetch(
-      'http://localhost:3001/api/admin/stock/variants?search=sac%20akami',
+      // Chemin relayé par l'admin (même origine), jamais l'API en direct.
+      '/api/admin/stock/variants?search=sac%20akami',
       { credentials: 'include' },
     );
     return ((await response.json()) as { items: { sku: string }[] }).items[0]

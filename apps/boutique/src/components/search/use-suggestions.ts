@@ -34,9 +34,9 @@ export function useSuggestions(query: string): SuggestState {
     setState((current) => ({ status: 'loading', data: current.data }));
     const timer = setTimeout(async () => {
       try {
-        const base = process.env.NEXT_PUBLIC_API_URL ?? '';
+        // Relayé par next.config.ts : jamais directement vers l'API (étape 4.8).
         const response = await fetch(
-          `${base}/api/search/suggest?q=${encodeURIComponent(text)}`,
+          `/api/search/suggest?q=${encodeURIComponent(text)}`,
           { signal: controller.signal },
         );
         if (!response.ok) throw new Error('suggestions indisponibles');

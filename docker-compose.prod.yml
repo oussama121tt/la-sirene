@@ -134,7 +134,9 @@ services:
       SITE_PUBLIC_URL: https://${SITE_DOMAIN}
       REVALIDATE_SECRET_FILE: /run/secrets/revalidate_secret
       NODE_ENV: production
-      TRUST_PROXY: "true"
+      # Un seul relais de confiance devant l'API : Caddy (direct, ou via le
+      # relais /api de la boutique ou de l'admin, qui n'en ajoute pas un autre).
+      TRUST_PROXY: "1"
       LOG_LEVEL: info
       SMTP_HOST: mailpit
       SMTP_PORT: 1025
@@ -194,6 +196,9 @@ services:
       # l'argument de construction ne suffit pas, il ne survit pas à l'étape
       # d'exécution (image "runtime" du Dockerfile).
       SITE_URL: https://${SITE_DOMAIN}
+      # Caddy est le seul devant ce serveur Next : son X-Forwarded-For est
+      # transmis à l'API sans y être retiré (voir src/proxy.ts).
+      TRUST_PROXY: "true"
     secrets:
       - revalidate_secret
     depends_on:
@@ -218,6 +223,11 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:3002:3002"
+    environment:
+      API_INTERNAL_URL: http://api-1:3001
+      # Caddy est le seul devant ce serveur Next : son X-Forwarded-For est
+      # transmis à l'API sans y être retiré (voir src/proxy.ts).
+      TRUST_PROXY: "true"
     depends_on:
       - api-1
       - api-2
