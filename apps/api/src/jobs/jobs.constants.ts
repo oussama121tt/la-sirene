@@ -25,6 +25,12 @@ export interface JobDefinition {
   cron?: string;
   /** Intervalle en secondes, pour ce que cron ne sait pas faire (< 1 minute). */
   everySeconds?: number;
+  /**
+   * Secondes entre deux lectures de la file quand elle est vide (5 par
+   * défaut). Un e-mail attendu par une personne (code de confirmation) ne
+   * peut pas patienter derrière ceux des autres à raison d'un toutes les 5 s.
+   */
+  pollingIntervalSeconds?: number;
   retryLimit: number;
   /** Secondes avant le premier réessai ; doublé à chaque essai. */
   retryDelay: number;
@@ -109,6 +115,7 @@ export const JOBS: JobDefinition[] = [
   },
   {
     name: JOB.email,
+    pollingIntervalSeconds: 1,
     // Déposée par l'API à chaque e-mail ; les réessais couvrent une panne SMTP.
     retryLimit: 6,
     retryDelay: 30,

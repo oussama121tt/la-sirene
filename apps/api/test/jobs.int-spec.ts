@@ -12,6 +12,7 @@ import { DEAD_LETTER, JOB, JOBS } from '../src/jobs/jobs.constants.js';
 import { JobsWorker } from '../src/jobs/jobs.worker.js';
 import { PurgeService } from '../src/jobs/purge.service.js';
 import { LocalStorageService } from '../src/media/local-storage.service.js';
+import { EmailDeliveryService } from '../src/email/email-delivery.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { resetCatalog } from './catalog-reset.js';
 import { createTestApp } from './create-test-app.js';
@@ -226,6 +227,31 @@ describe('Worker', () => {
       interval: 250,
     });
     worked.mockRestore();
+  }, 30_000);
+
+  it('les e-mails en file partent vite : 6 e-mails, pas un toutes les 5 s', async () => {
+    const delivered: string[] = [];
+    const deliver = vi
+      .spyOn(moduleRef.get(EmailDeliveryService), 'deliver')
+      .mockImplementation(async (job) => {
+        delivered.push(job.logId);
+      });
+    const started = Date.now();
+    for (let i = 0; i < 6; i++) {
+      await boss.send(JOB.email, {
+        logId: `mail-${i}`,
+        template: 'x',
+        to: 'a@b.c',
+        data: {},
+      });
+    }
+    await vi.waitFor(() => expect(delivered).toHaveLength(6), {
+      timeout: 15_000,
+      interval: 250,
+    });
+    // À 5 s par e-mail, le dernier partirait après 25 s.
+    expect(Date.now() - started).toBeLessThan(10_000);
+    deliver.mockRestore();
   }, 30_000);
 
   it('reprend une tâche en échec, puis la range dans la file des échecs', async () => {
