@@ -295,18 +295,34 @@ describe('Souvent achetés ensemble', () => {
       await get({ slugs: 'a', extra: '1' }).expect(400);
     });
 
-    it('ne montre rien de personnel ni de commercial', async () => {
+    it('ne renvoie que des clés de la liste blanche, aucune donnée personnelle', async () => {
       await product('a');
       await product('b');
       await order(['a', 'b']);
       await order(['a', 'b']);
       await service.recompute();
-      const { text } = await request(app.getHttpServer())
+      const { body, text } = await request(app.getHttpServer())
         .get('/api/associated')
         .query({ slugs: 'a' })
         .expect(200);
+      expect(Object.keys(body)).toEqual(['items']);
+      expect(body.items.length).toBeGreaterThan(0);
+      // Les mêmes clés que la carte produit du catalogue public, plus variantId.
+      const { body: catalog } = await request(app.getHttpServer())
+        .get('/api/products')
+        .expect(200);
+      const allowed = new Set([...Object.keys(catalog.items[0]), 'variantId']);
+      for (const item of body.items) {
+        for (const key of Object.keys(item)) {
+          expect(allowed.has(key), key).toBe(true);
+        }
+        expect(Object.keys(item)).toEqual(
+          expect.arrayContaining(['href', 'name', 'variantId']),
+        );
+      }
+      // Ni le score de co-achat, ni client, téléphone, commande, prix d'achat.
       expect(text).not.toMatch(
-        /phone|22345678|fullName|Client|costPrice|score/i,
+        /score|phone|22345678|fullName|Client|orderId|costPrice|purchase/i,
       );
     });
   });
