@@ -1188,3 +1188,27 @@ Les PR #33, #34, #35 héritent de ces causes ; leur CI n'a pas été attendue.
 
 **Reste à faire** : corriger les causes 1 à 3 ci-dessus (1.1 terminé), puis 1.2,
 1.3 (fusion de #31, #30, #32 avec CI verte), L, M, N.
+
+## Corrections des CI rouges et fusions (2026-12-11, suite)
+
+- **Code promo épuisé** (`orders.service.ts`, `coupon.ts`) : même statut (409)
+  et même message (« Ce code promo n’est plus disponible. ») que la 2e commande
+  arrive pendant ou après la 1re, sans remise. Test `orders.e2e-spec.ts`
+  réécrit en deux cas déterministes (parallèle et après coup) : exactement une
+  commande avec la remise de 5,000, l'autre refusée en 409 avec ce message,
+  `usedCount` = 1.
+- **Tableau des commandes (admin)** : `whitespace-nowrap` sur les en-têtes
+  (plus de mots coupés ; la vérification `brokenWords` est inchangée).
+- **`commandes.spec.ts`** : carte ciblée par `listitem` filtré sur le client,
+  puis texte exact dans la carte.
+- **Fusionnées dans main** : #31 (CI verte), puis #32 (CI verte). Main : `a0691b9`.
+- **#30 reste rouge** (CI non verte, donc non fusionnée) pour une autre cause,
+  NON corrigée : `e2e/compte.spec.ts:7` (boutique), « Aucun e-mail reçu pour
+  e2e-… dans le délai » (e-mail d'inscription absent de Mailpit). Reproduit sur
+  2 exécutions ; vu aussi une fois en local sur `session.setup.ts`. À examiner
+  (délai du worker/file d'e-mails ou envoi).
+- **Incident** : `--delete-branch` sur #32 a supprimé `sprint4/securite`, ce qui
+  a fermé #33. Réparé : branche recréée à l'identique, #33 rouverte et reciblée
+  sur `main`, branche supprimée de nouveau. #34 (base `infra/acces-telephone`)
+  et #35 (base `sprint6/statistiques`) sont intactes, rebasées en cascade.
+- #33, #34, #35 : CI non attendue, non fusionnées.
