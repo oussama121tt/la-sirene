@@ -1086,3 +1086,183 @@ tableau de bord (3 tests, `StatsPanel.test.tsx`).
 boutique et de l'API, `pnpm verify` sur tout le monorepo, CI. Relancés
 cette fois : `tsc`, oxlint ciblé, tests ciblés API et admin, et la suite
 e2e complète de l'admin (anti-débordement), tous verts.
+
+## Étape K — « Souvent achetés ensemble » (4.10)
+
+Branche `sprint6/ventes-associees`, empilée sur `sprint6/statistiques` (#34).
+
+- **Calcul** : table `ProductAssociation` (migration
+  `20261210100000_souvent_achetes_ensemble`), recalculée EN ENTIER chaque nuit
+  (00h30 UTC) par le worker à partir des commandes LIVRÉES. Une paire doit
+  apparaître dans au moins 2 commandes ; 12 compagnons au plus par produit ;
+  une commande de plus de 30 produits est ignorée ; un produit supprimé depuis
+  est ignoré. Aucune donnée personnelle stockée (4 colonnes). La tâche des
+  statistiques passe à 00h10 UTC (01h10 à Tunis) pour ne pas se chevaucher.
+- **Lecture** : `GET /api/associated?slugs=a,b&limit=4` (public, DTO en liste
+  blanche, 20 produits et limite 12 au plus). Co-achats d'abord, puis même
+  famille, puis même technique ; seulement des produits publiés et en stock,
+  jamais ceux déjà demandés ; `variantId` renseigné seulement pour un article à
+  une seule déclinaison (sinon « Choisir une option » mène à la fiche).
+- **Boutique** : bloc sur la fiche (rendu serveur, une panne n'empêche pas la
+  fiche) et dans le panier (appel relayé par la boutique, images en même
+  origine), avec ajout direct au panier.
+- **Vérifié** (tests ciblés seulement) : 6 tests unitaires du calcul, 12 tests
+  API (`associations.e2e-spec.ts`) + catalogue public et tâches (48 verts),
+  3 tests du composant, e2e mobile `ventes-associees.spec.ts` (3 verts),
+  `tsc` et oxlint.
+- **Non vérifié** : suites complètes API et boutique, anti-débordement
+  complet (aucune nouvelle page, mais le bloc est visible sur `/panier` et les
+  fiches), CI, exécution réelle du worker de nuit (le service est testé, pas
+  le déclenchement cron), comportement avec beaucoup de commandes (le calcul
+  charge toutes les lignes livrées en mémoire : à surveiller au-delà de
+  quelques dizaines de milliers de lignes).
+
+## Piste pour `connexion.spec.ts` (NON corrigée volontairement)
+
+Hypothèse : chaque page `/login` appelle d'abord `GET /api/admin/auth/csrf`,
+limité à 5 appels par minute et par IP (`@Strict()` dans
+`apps/api/src/auth/auth.controller.ts`). `e2e-start` relève les autres
+limites mais pas celle-là. En CI, `session.setup` et `connexion.spec` (6
+tests) enchaînent plus de 5 appels par minute : le csrf est refusé (429), le
+POST `/auth/login` n'est jamais envoyé et `waitForResponse` expire (ce que
+l'instrumentation a montré : aucune réponse de `/auth/login`). Même symptôme
+pour `responsive.spec.ts` (1440 px, `/commandes`).
+Correctif envisagé : variable d'environnement honorée uniquement si
+`NODE_ENV === 'test'`, posée par `apps/api/test/e2e-start.mjs`, plus un test
+prouvant que la limite réelle (5) bloque ; retirer ensuite l'instrumentation
+(`lastLoginStatus`) de `connexion.spec.ts`.
+
+## Ce qui reste
+
+1. **1.1** `connexion.spec.ts` / limite csrf (ci-dessus).
+2. **1.2** Parcours e2e mobile complet (base remise à zéro, e-mails uniques,
+   test de limite d'e-mails conservé, recherche → fiche → panier + code promo
+   → commande sans compte → confirmation par e-mail, préparation/expédition
+   admin, création de compte, historique, avis, modération, avis visible).
+3. **1.3** Fusionner #31, puis #30, puis #32, avec CI verte.
+4. **L** Pages légales (CGV, mentions, confidentialité, cookies) depuis les
+   Réglages + formulaire de contact anti-spam sans service tiers.
+5. **M** Sauvegardes `pg_dump` quotidiennes vers S3 (rétention 7/4/6),
+   restauration testée en CI, alerte e-mail.
+6. **N** Recette : axe-core à 390/1280, Lighthouse, en-têtes, audit, OWASP
+   complet, modèle de menaces, dossier pentest, check-list de mise en ligne,
+   guide admin, suites complètes.
+
+## Correction de la limite /csrf et état de la CI (2026-12-11)
+
+**Piste confirmée.** Dans le journal CI de #31 (run 48596828666), les échecs de
+`connexion.spec.ts` tombent exactement sur les connexions suivant les 5
+premiers chargements de `/login` de la minute, et le POST `/auth/login`
+n'arrive jamais (`waitForResponse` expire, pas de 429 visible). Après
+correction, `connexion.spec.ts` n'échoue plus en CI (#31 et #32).
+
+**Correction** (commit « limite /csrf et /login réglable en e2e seulement ») :
+`apps/api/src/auth/auth-limit.ts` ; `AUTH_THROTTLE_LIMIT` n'est lue que si
+`NODE_ENV === 'test'`, posée à 1000 par `apps/api/test/e2e-start.mjs`. Défaut,
+développement et production : 5 par minute, inchangé. Tests : unitaire
+`auth-limit.spec.ts` (défaut 5, ignorée hors test, valeurs invalides) et
+`auth-throttle.e2e-spec.ts` (existant sur main : 6e appel = 429 sur `/login` et
+`/csrf`), verts. Instrumentation `lastLoginStatus` retirée.
+Posée sur `sprint4/admin-commandes` (#31), reprise (cherry-pick) sur
+`sprint4/avis` (#30) et `sprint4/securite` (#32), puis rebase en cascade de
+#33, #34, #35 (push `--force-with-lease`).
+
+**Rien n'est fusionné : les trois PR restent rouges pour d'autres causes, NON
+corrigées (consigne) :**
+1. **#30 et #31 (une fois), API** : `test/orders.e2e-spec.ts` « un code à usage
+   unique utilisé deux fois en parallèle ne réussit qu'une fois » reçoit
+   `[201, 400]` au lieu de `[201, 409]`. Course : la 2e commande est refusée
+   soit à la validation (400, code déjà épuisé), soit à l'incrément atomique
+   (409). Le test exige 409 seulement ; ce n'est pas un défaut de la limite
+   csrf. Il a échoué 2 fois sur #30 et 1 fois sur #31 (passé à la relance).
+2. **#31 et #32, admin e2e** : `responsive.spec.ts` « pages protégées » échoue
+   sur `/commandes` à 1024, 1280 (et 1440 px sur #32) : mots d'en-tête de
+   tableau coupés (« Gouvernorat », « Articles »). Vrai défaut d'interface de
+   la page Commandes.
+3. **#32, admin e2e** : `commandes.spec.ts:25` : `getByText('Hichem E2E
+   Test')` trouve 2 éléments (liste mobile et tableau) : sélecteur ambigu
+   (violation du mode strict).
+Les PR #33, #34, #35 héritent de ces causes ; leur CI n'a pas été attendue.
+
+**Main** : inchangé (aucune fusion).
+
+**Reste à faire** : corriger les causes 1 à 3 ci-dessus (1.1 terminé), puis 1.2,
+1.3 (fusion de #31, #30, #32 avec CI verte), L, M, N.
+
+## Corrections des CI rouges et fusions (2026-12-11, suite)
+
+- **Code promo épuisé** (`orders.service.ts`, `coupon.ts`) : même statut (409)
+  et même message (« Ce code promo n’est plus disponible. ») que la 2e commande
+  arrive pendant ou après la 1re, sans remise. Test `orders.e2e-spec.ts`
+  réécrit en deux cas déterministes (parallèle et après coup) : exactement une
+  commande avec la remise de 5,000, l'autre refusée en 409 avec ce message,
+  `usedCount` = 1.
+- **Tableau des commandes (admin)** : `whitespace-nowrap` sur les en-têtes
+  (plus de mots coupés ; la vérification `brokenWords` est inchangée).
+- **`commandes.spec.ts`** : carte ciblée par `listitem` filtré sur le client,
+  puis texte exact dans la carte.
+- **Fusionnées dans main** : #31 (CI verte), puis #32 (CI verte). Main : `a0691b9`.
+- **#30 reste rouge** (CI non verte, donc non fusionnée) pour une autre cause,
+  NON corrigée : `e2e/compte.spec.ts:7` (boutique), « Aucun e-mail reçu pour
+  e2e-… dans le délai » (e-mail d'inscription absent de Mailpit). Reproduit sur
+  2 exécutions ; vu aussi une fois en local sur `session.setup.ts`. À examiner
+  (délai du worker/file d'e-mails ou envoi).
+- **Incident** : `--delete-branch` sur #32 a supprimé `sprint4/securite`, ce qui
+  a fermé #33. Réparé : branche recréée à l'identique, #33 rouverte et reciblée
+  sur `main`, branche supprimée de nouveau. #34 (base `infra/acces-telephone`)
+  et #35 (base `sprint6/statistiques`) sont intactes, rebasées en cascade.
+- #33, #34, #35 : CI non attendue, non fusionnées.
+
+## #30 corrigée et fusionnée ; CI de #33, #34, #35 (2026-12-11, fin)
+
+- **Cause réelle de `compte.spec.ts` en CI** : la file d'e-mails n'était lue
+  que toutes les 5 s, un e-mail par cycle (`pollingIntervalSeconds: 5`). Les
+  e-mails des tests précédents faisaient patienter le code de confirmation
+  au-delà des 10 s du test. Worker, Mailpit/SMTP et limites d'envoi étaient
+  corrects (le setup de session recevait son e-mail dans la même exécution).
+  Preuve : le test `jobs.int-spec.ts` « les e-mails en file partent vite »
+  (6 e-mails) échoue avec 5 s (2 partis sur 6 en 15 s) et passe avec 1 s.
+  Correction : intervalle réglable par tâche (`pollingIntervalSeconds`), 1 s
+  pour la file d'e-mails ; le délai du test (10 s) est inchangé.
+- **#30 fusionnée** (CI verte, sans `--delete-branch`) ; aucune PR ne dépendait
+  de sa branche, supprimée ensuite. Main : `68e859d`.
+- **Règle de fusion** désormais : pas de `--delete-branch` ; recibler d'abord
+  les PR dépendantes sur `main`, vérifier qu'elles sont ouvertes, puis
+  supprimer la branche.
+- **#33, #34, #35 : CI rouge, même cause, NON corrigée** :
+  `apps/admin/e2e/stock.spec.ts:158` (« scanner : le même code augmente la
+  quantité ») appelle `fetch('http://localhost:3001/api/admin/stock/variants…')`
+  directement depuis la page ; avec la CSP de l'étape 4.8 (#33 : l'API n'est
+  plus jamais jointe directement par le navigateur, seulement via le relais de
+  même origine), la requête est bloquée (`TypeError: Failed to fetch`).
+  À corriger : appeler le chemin relayé de l'admin dans ce test.
+  #34 et #35 en héritent ; seul ce test échoue.
+- Reste à faire : cette correction de `stock.spec.ts`, puis fusion de #33, #34,
+  #35 (dans l'ordre, avec recible sur main), puis 1.2, L, M, N.
+
+## Fusions de #33, #34 (et #35) (2026-12-12)
+
+- **stock.spec.ts:158** : appelait l'API en direct ; passe maintenant par le
+  chemin relayé de l'admin. Aucun appel direct à l'API dans le code client
+  (admin et boutique : tout est en URL relative). Nouveau test
+  `origine.spec.ts` (admin et boutique) : aucune page n'appelle une autre
+  origine que la sienne.
+- **Vérifications de sécurité** postées en commentaire sur #33, #34 et #35.
+  Corrigé avant fusion : le relais (admin et boutique) refuse maintenant les
+  méthodes hors GET/HEAD/POST/PUT/PATCH/DELETE/OPTIONS (405) et retire
+  `X-Forwarded-For/Host`, `X-Real-IP`, `Forwarded` sans reverse proxy de
+  confiance ; tests d'exposition réseau (`exposition.spec.ts` : ports Docker
+  sur 127.0.0.1, DEV_LAN désactivé par défaut) ; test EMPLOYE renforcé (#34) ;
+  liste blanche exacte des clés de `/api/associated` (#35). Limite connue : le
+  relais de Next ne filtre pas les autres en-têtes un par un, l'API les valide.
+- **Fusionnées, CI verte, sans `--delete-branch`, dépendantes recibles sur
+  main avant suppression de la branche** : #33, puis #34 (main : `de430a0`),
+  puis #35.
+- **`compte.spec.ts` reste intermittent en CI** : échec sur #30 (2×, avant le
+  correctif de la file d'e-mails), vert sur #30, #33, #34, puis échec sur #35
+  (tête précédente) et vert sur #35 (tête suivante, sans autre changement que
+  le message d'erreur). Le correctif de la file (lecture chaque seconde) est
+  prouvé par test, mais ce n'est donc peut-être pas la seule cause. Le message
+  d'échec indique désormais ce que Mailpit a reçu (nombre de messages,
+  destinataires) : à lire au prochain échec avant toute autre hypothèse.
+- **Reste à faire** : 1.2 (parcours e2e mobile complet), L, M, N.

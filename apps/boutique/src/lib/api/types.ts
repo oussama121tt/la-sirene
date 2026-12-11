@@ -172,3 +172,11 @@ export interface SettingsData {
     perGovernorate: Record<string, string>;
   };
 }
+
+/** Un produit suggéré (« Souvent achetés ensemble »). */
+export interface AssociatedData {
+  items: (ProductCardData & {
+    /** Seulement si l'article n'a qu'une déclinaison disponible. */
+    variantId: string | null;
+  })[];
+}

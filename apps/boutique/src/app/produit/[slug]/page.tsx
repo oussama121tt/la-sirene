@@ -6,7 +6,13 @@ import { SectionHeader } from '../../../components/catalogue/SectionHeader';
 import { ProductView } from '../../../components/product/product-view';
 import { ReviewsSection } from '../../../components/avis/ReviewsSection';
 import { JsonLd } from '../../../components/json-ld';
-import { CatalogError, getProduct, getProducts } from '../../../lib/api';
+import { AssociatedProducts } from '../../../components/commande/associated-products';
+import {
+  CatalogError,
+  getAssociated,
+  getProduct,
+  getProducts,
+} from '../../../lib/api';
 import { breadcrumbJsonLd, productJsonLd } from '../../../lib/json-ld';
 import { pageMetadata } from '../../../lib/seo';
 
@@ -66,6 +72,11 @@ export default async function Page({ params, searchParams }: Props) {
         .catch(() => [])
     : [];
 
+  // Une panne des suggestions ne doit jamais faire échouer la fiche.
+  const associated = await getAssociated(slug)
+    .then(({ items }) => items)
+    .catch(() => []);
+
   return (
     <div className="space-y-10">
       <JsonLd data={productJsonLd(product, `/produit/${slug}`)} />
@@ -91,6 +102,7 @@ export default async function Page({ params, searchParams }: Props) {
         product={product}
         initialSku={typeof v === 'string' ? v : null}
       />
+      <AssociatedProducts items={associated} />
       <ReviewsSection
         productId={product.id}
         slug={slug}

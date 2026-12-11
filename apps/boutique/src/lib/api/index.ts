@@ -5,6 +5,7 @@ import type {
   HomeData,
   ProductData,
   ProductsData,
+  AssociatedData,
   SearchData,
   SettingsData,
   SitemapData,
@@ -71,3 +72,10 @@ export const getSitemap = () => api<SitemapData>('/api/sitemap', []);
 /** Réglages de la boutique : rafraîchis dès que l'administrateur les modifie. */
 export const getSettings = () =>
   api<SettingsData>('/api/settings', ['settings']);
+
+/** « Souvent achetés ensemble » pour la fiche d'un produit. */
+export const getAssociated = (slug: string, limit = 4) =>
+  api<AssociatedData>(
+    `/api/associated?slugs=${encodeURIComponent(slug)}&limit=${limit}`,
+    ['catalogue'],
+  );

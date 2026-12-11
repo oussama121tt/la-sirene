@@ -1,6 +1,7 @@
 // Le processus de tâches de fond : le même code que l'API, sans serveur HTTP.
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { AssociationsModule } from '../associations/associations.module.js';
 import { CacheInvalidationModule } from '../cache-invalidation/cache-invalidation.module.js';
 import { validateEnv } from '../config/env.validation.js';
 import { EmailModule } from '../email/email.module.js';
@@ -32,6 +33,7 @@ import { StockModule } from '../stock/stock.module.js';
     StockModule,
     SettingsModule,
     StatsModule,
+    AssociationsModule,
   ],
   providers: [PurgeService, JobsWorker],
 })
