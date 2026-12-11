@@ -3,6 +3,9 @@
 import { expect, test } from '@playwright/test';
 import { E2E_ADMIN, E2E_SESSIONS } from './admin';
 import { stubCsrf } from './excel';
+import { clearMailbox, readVerificationCode } from './mailpit';
+
+const EMPLOYE_MOT_DE_PASSE_EMAIL = 'e2e-employe-mot-de-passe@example.com';
 
 test('changer son mot de passe : contrôles puis déconnexion des autres appareils', async ({
   browser,
@@ -51,7 +54,15 @@ test('changer son mot de passe : contrôles puis déconnexion des autres apparei
   const box = (await eyes.nth(2).boundingBox())!;
   expect(Math.round(box.width)).toBeGreaterThanOrEqual(44);
 
+  // Code reçu par e-mail, confirmant le changement.
+  await clearMailbox();
   await fill(E2E_ADMIN.password, 'Nouveau2026', 'Nouveau2026');
+  await expect(
+    page.getByText(/code de confirmation a été envoyé/),
+  ).toBeVisible();
+  const code = await readVerificationCode(EMPLOYE_MOT_DE_PASSE_EMAIL);
+  await page.getByLabel('Code reçu par e-mail').fill(code);
+  await page.getByRole('button', { name: 'Confirmer' }).click();
   await expect(
     page.getByText(
       'Mot de passe modifié. Vos autres appareils ont été déconnectés.',

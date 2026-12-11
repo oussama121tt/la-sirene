@@ -13,6 +13,8 @@ export interface PageRoute {
 
 export const ADMIN_ROUTES: PageRoute[] = [
   { path: '/login', heading: 'Connexion' },
+  { path: '/mot-de-passe-oublie', heading: 'Mot de passe oublié' },
+  { path: '/reinitialiser-mot-de-passe', heading: 'Nouveau mot de passe' },
   { path: '/', heading: 'Bonjour', auth: true },
   { path: '/tableau-de-bord', heading: 'Bonjour', auth: true },
   { path: '/categories', heading: 'Catégories', auth: true },
@@ -39,10 +41,12 @@ export const ADMIN_ROUTES: PageRoute[] = [
     from: { page: '/commandes', link: 'LS-' },
   },
   { path: '/codes-promo', heading: 'Codes promo', auth: true },
+  { path: '/avis', heading: 'Avis', auth: true },
   { path: '/stock', heading: 'Stock', auth: true },
   { path: '/import-export', heading: 'Import / Export', auth: true },
   { path: '/notifications', heading: 'Notifications', auth: true },
   { path: '/reglages', heading: 'Réglages', auth: true },
+  { path: '/taches-en-echec', heading: 'Tâches en échec', auth: true },
   {
     path: '/produits/[id]',
     heading: 'Canne surfcasting Alcedo Ocean',

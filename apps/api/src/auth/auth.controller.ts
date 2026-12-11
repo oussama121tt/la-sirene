@@ -10,8 +10,14 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Throttle } from '@nestjs/throttler';
-import { Env } from '../config/env.validation.js';
-import { ChangePasswordDto, LoginDto } from './auth.dto.js';
+import { Env, parseOrigins } from '../config/env.validation.js';
+import {
+  ChangePasswordDto,
+  ForgotAdminPasswordDto,
+  LoginDto,
+  RequestPasswordChangeCodeDto,
+  ResetAdminPasswordDto,
+} from './auth.dto.js';
 import { AuthService } from './auth.service.js';
 import { randomToken } from './crypto.js';
 import { Auth, Public } from './decorators.js';
@@ -31,6 +37,7 @@ const Strict = () => Throttle({ default: { limit: authLimit(), ttl: 60_000 } });
 @Controller('admin/auth')
 export class AuthController {
   private readonly production: boolean;
+  private readonly adminUrl: string;
 
   constructor(
     private readonly auth: AuthService,
@@ -38,6 +45,8 @@ export class AuthController {
     config: ConfigService<Env, true>,
   ) {
     this.production = config.get('NODE_ENV', { infer: true }) === 'production';
+    const origins = parseOrigins(config.get('ADMIN_ORIGINS', { infer: true }));
+    [this.adminUrl] = origins;
   }
 
   @Public()
@@ -99,6 +108,17 @@ export class AuthController {
     return user;
   }
 
+  @Strict()
+  @Post('password/code')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async requestPasswordChangeCode(
+    @Auth() auth: AuthContext,
+    @Body() body: RequestPasswordChangeCodeDto,
+    @Req() request: AdminRequest,
+  ) {
+    await this.auth.requestPasswordChangeCode(auth, body, clientInfo(request));
+  }
+
   @Post('password')
   @HttpCode(HttpStatus.NO_CONTENT)
   async changePassword(
@@ -107,5 +127,24 @@ export class AuthController {
     @Req() request: AdminRequest,
   ) {
     await this.auth.changePassword(auth, body, clientInfo(request));
+  }
+
+  @Public()
+  @Strict()
+  @Post('mot-de-passe-oublie')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async forgotPassword(@Body() body: ForgotAdminPasswordDto) {
+    await this.auth.forgotPassword(
+      body,
+      `${this.adminUrl}/reinitialiser-mot-de-passe?jeton=`,
+    );
+  }
+
+  @Public()
+  @Strict()
+  @Post('reinitialiser-mot-de-passe')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async resetPassword(@Body() body: ResetAdminPasswordDto) {
+    await this.auth.resetPassword(body);
   }
 }

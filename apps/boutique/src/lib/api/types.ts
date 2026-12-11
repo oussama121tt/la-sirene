@@ -58,6 +58,7 @@ export interface ProductsData {
   limit: number;
 }
 export interface ProductData {
+  id: string;
   name: string;
   slug: string;
   shortDescription: string | null;
@@ -90,6 +91,11 @@ export interface ProductData {
   priceMax: string;
   stockStatus: ProductCardData['stockStatus'];
   seo: { title: string; description: string };
+  reviews: {
+    average: number;
+    count: number;
+    distribution: Record<1 | 2 | 3 | 4 | 5, number>;
+  };
 }
 export type BrandsData = {
   name: string;

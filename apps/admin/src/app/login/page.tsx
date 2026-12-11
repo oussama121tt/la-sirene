@@ -1,5 +1,6 @@
 import { Card } from '@la-sirene/ui/card';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { LoginForm } from '../../components/login-form';
 import { Logo } from '../../components/logo';
 
@@ -14,6 +15,12 @@ export default function LoginPage() {
         </div>
         <h1 className="text-title font-semibold">Connexion</h1>
         <LoginForm />
+        <Link
+          href="/mot-de-passe-oublie"
+          className="inline-block text-sm font-semibold underline"
+        >
+          Mot de passe oublié ?
+        </Link>
       </Card>
     </main>
   );

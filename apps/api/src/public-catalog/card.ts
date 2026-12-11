@@ -69,6 +69,10 @@ export interface CardRow {
     lowStockThreshold: number;
     availability: Availability;
   }[];
+  // Dénormalisé : la moyenne affichée sur la carte, sans agrégation par
+  // produit à chaque page de liste (voir reviews/review-summary.ts).
+  reviewsCount: number;
+  reviewsSum: number;
 }
 
 /** `variants` : les variantes actives seulement. */
@@ -93,6 +97,14 @@ export function productCard(images: ImagesService, row: CardRow) {
       ? money(cheapest.compareAtPrice)
       : null,
     stockStatus: bestStatus(variants),
+    // Affichée sur la carte seulement s'il existe au moins un avis publié.
+    rating:
+      row.reviewsCount > 0
+        ? {
+            average: Math.round((row.reviewsSum / row.reviewsCount) * 10) / 10,
+            count: row.reviewsCount,
+          }
+        : null,
   };
 }
 

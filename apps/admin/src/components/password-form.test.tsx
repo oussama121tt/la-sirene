@@ -85,17 +85,29 @@ describe('PasswordForm', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('envoie les trois champs puis annonce la déconnexion des autres appareils', async () => {
+  it('demande un code, puis confirme avec les trois champs et le code', async () => {
     fetchMock
       .mockResolvedValueOnce(
         new Response(JSON.stringify({ csrfToken: 'jeton' }), { status: 200 }),
       )
-      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+      .mockResolvedValueOnce(new Response(null, { status: 204 })) // /password/code
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ csrfToken: 'jeton' }), { status: 200 }),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 204 })); // /password
     render(<PasswordForm />);
     type('Mot de passe actuel', 'Ancien2026');
     type('Nouveau mot de passe', 'Nouveau2026');
     type('Confirmer le nouveau mot de passe', 'Nouveau2026');
     submit();
+
+    await screen.findByText(/code de confirmation a été envoyé/);
+    const codeUrl = fetchMock.mock.calls.at(-1)![0] as string;
+    expect(codeUrl).toContain('/password/code');
+
+    type('Code reçu par e-mail', '123456');
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }));
+
     await screen.findByText(
       'Mot de passe modifié. Vos autres appareils ont été déconnectés.',
     );
@@ -104,6 +116,7 @@ describe('PasswordForm', () => {
       currentPassword: 'Ancien2026',
       newPassword: 'Nouveau2026',
       confirmPassword: 'Nouveau2026',
+      code: '123456',
     });
   });
 });

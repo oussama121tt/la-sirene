@@ -181,6 +181,12 @@ model Product {
   status           ProductStatus @default(DRAFT)
   // Nom, SKU et codes-barres sans accents ni majuscules, pour la recherche.
   searchText       String        @default("")
+  // Dénormalisé depuis les avis PUBLIÉS, recalculé (jamais incrémenté) à
+  // chaque changement : éviter une agrégation par produit sur chaque page
+  // de liste. reviewsSum / reviewsCount donne la moyenne sans perdre de
+  // précision entre deux avis.
+  reviewsCount     Int           @default(0)
+  reviewsSum       Int           @default(0)
   createdAt        DateTime      @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime      @updatedAt @db.Timestamptz(3)
 
@@ -189,6 +195,7 @@ model Product {
   variants   ProductVariant[]
   images     ProductImage[]
   wishlistedBy WishlistItem[]
+  reviews    Review[]
 
   @@index([brandId])
   @@index([status, createdAt])
@@ -396,9 +403,45 @@ model AdminUser {
   createdAt        DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime  @updatedAt @db.Timestamptz(3)
 
-  loginLogs  LoginLog[]
-  sessions   AdminSession[]
-  orderNotes OrderNote[]
+  loginLogs    LoginLog[]
+  sessions     AdminSession[]
+  orderNotes   OrderNote[]
+  passwordCodes AdminPasswordChangeCode[]
+  resetTokens   AdminPasswordResetToken[]
+}
+
+// Code à usage unique envoyé par e-mail pour confirmer un changement de mot
+// de passe (4.7) : une ligne par envoi (jamais réécrite), comme EmailCode
+// côté client.
+model AdminPasswordChangeCode {
+  id          String    @id @default(cuid())
+  adminUserId String
+  // SHA-256 du code. Le code en clair n'est jamais stocké.
+  codeHash    String
+  attempts    Int       @default(0)
+  expiresAt   DateTime  @db.Timestamptz(3)
+  consumedAt  DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  adminUser AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+
+  @@index([adminUserId, createdAt])
+}
+
+// Lien à usage unique (mot de passe oublié), comme PasswordResetToken côté
+// client.
+model AdminPasswordResetToken {
+  id          String    @id @default(cuid())
+  adminUserId String
+  // SHA-256 du jeton. Le jeton en clair n'est jamais stocké.
+  tokenHash   String    @unique
+  expiresAt   DateTime  @db.Timestamptz(3)
+  consumedAt  DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  adminUser AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+
+  @@index([adminUserId])
 }
 
 model AdminSession {
@@ -492,6 +535,38 @@ enum OrderStatus {
 enum CouponType {
   PERCENT
   AMOUNT
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// Un avis client : un seul par produit et par client (modifiable, repasse
+// alors « en attente »), toujours modéré avant d'être visible.
+model Review {
+  id           String       @id @default(cuid())
+  productId    String
+  customerId   String
+  // 1 à 5.
+  rating       Int
+  title        String?
+  body         String
+  status       ReviewStatus @default(PENDING)
+  rejectReason String?
+  // Vrai si, à la création, le client avait une commande livrée contenant
+  // ce produit. Jamais recalculé ensuite.
+  verifiedPurchase Boolean  @default(false)
+  createdAt    DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime     @updatedAt @db.Timestamptz(3)
+
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, customerId])
+  @@index([productId, status])
+  @@index([status, createdAt])
 }
 
 // Un code promo. La boutique l'applique au panier ; l'administration le gère
@@ -612,6 +687,7 @@ model Customer {
   wishlist      WishlistItem[]
   orders        Order[]
   resetTokens   PasswordResetToken[]
+  reviews       Review[]
 }
 
 model CustomerSession {

@@ -11,6 +11,11 @@ import {
 } from './account.js';
 import { newOrderAlert, orderCancelled, orderReceived, orderShipped } from './order.js';
 import { backInStock, lowStock, outOfStock } from './stock-alert.js';
+import {
+  adminPasswordChangeCode,
+  adminPasswordChanged,
+  adminPasswordResetLink,
+} from './admin.js';
 
 export const TEMPLATES = {
   'stock-bas': lowStock,
@@ -25,6 +30,9 @@ export const TEMPLATES = {
   'compte-changement-email': emailChangeCode,
   'compte-mot-de-passe-oublie': passwordResetLink,
   'compte-mot-de-passe-change': passwordResetDone,
+  'admin-code-changement-mot-de-passe': adminPasswordChangeCode,
+  'admin-mot-de-passe-change': adminPasswordChanged,
+  'admin-mot-de-passe-oublie': adminPasswordResetLink,
 } as const satisfies Record<string, (data: unknown) => RenderedEmail>;
 
 export type EmailTemplate = keyof typeof TEMPLATES;

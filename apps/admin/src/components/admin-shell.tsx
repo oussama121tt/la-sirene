@@ -28,12 +28,14 @@ const ENTRIES: Entry[] = [
   { href: '/produits', label: 'Produits' },
   { href: '/commandes', label: 'Commandes', badge: true },
   { href: '/codes-promo', label: 'Codes promo' },
+  { href: '/avis', label: 'Avis' },
   { href: '/stock', label: 'Stock' },
   { href: '/categories', label: 'Catégories' },
   { href: '/marques', label: 'Marques' },
   { href: '/import-export', label: 'Import / Export' },
   // Réservé à l'administrateur : numéro, textes, livraison, alertes.
   { href: '/reglages', label: 'Réglages', roles: ['ADMIN'] },
+  { href: '/taches-en-echec', label: 'Tâches en échec', roles: ['ADMIN'] },
 ];
 
 /** Nombre de commandes « En attente », relu après chaque écriture. */

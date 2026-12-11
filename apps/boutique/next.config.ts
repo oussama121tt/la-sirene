@@ -13,26 +13,11 @@ if (!process.env.SITE_URL) {
   );
 }
 
-// CSP sans nonce : les pages de la boutique restent statiques, donc rapides.
-// En contrepartie, les scripts en ligne de Next doivent être autorisés.
 const dev = process.env.NODE_ENV === 'development';
-const csp = [
-  "default-src 'none'",
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}`,
-  "style-src 'self' 'unsafe-inline'",
-  // Les photos sont servies par l'API.
-  `img-src 'self' data: ${new URL(apiUrl).origin}`,
-  "font-src 'self'",
-  `connect-src 'self' ${new URL(apiUrl).origin}${dev ? ' ws:' : ''}`,
-  "manifest-src 'self'",
-  "object-src 'none'",
-  "base-uri 'none'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-].join('; ');
 
+// Content-Security-Policy : middleware.ts, qui a besoin d'un nonce distinct
+// par requête (impossible ici, ces en-têtes sont figés à la construction).
 const securityHeaders = [
-  { key: 'Content-Security-Policy', value: csp },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'X-Frame-Options', value: 'DENY' },

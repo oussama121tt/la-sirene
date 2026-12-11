@@ -2,6 +2,7 @@
 
 import { Button } from '@la-sirene/ui/button';
 import { cn } from '@la-sirene/ui/cn';
+import { Input } from '@la-sirene/ui/input';
 import { PasswordInput } from '@la-sirene/ui/password-input';
 import { useState, type FormEvent } from 'react';
 import { api, ApiError } from '../lib/api';
@@ -15,6 +16,9 @@ export function PasswordForm() {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [code, setCode] = useState('');
+  // Le code n'est demandé qu'une fois les trois champs valides.
+  const [codeSent, setCodeSent] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -22,7 +26,7 @@ export function PasswordForm() {
   const rules = passwordRules(newPassword);
   const valid = rules.every((rule) => rule.met);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function sendCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setDone(false);
     if (!valid) {
@@ -40,13 +44,37 @@ export function PasswordForm() {
     setPending(true);
     setError(null);
     try {
+      await api('/api/admin/auth/password/code', {
+        method: 'POST',
+        body: { currentPassword },
+      });
+      setCodeSent(true);
+    } catch (cause) {
+      // Les messages 400 de l'API sont rédigés pour l'utilisateur.
+      setError(
+        cause instanceof ApiError && cause.kind === 'invalid'
+          ? cause.message
+          : errorMessage(cause),
+      );
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function confirm(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPending(true);
+    setError(null);
+    try {
       await api('/api/admin/auth/password', {
         method: 'POST',
-        body: { currentPassword, newPassword, confirmPassword },
+        body: { currentPassword, newPassword, confirmPassword, code },
       });
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
+      setCode('');
+      setCodeSent(false);
       setDone(true);
     } catch (cause) {
       // Les messages 400 de l'API sont rédigés pour l'utilisateur.
@@ -60,8 +88,59 @@ export function PasswordForm() {
     }
   }
 
+  if (codeSent) {
+    return (
+      <form method="post" onSubmit={confirm} className="space-y-4">
+        {error && <Alert>{error}</Alert>}
+        <Alert tone="success">
+          Un code de confirmation a été envoyé par e-mail. Il est valable 10
+          minutes.
+        </Alert>
+        <div className="space-y-1">
+          <label htmlFor="password-change-code" className="block font-semibold">
+            Code reçu par e-mail
+          </label>
+          <Input
+            id="password-change-code"
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            autoComplete="one-time-code"
+            maxLength={6}
+            required
+            value={code}
+            onChange={(event) => setCode(event.target.value)}
+          />
+        </div>
+        <div className="flex gap-3">
+          <Button
+            type="submit"
+            size="lg"
+            fullWidth
+            loading={pending}
+            disabled={!hydrated}
+          >
+            Confirmer
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="lg"
+            onClick={() => {
+              setCodeSent(false);
+              setCode('');
+              setError(null);
+            }}
+          >
+            Annuler
+          </Button>
+        </div>
+      </form>
+    );
+  }
+
   return (
-    <form method="post" onSubmit={submit} className="space-y-4">
+    <form method="post" onSubmit={sendCode} className="space-y-4">
       {error && <Alert>{error}</Alert>}
       {done && (
         <Alert tone="success">
