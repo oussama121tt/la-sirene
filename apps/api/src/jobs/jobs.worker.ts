@@ -86,14 +86,18 @@ export class JobsWorker implements OnApplicationBootstrap {
     if (job.cron) {
       await boss.schedule(job.name, job.cron);
     }
-    await boss.work(job.name, { pollingIntervalSeconds: 5 }, async (jobs) => {
-      for (const { data } of jobs) {
-        const result = await run(data as never);
-        this.logger.log(
-          `${job.name} : terminée${typeof result === 'number' ? ` (${result})` : ''}.`,
-        );
-      }
-    });
+    await boss.work(
+      job.name,
+      { pollingIntervalSeconds: job.pollingIntervalSeconds ?? 5 },
+      async (jobs) => {
+        for (const { data } of jobs) {
+          const result = await run(data as never);
+          this.logger.log(
+            `${job.name} : terminée${typeof result === 'number' ? ` (${result})` : ''}.`,
+          );
+        }
+      },
+    );
     if (job.everySeconds) {
       // cron ne descend pas sous la minute : le worker dépose lui-même la
       // tâche, une seule à la fois (singletonSeconds).
