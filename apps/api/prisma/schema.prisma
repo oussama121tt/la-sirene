@@ -196,6 +196,8 @@ model Product {
   images     ProductImage[]
   wishlistedBy WishlistItem[]
   reviews    Review[]
+  associatedWith ProductAssociation[] @relation("AssociationFrom")
+  associatedBy   ProductAssociation[] @relation("AssociationTo")
 
   @@index([brandId])
   @@index([status, createdAt])
@@ -215,6 +217,28 @@ model ProductCategory {
   // La clé primaire sert d'index sur productId.
   @@id([productId, categoryId])
   @@index([categoryId])
+}
+
+// « Souvent achetés ensemble » (étape 4.10) : co-occurrence dans les
+// commandes LIVRÉES seulement, recalculée EN ENTIER (jamais incrémentée)
+// chaque nuit par le worker à partir de OrderItem.productSlug (un article
+// dont le produit a depuis été supprimé est ignoré). Aucune donnée
+// personnelle : seulement un compteur entre deux produits. Le complément par
+// famille ou technique (quand il n'y a pas assez de co-achats) se calcule à
+// la lecture, à partir des catégories actuelles — toujours à jour, jamais
+// stocké ici.
+model ProductAssociation {
+  productId        String
+  relatedProductId String
+  // Nombre de commandes livrées où les deux produits apparaissent ensemble.
+  score            Int      @default(0)
+  updatedAt        DateTime @updatedAt @db.Timestamptz(3)
+
+  product        Product @relation("AssociationFrom", fields: [productId], references: [id], onDelete: Cascade)
+  relatedProduct Product @relation("AssociationTo", fields: [relatedProductId], references: [id], onDelete: Cascade)
+
+  @@id([productId, relatedProductId])
+  @@index([relatedProductId])
 }
 
 model ProductVariant {

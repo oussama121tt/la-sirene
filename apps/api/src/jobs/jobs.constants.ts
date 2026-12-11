@@ -14,6 +14,7 @@ export const JOB = {
   restockAlertEmails: 'reapprovisionnement.e-mails',
   statsDay: 'statistiques.jour',
   statsNightly: 'statistiques.nuit',
+  productAssociations: 'produits.souvent-achetes-ensemble',
 } as const;
 
 export type JobName = (typeof JOB)[keyof typeof JOB];
@@ -127,12 +128,23 @@ export const JOBS: JobDefinition[] = [
   {
     name: JOB.statsNightly,
     // Rattrapage : recalcule hier et aujourd'hui (heure de Tunis), au cas où
-    // un dépôt immédiat aurait été perdu.
-    cron: '10 1 * * *',
+    // un dépôt immédiat aurait été perdu. 00h10 UTC = 01h10 à Tunis (cron en
+    // UTC, voir l'en-tête du fichier).
+    cron: '10 0 * * *',
     retryLimit: 5,
     retryDelay: 60,
     retryDelayMax: HOUR,
     expireInSeconds: 600,
+  },
+  {
+    name: JOB.productAssociations,
+    // « Souvent achetés ensemble » (étape 4.10) : recalcul complet chaque
+    // nuit, à partir des commandes livrées.
+    cron: '30 0 * * *',
+    retryLimit: 5,
+    retryDelay: 60,
+    retryDelayMax: HOUR,
+    expireInSeconds: 1800,
   },
   {
     name: JOB.email,
