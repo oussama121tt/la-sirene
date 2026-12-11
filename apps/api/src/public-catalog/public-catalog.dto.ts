@@ -1,6 +1,7 @@
 import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsIn,
   IsInt,
@@ -64,4 +65,27 @@ export class PublicSlugParam {
       'Le slug ne contient que des lettres minuscules, des chiffres et des tirets.',
   })
   slug!: string;
+}
+
+/** « Souvent achetés ensemble » : les produits de la fiche ou du panier. */
+export class AssociatedQuery {
+  @Transform(({ value }) =>
+    (Array.isArray(value) ? value : [value])
+      .flatMap((entry) =>
+        typeof entry === 'string' ? entry.split(',') : [entry],
+      )
+      .filter((entry) => entry !== ''),
+  )
+  @IsArray()
+  @ArrayMinSize(1, { message: 'Indiquez au moins un produit.' })
+  @ArrayMaxSize(20, { message: '20 produits au maximum.' })
+  @Matches(slug, { each: true, message: 'Produit invalide.' })
+  slugs!: string[];
+
+  @IsOptional()
+  @Transform(integer)
+  @IsInt({ message: 'Limite invalide.' })
+  @Min(1, { message: 'La limite commence à 1.' })
+  @Max(12, { message: 'La limite maximale est 12.' })
+  limit?: number;
 }

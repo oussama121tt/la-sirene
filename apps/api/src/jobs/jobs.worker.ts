@@ -16,6 +16,7 @@ import { EmailDeliveryService } from '../email/email-delivery.service.js';
 import type { EmailJob } from '../email/email.service.js';
 import { NotificationEmailsService } from '../stock/notification-emails.service.js';
 import { RestockAlertEmailsService } from '../stock/restock-alert-emails.service.js';
+import { AssociationsService } from '../associations/associations.service.js';
 import { DailySalesService } from '../stats/daily-sales.service.js';
 import { PurgeService } from './purge.service.js';
 
@@ -33,6 +34,7 @@ export class JobsWorker implements OnApplicationBootstrap {
     private readonly notificationEmails: NotificationEmailsService,
     private readonly restockAlertEmails: RestockAlertEmailsService,
     private readonly dailySales: DailySalesService,
+    private readonly associations: AssociationsService,
   ) {}
 
   async onApplicationBootstrap() {
@@ -70,6 +72,7 @@ export class JobsWorker implements OnApplicationBootstrap {
       [JOB.statsDay]: (data: { day: string }) =>
         this.dailySales.recomputeDay(data.day),
       [JOB.statsNightly]: () => this.dailySales.recomputeRecentDays(),
+      [JOB.productAssociations]: () => this.associations.recompute(),
     };
   }
 

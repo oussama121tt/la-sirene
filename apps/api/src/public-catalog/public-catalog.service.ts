@@ -191,6 +191,104 @@ export class PublicCatalogService {
     };
   }
 
+  /**
+   * « Souvent achetés ensemble » pour une fiche (un produit) ou un panier
+   * (plusieurs). D'abord les co-achats calculés chaque nuit, puis, s'il en
+   * manque, des produits de la même famille, puis de la même technique.
+   * Seulement des produits publiés et en stock, jamais ceux déjà demandés.
+   * `variantId` n'est donné que si l'article n'a qu'une déclinaison : le
+   * bouton d'ajout direct n'a alors rien à demander.
+   */
+  async associated(slugs: string[], limit: number) {
+    const sources = await this.prisma.product.findMany({
+      where: { slug: { in: slugs }, ...this.publicWhere() },
+      select: {
+        id: true,
+        categories: {
+          select: { categoryId: true, category: { select: { type: true } } },
+        },
+      },
+    });
+    if (sources.length === 0) {
+      return { items: [] };
+    }
+    const exclude = new Set(sources.map((source) => source.id));
+    const picked: string[] = [];
+    const fetchCards = async (ids: string[]) => {
+      const rows = await this.prisma.product.findMany({
+        where: { id: { in: ids }, ...this.publicWhere() },
+        include: cardInclude,
+      });
+      const byId = new Map(rows.map((row) => [row.id, row]));
+      return ids.flatMap((id) => {
+        const row = byId.get(id);
+        if (!row) return [];
+        const card = this.card(row);
+        if (card.stockStatus === 'OUT_OF_STOCK') return [];
+        const single =
+          row.variants.length === 1 &&
+          status(row.variants[0]) !== 'OUT_OF_STOCK'
+            ? row.variants[0].id
+            : null;
+        return [{ ...card, variantId: single }];
+      });
+    };
+
+    // 1. Les co-achats, du plus fréquent au moins fréquent.
+    const rows = await this.prisma.productAssociation.groupBy({
+      by: ['relatedProductId'],
+      where: {
+        productId: { in: [...exclude] },
+        relatedProductId: { notIn: [...exclude] },
+      },
+      _sum: { score: true },
+      orderBy: { _sum: { score: 'desc' } },
+      take: limit * 3,
+    });
+    const items: Awaited<ReturnType<typeof fetchCards>> = [];
+    const take = async (ids: string[]) => {
+      const fresh = ids.filter(
+        (id) => !exclude.has(id) && !picked.includes(id),
+      );
+      for (const card of await fetchCards(fresh)) {
+        if (items.length >= limit) return;
+        items.push(card);
+      }
+      picked.push(...fresh);
+    };
+    await take(rows.map((row) => row.relatedProductId));
+
+    // 2. À défaut, la même famille, puis la même technique.
+    for (const type of ['FAMILY', 'TECHNIQUE'] as const) {
+      if (items.length >= limit) break;
+      const categoryIds = [
+        ...new Set(
+          sources.flatMap((source) =>
+            source.categories
+              .filter((link) => link.category.type === type)
+              .map((link) => link.categoryId),
+          ),
+        ),
+      ];
+      if (categoryIds.length === 0) continue;
+      const similar = await this.prisma.product.findMany({
+        // AND : « publicWhere » pose déjà sa propre clause « categories ».
+        where: {
+          AND: [
+            this.publicWhere(),
+            { id: { notIn: [...exclude, ...picked] } },
+            { categories: { some: { categoryId: { in: categoryIds } } } },
+          ],
+        },
+        orderBy: { createdAt: 'desc' },
+        take: limit * 3,
+        select: { id: true },
+      });
+      await take(similar.map((product) => product.id));
+    }
+    return { items };
+  }
+
   private publicWhere(): Prisma.ProductWhereInput {
     return {
       status: 'ACTIVE',

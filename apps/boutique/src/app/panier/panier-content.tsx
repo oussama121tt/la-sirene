@@ -6,6 +6,7 @@ import { useCart } from '../../components/cart-provider';
 import { CartLineItem } from '../../components/commande/CartLineItem';
 import { CartSummary } from '../../components/commande/CartSummary';
 import { CouponField } from '../../components/commande/CouponField';
+import { CartAssociated } from '../../components/commande/cart-associated';
 import { EmptyCart } from '../../components/commande/EmptyCart';
 
 export function PanierContent() {
@@ -28,8 +29,8 @@ export function PanierContent() {
     return (
       <div className="space-y-3 rounded-ui border border-line bg-white p-4">
         <p className="text-stock-order">
-          Impossible de recalculer votre panier pour le moment. Réessayez
-          dans quelques instants.
+          Impossible de recalculer votre panier pour le moment. Réessayez dans
+          quelques instants.
         </p>
       </div>
     );
@@ -83,6 +84,9 @@ export function PanierContent() {
           Passer la commande
         </Link>
       </CartSummary>
+      <div className="lg:col-span-2">
+        <CartAssociated />
+      </div>
     </div>
   );
 }
