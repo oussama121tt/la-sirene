@@ -1147,3 +1147,44 @@ prouvant que la limite réelle (5) bloque ; retirer ensuite l'instrumentation
 6. **N** Recette : axe-core à 390/1280, Lighthouse, en-têtes, audit, OWASP
    complet, modèle de menaces, dossier pentest, check-list de mise en ligne,
    guide admin, suites complètes.
+
+## Correction de la limite /csrf et état de la CI (2026-12-11)
+
+**Piste confirmée.** Dans le journal CI de #31 (run 48596828666), les échecs de
+`connexion.spec.ts` tombent exactement sur les connexions suivant les 5
+premiers chargements de `/login` de la minute, et le POST `/auth/login`
+n'arrive jamais (`waitForResponse` expire, pas de 429 visible). Après
+correction, `connexion.spec.ts` n'échoue plus en CI (#31 et #32).
+
+**Correction** (commit « limite /csrf et /login réglable en e2e seulement ») :
+`apps/api/src/auth/auth-limit.ts` ; `AUTH_THROTTLE_LIMIT` n'est lue que si
+`NODE_ENV === 'test'`, posée à 1000 par `apps/api/test/e2e-start.mjs`. Défaut,
+développement et production : 5 par minute, inchangé. Tests : unitaire
+`auth-limit.spec.ts` (défaut 5, ignorée hors test, valeurs invalides) et
+`auth-throttle.e2e-spec.ts` (existant sur main : 6e appel = 429 sur `/login` et
+`/csrf`), verts. Instrumentation `lastLoginStatus` retirée.
+Posée sur `sprint4/admin-commandes` (#31), reprise (cherry-pick) sur
+`sprint4/avis` (#30) et `sprint4/securite` (#32), puis rebase en cascade de
+#33, #34, #35 (push `--force-with-lease`).
+
+**Rien n'est fusionné : les trois PR restent rouges pour d'autres causes, NON
+corrigées (consigne) :**
+1. **#30 et #31 (une fois), API** : `test/orders.e2e-spec.ts` « un code à usage
+   unique utilisé deux fois en parallèle ne réussit qu'une fois » reçoit
+   `[201, 400]` au lieu de `[201, 409]`. Course : la 2e commande est refusée
+   soit à la validation (400, code déjà épuisé), soit à l'incrément atomique
+   (409). Le test exige 409 seulement ; ce n'est pas un défaut de la limite
+   csrf. Il a échoué 2 fois sur #30 et 1 fois sur #31 (passé à la relance).
+2. **#31 et #32, admin e2e** : `responsive.spec.ts` « pages protégées » échoue
+   sur `/commandes` à 1024, 1280 (et 1440 px sur #32) : mots d'en-tête de
+   tableau coupés (« Gouvernorat », « Articles »). Vrai défaut d'interface de
+   la page Commandes.
+3. **#32, admin e2e** : `commandes.spec.ts:25` : `getByText('Hichem E2E
+   Test')` trouve 2 éléments (liste mobile et tableau) : sélecteur ambigu
+   (violation du mode strict).
+Les PR #33, #34, #35 héritent de ces causes ; leur CI n'a pas été attendue.
+
+**Main** : inchangé (aucune fusion).
+
+**Reste à faire** : corriger les causes 1 à 3 ci-dessus (1.1 terminé), puis 1.2,
+1.3 (fusion de #31, #30, #32 avec CI verte), L, M, N.
