@@ -1086,3 +1086,64 @@ tableau de bord (3 tests, `StatsPanel.test.tsx`).
 boutique et de l'API, `pnpm verify` sur tout le monorepo, CI. Relancés
 cette fois : `tsc`, oxlint ciblé, tests ciblés API et admin, et la suite
 e2e complète de l'admin (anti-débordement), tous verts.
+
+## Étape K — « Souvent achetés ensemble » (4.10)
+
+Branche `sprint6/ventes-associees`, empilée sur `sprint6/statistiques` (#34).
+
+- **Calcul** : table `ProductAssociation` (migration
+  `20261210100000_souvent_achetes_ensemble`), recalculée EN ENTIER chaque nuit
+  (00h30 UTC) par le worker à partir des commandes LIVRÉES. Une paire doit
+  apparaître dans au moins 2 commandes ; 12 compagnons au plus par produit ;
+  une commande de plus de 30 produits est ignorée ; un produit supprimé depuis
+  est ignoré. Aucune donnée personnelle stockée (4 colonnes). La tâche des
+  statistiques passe à 00h10 UTC (01h10 à Tunis) pour ne pas se chevaucher.
+- **Lecture** : `GET /api/associated?slugs=a,b&limit=4` (public, DTO en liste
+  blanche, 20 produits et limite 12 au plus). Co-achats d'abord, puis même
+  famille, puis même technique ; seulement des produits publiés et en stock,
+  jamais ceux déjà demandés ; `variantId` renseigné seulement pour un article à
+  une seule déclinaison (sinon « Choisir une option » mène à la fiche).
+- **Boutique** : bloc sur la fiche (rendu serveur, une panne n'empêche pas la
+  fiche) et dans le panier (appel relayé par la boutique, images en même
+  origine), avec ajout direct au panier.
+- **Vérifié** (tests ciblés seulement) : 6 tests unitaires du calcul, 12 tests
+  API (`associations.e2e-spec.ts`) + catalogue public et tâches (48 verts),
+  3 tests du composant, e2e mobile `ventes-associees.spec.ts` (3 verts),
+  `tsc` et oxlint.
+- **Non vérifié** : suites complètes API et boutique, anti-débordement
+  complet (aucune nouvelle page, mais le bloc est visible sur `/panier` et les
+  fiches), CI, exécution réelle du worker de nuit (le service est testé, pas
+  le déclenchement cron), comportement avec beaucoup de commandes (le calcul
+  charge toutes les lignes livrées en mémoire : à surveiller au-delà de
+  quelques dizaines de milliers de lignes).
+
+## Piste pour `connexion.spec.ts` (NON corrigée volontairement)
+
+Hypothèse : chaque page `/login` appelle d'abord `GET /api/admin/auth/csrf`,
+limité à 5 appels par minute et par IP (`@Strict()` dans
+`apps/api/src/auth/auth.controller.ts`). `e2e-start` relève les autres
+limites mais pas celle-là. En CI, `session.setup` et `connexion.spec` (6
+tests) enchaînent plus de 5 appels par minute : le csrf est refusé (429), le
+POST `/auth/login` n'est jamais envoyé et `waitForResponse` expire (ce que
+l'instrumentation a montré : aucune réponse de `/auth/login`). Même symptôme
+pour `responsive.spec.ts` (1440 px, `/commandes`).
+Correctif envisagé : variable d'environnement honorée uniquement si
+`NODE_ENV === 'test'`, posée par `apps/api/test/e2e-start.mjs`, plus un test
+prouvant que la limite réelle (5) bloque ; retirer ensuite l'instrumentation
+(`lastLoginStatus`) de `connexion.spec.ts`.
+
+## Ce qui reste
+
+1. **1.1** `connexion.spec.ts` / limite csrf (ci-dessus).
+2. **1.2** Parcours e2e mobile complet (base remise à zéro, e-mails uniques,
+   test de limite d'e-mails conservé, recherche → fiche → panier + code promo
+   → commande sans compte → confirmation par e-mail, préparation/expédition
+   admin, création de compte, historique, avis, modération, avis visible).
+3. **1.3** Fusionner #31, puis #30, puis #32, avec CI verte.
+4. **L** Pages légales (CGV, mentions, confidentialité, cookies) depuis les
+   Réglages + formulaire de contact anti-spam sans service tiers.
+5. **M** Sauvegardes `pg_dump` quotidiennes vers S3 (rétention 7/4/6),
+   restauration testée en CI, alerte e-mail.
+6. **N** Recette : axe-core à 390/1280, Lighthouse, en-têtes, audit, OWASP
+   complet, modèle de menaces, dossier pentest, check-list de mise en ligne,
+   guide admin, suites complètes.
