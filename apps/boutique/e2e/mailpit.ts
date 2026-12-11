@@ -29,7 +29,22 @@ export async function readVerificationCode(
     }
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
-  throw new Error(`Aucun e-mail reçu pour ${to} dans le délai.`);
+  // De quoi comprendre une panne en CI : ce que Mailpit a reçu, ou rien.
+  const seen = await fetch(`${MAILPIT_URL}/api/v1/messages?limit=10`)
+    .then(
+      (r) =>
+        r.json() as Promise<{
+          total: number;
+          messages: { To: { Address: string }[] }[];
+        }>,
+    )
+    .catch(() => null);
+  const recipients =
+    seen?.messages.flatMap((m) => m.To.map((t) => t.Address)) ?? [];
+  throw new Error(
+    `Aucun e-mail reçu pour ${to} dans le délai (${timeoutMs} ms). ` +
+      `Mailpit : ${seen ? `${seen.total} message(s), derniers destinataires : ${recipients.join(', ') || 'aucun'}` : 'injoignable'}.`,
+  );
 }
 
 /** Vide la boîte avant un test, pour ne lire que le prochain e-mail. */
