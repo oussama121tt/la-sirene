@@ -22,10 +22,11 @@ import {
   SESSION_COOKIE,
 } from './http.js';
 import type { AdminReply, AdminRequest, AuthContext } from './http.js';
+import { authLimit } from './auth-limit.js';
 import { SessionService } from './session.service.js';
 
-/** 5 requêtes par minute et par IP, pour chaque route marquée. */
-const Strict = () => Throttle({ default: { limit: 5, ttl: 60_000 } });
+/** 5 requêtes par minute et par IP, pour chaque route marquée (voir auth-limit.ts). */
+const Strict = () => Throttle({ default: { limit: authLimit(), ttl: 60_000 } });
 
 @Controller('admin/auth')
 export class AuthController {
