@@ -3,11 +3,11 @@ import { cn } from '@la-sirene/ui/cn';
 import Link from 'next/link';
 import type { HomeData } from '../../lib/api/types';
 import { phoneDisplay, phoneHref } from '../../lib/shop';
-import { CategoryImage } from '../category-image';
 import { HorizontalScroller } from '../catalogue/HorizontalScroller';
 import { ProductCard, ProductImagePlaceholder } from '../catalogue/ProductCard';
 import { SectionHeader } from '../catalogue/SectionHeader';
 import { HomeSearchButton } from '../search/home-search-button';
+import { SocialLinks } from '../social-links';
 import { HeroSlides } from './hero-banner';
 
 const LINK =
@@ -26,9 +26,16 @@ type HeroPhoto = NonNullable<HomeData['hero']>[number];
 
 /**
  * Le texte s'affiche sans attendre ; avec des photos, elles défilent derrière.
- * Sans photo, le dégradé de la marque.
+ * Sans photo, le dégradé de la marque. Un seul bouton, pleine largeur sur
+ * téléphone (44 px au moins) ; son texte et son lien viennent des réglages.
  */
-export function Banner({ photos = [] }: { photos?: HeroPhoto[] }) {
+export function Banner({
+  photos = [],
+  banner,
+}: {
+  photos?: HeroPhoto[];
+  banner: HomeData['banner'];
+}) {
   const hasPhotos = photos.length > 0;
   return (
     <section
@@ -52,35 +59,34 @@ export function Banner({ photos = [] }: { photos?: HeroPhoto[] }) {
          */}
         <div
           className={cn(
-            'inline-block',
+            'inline-block max-w-full',
             hasPhotos &&
               'rounded-ui bg-brand-navy/80 px-6 py-5 backdrop-blur-sm',
           )}
         >
+          <p className="text-sm font-semibold tracking-widest wrap-anywhere">
+            {banner.slogan}
+          </p>
           <h1
             id="banniere-titre"
-            className="font-display text-hero font-semibold"
+            className="mt-2 font-display text-hero font-semibold wrap-anywhere"
           >
-            Tout pour la pêche en mer
+            {banner.title}
           </h1>
-          <p className="mt-2 text-lg">
-            Livraison partout en Tunisie · Paiement à la livraison
-          </p>
+          <p className="mt-2 text-lg wrap-anywhere">{banner.text}</p>
         </div>
-        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
+        <div className="mt-6 flex flex-col sm:flex-row sm:justify-center">
           <Link
             prefetch={false}
-            href="/promos"
-            className={buttonVariants({ variant: 'promo', size: 'lg' })}
+            href={banner.ctaHref}
+            className={buttonVariants({
+              variant: 'promo',
+              size: 'lg',
+              className: 'w-full sm:w-auto',
+            })}
           >
-            Voir les promos
+            {banner.ctaLabel}
           </Link>
-          <a
-            href="#techniques"
-            className={buttonVariants({ variant: 'secondary', size: 'lg' })}
-          >
-            Nos techniques
-          </a>
         </div>
       </div>
       {/* Décoratif : le dégradé complet, avec son cyan, n'a pas de texte. */}
@@ -89,86 +95,54 @@ export function Banner({ photos = [] }: { photos?: HeroPhoto[] }) {
   );
 }
 
-function Techniques({
+/** Les trois univers, en grandes cartes. */
+function Universes({
   data,
-  priorityFirst = true,
+  priorityFirst,
 }: {
-  data: HomeData['techniques'];
-  priorityFirst?: boolean;
+  data: HomeData['universes'];
+  priorityFirst: boolean;
 }) {
   if (!data.length) {
     return null;
   }
   return (
-    <div id="techniques" className="scroll-mt-4">
-      <HorizontalScroller
-        title="Nos techniques"
-        ariaLabel="Nos techniques"
-        arrowGutter
-      >
-        {data.map((technique, index) => (
-          <li key={technique.slug}>
+    <section aria-label="Nos univers" className="space-y-3">
+      <SectionHeader title="Nos univers" />
+      <ul className="grid gap-3 md:grid-cols-3 md:gap-5">
+        {data.map((universe, index) => (
+          <li key={universe.slug}>
             <Link
               prefetch={false}
-              href={`/categorie/${technique.slug}`}
-              className={`${LINK} flex min-h-11 flex-col items-center gap-2 py-1 text-center md:pt-3 lg:pt-4 font-semibold text-brand-navy`}
+              href={`/univers/${universe.slug}`}
+              className={`${LINK} group relative flex aspect-[16/9] items-end overflow-hidden bg-brand-navy text-white md:aspect-[4/3]`}
             >
-              <CategoryImage
-                image={technique.image}
-                name={technique.name}
-                // 96 px sur téléphone, plus grand sur tablette et ordinateur.
-                className="md:size-32 lg:size-40"
-                // La première image visible de la page.
-                priority={priorityFirst && index === 0}
-              />
-              <span data-name className="wrap-anywhere">
-                {technique.name}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </HorizontalScroller>
-    </div>
-  );
-}
-
-function Families({ data }: { data: HomeData['families'] }) {
-  if (!data.length) {
-    return null;
-  }
-  return (
-    <section aria-label="Nos familles" className="space-y-3">
-      <SectionHeader title="Nos familles" href="/categories" />
-      <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-5">
-        {data.map((family) => (
-          <li key={family.slug}>
-            <Link
-              prefetch={false}
-              href={`/categorie/${family.slug}`}
-              className={`${LINK} group flex h-full flex-col overflow-hidden border border-line bg-white hover:shadow-md`}
-            >
-              <span className="relative block aspect-square w-full overflow-hidden bg-surface">
-                {family.image?.['400'] ? (
-                  <img
-                    src={family.image['400']}
-                    srcSet={`${family.image['400']} 400w, ${family.image['800']} 800w`}
-                    sizes="(min-width: 1024px) 22vw, 46vw"
-                    alt=""
-                    width={400}
-                    height={400}
-                    loading="lazy"
-                    decoding="async"
-                    className="size-full object-cover transition-transform duration-200 ease-brand group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
-                  />
-                ) : (
-                  <ProductImagePlaceholder />
-                )}
-              </span>
-              <span
-                data-name
-                className="p-3 font-semibold wrap-anywhere text-brand-navy"
-              >
-                {family.name}
+              {universe.image?.['800'] && (
+                <img
+                  src={universe.image['800']}
+                  srcSet={`${universe.image['400']} 400w, ${universe.image['800']} 800w`}
+                  sizes="(min-width: 768px) 33vw, 100vw"
+                  alt=""
+                  width={800}
+                  height={450}
+                  loading={priorityFirst && index === 0 ? 'eager' : 'lazy'}
+                  fetchPriority={priorityFirst && index === 0 ? 'high' : undefined}
+                  decoding="async"
+                  className="absolute inset-0 size-full object-cover transition-transform duration-200 ease-brand group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+                />
+              )}
+              {/* Panneau opaque : le contraste ne dépend pas de la photo. */}
+              <span className="relative m-2 min-h-11 flex-1 rounded-ui bg-brand-navy/85 px-3 py-2">
+                <span
+                  data-name
+                  className="block font-display text-heading font-semibold wrap-anywhere"
+                >
+                  {universe.name}
+                </span>
+                <span className="block text-sm">
+                  {universe.productCount} produit
+                  {universe.productCount > 1 ? 's' : ''}
+                </span>
               </span>
             </Link>
           </li>
@@ -266,7 +240,47 @@ export function Reassurance({ phone }: { phone?: string | null }) {
   );
 }
 
-/** Toute la page d'accueil, d'après une seule réponse de l'API. */
+/** Les réseaux sociaux : masqués si aucun lien n'est saisi. */
+function Social({ data }: { data: HomeData['social'] }) {
+  if (!data.facebook && !data.instagram && !data.tiktok) {
+    return null;
+  }
+  return (
+    <section aria-label="Réseaux sociaux" className="space-y-3">
+      <SectionHeader title="Suivez-nous" />
+      <SocialLinks social={data} />
+    </section>
+  );
+}
+
+function Scroller({
+  title,
+  href,
+  products,
+}: {
+  title: string;
+  href?: string;
+  products: HomeData['newProducts'];
+}) {
+  // Une section sans produit n'existe pas.
+  if (products.length === 0) {
+    return null;
+  }
+  return (
+    <HorizontalScroller title={title} href={href} ariaLabel={title}>
+      {products.map((product) => (
+        <li key={product.href}>
+          <ProductCard product={product} />
+        </li>
+      ))}
+    </HorizontalScroller>
+  );
+}
+
+/**
+ * Toute la page d'accueil, d'après une seule réponse de l'API : bannière,
+ * univers, nouveautés, promotions, meilleures ventes, marques, réseaux.
+ */
 export function HomeSections({
   data,
   phone = null,
@@ -277,42 +291,24 @@ export function HomeSections({
   return (
     <div className="space-y-10">
       <SearchBox />
-      <Banner photos={data.hero} />
-      <Techniques
-        data={data.techniques}
-        // Avec des photos, la bannière est la première image visible.
-        priorityFirst={!data.hero?.length}
-      />
-      {/* Sans promotion, la section n'existe pas. */}
-      {data.promotions.length > 0 && (
-        <HorizontalScroller
-          title="Promos du moment"
-          href="/promos"
-          ariaLabel="Promos du moment"
-        >
-          {data.promotions.map((product) => (
-            <li key={product.href}>
-              <ProductCard product={product} />
-            </li>
-          ))}
-        </HorizontalScroller>
-      )}
-      <Families data={data.families} />
-      {data.newProducts.length > 0 && (
-        <HorizontalScroller
-          title="Nouveautés"
-          href="/recherche?sort=newest"
-          ariaLabel="Nouveautés"
-        >
-          {data.newProducts.map((product) => (
-            <li key={product.href}>
-              <ProductCard product={product} />
-            </li>
-          ))}
-        </HorizontalScroller>
-      )}
-      <Brands data={data.brands} />
+      <Banner photos={data.hero} banner={data.banner} />
+      {/* Livraison et paiement (et le téléphone) juste sous la bannière. */}
       <Reassurance phone={phone} />
+      {/* Avec des photos, la bannière est la première image visible. */}
+      <Universes data={data.universes} priorityFirst={!data.hero?.length} />
+      <Scroller
+        title="Nouveautés"
+        href="/recherche?sort=newest"
+        products={data.newProducts}
+      />
+      <Scroller
+        title="Promos du moment"
+        href="/promos"
+        products={data.promotions}
+      />
+      <Scroller title="Meilleures ventes" products={data.bestsellers} />
+      <Brands data={data.brands} />
+      <Social data={data.social} />
     </div>
   );
 }

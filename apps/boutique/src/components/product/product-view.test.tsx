@@ -49,7 +49,12 @@ const product = (
   shortDescription: null,
   description: 'Texte\n\n- un\n- deux',
   brand: { name: 'Sele', slug: 'sele' },
-  family: { name: 'Turluttes', slug: 'turluttes', parents: [] },
+  family: {
+    name: 'Turluttes',
+    slug: 'turluttes',
+    parents: [],
+    universe: null,
+  },
   techniques: [],
   images: [],
   attributes: [{ label: 'Nage', value: 'Coulant' }],

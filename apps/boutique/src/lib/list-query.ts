@@ -18,6 +18,7 @@ export type Sort = (typeof SORTS)[number]['value'];
 
 export interface ListFilters {
   q: string;
+  universe: string[];
   subfamily: string[];
   technique: string[];
   brand: string[];
@@ -34,6 +35,7 @@ export interface ListFilters {
 
 export const EMPTY_FILTERS: ListFilters = {
   q: '',
+  universe: [],
   subfamily: [],
   technique: [],
   brand: [],
@@ -92,6 +94,7 @@ export function parseListQuery(source: URLSearchParams): ListFilters {
   }
   return {
     q: (source.get('q') ?? '').trim().slice(0, 100),
+    universe: slugs(source.getAll('universe')),
     subfamily: slugs(source.getAll('subfamily')),
     technique: slugs(source.getAll('technique')),
     brand: slugs(source.getAll('brand')),
@@ -123,7 +126,7 @@ export function toURLSearchParams(
 /** Les paramètres communs à l'adresse du navigateur et à celle de l'API. */
 function append(result: URLSearchParams, filters: ListFilters) {
   if (filters.q) result.set('q', filters.q);
-  for (const name of ['subfamily', 'technique', 'brand'] as const) {
+  for (const name of ['universe', 'subfamily', 'technique', 'brand'] as const) {
     for (const value of filters[name]) result.append(name, value);
   }
   if (filters.priceMin) result.set('priceMin', filters.priceMin);
@@ -149,6 +152,7 @@ export function toQueryString(filters: ListFilters): string {
 export type ListBase =
   | { kind: 'category'; slug: string }
   | { kind: 'brand'; slug: string }
+  | { kind: 'universe'; slug: string }
   | { kind: 'promo' }
   /** La recherche : tout vient de « q » et des filtres. */
   | { kind: 'search' };
@@ -165,6 +169,10 @@ export function toApiParams(
   if (base.kind === 'brand') {
     result.delete('brand');
     result.set('brand', base.slug);
+  }
+  if (base.kind === 'universe') {
+    result.delete('universe');
+    result.set('universe', base.slug);
   }
   if (base.kind === 'promo') result.set('promo', 'true');
   result.set('limit', String(options.limit ?? PAGE_SIZE));
@@ -185,7 +193,7 @@ export function parseRange(
 export function activeCount(filters: ListFilters, hidden: string[] = []) {
   const skip = new Set(hidden);
   let count = 0;
-  for (const name of ['subfamily', 'technique', 'brand'] as const) {
+  for (const name of ['universe', 'subfamily', 'technique', 'brand'] as const) {
     if (!skip.has(name)) count += filters[name].length;
   }
   if (filters.priceMin || filters.priceMax) count += 1;

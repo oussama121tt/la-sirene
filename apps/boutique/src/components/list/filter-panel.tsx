@@ -12,7 +12,7 @@ import { Accordion, type AccordionItem } from '../catalogue/Accordion';
 import { CheckList } from './check-list';
 import { RangeField } from './range-field';
 
-type Group = 'subfamily' | 'technique' | 'brand';
+type Group = 'universe' | 'subfamily' | 'technique' | 'brand';
 
 /** Un interrupteur et son libellé sur une ligne. */
 function ToggleRow({
@@ -53,7 +53,7 @@ export function FilterPanel({
   filters: ListFilters;
   facets: Facets | null;
   /** Groupes que la page impose déjà (marque, promo). */
-  hidden: ('brand' | 'promo')[];
+  hidden: ('brand' | 'promo' | 'universe')[];
   onChange: (next: ListFilters) => void;
 }) {
   // Un groupe ouvert le reste : ses cases ne se referment pas sous le doigt.
@@ -185,6 +185,9 @@ export function FilterPanel({
 
   const hasPrice = facets.priceMin !== null && facets.priceMax !== null;
   const items: AccordionItem[] = [
+    ...(hidden.includes('universe')
+      ? []
+      : checks('universe', 'Univers', facets.universes ?? [])),
     ...checks('subfamily', 'Sous-famille', facets.subfamilies),
     ...checks('technique', 'Technique', facets.techniques),
     ...(hidden.includes('brand')

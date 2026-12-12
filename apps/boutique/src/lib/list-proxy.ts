@@ -4,6 +4,7 @@
 const ALLOWED = new Set([
   'q',
   'category',
+  'universe',
   'brand',
   'subfamily',
   'technique',
