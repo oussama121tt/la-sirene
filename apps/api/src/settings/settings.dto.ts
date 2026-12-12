@@ -129,7 +129,8 @@ export class UpdateSettingsDto {
   @IsOptional()
   @Transform(plain)
   @IsString()
-  @MaxLength(300, { message: MAX_SHORT })
+  @IsEmail({}, { message: 'Adresse e-mail invalide.' })
+  @MaxLength(254, { message: MAX_SHORT })
   legalEmail?: string | null;
 
   @IsOptional()

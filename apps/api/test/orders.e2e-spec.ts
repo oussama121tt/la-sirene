@@ -137,6 +137,26 @@ describe('Commande (e2e)', () => {
     expect(stock.stock).toBe(3);
   });
 
+  it('rejoue la commande même si le temps de remplissage (anti-spam) diffère', async () => {
+    const variantId = await variant(5);
+    const key = randomUUID();
+    const items = [{ variantId, quantity: 1 }];
+
+    const first = await create(
+      { items, delivery, filledIn: 4000, website: '' },
+      key,
+    );
+    const retry = await create(
+      { items, delivery, filledIn: 9500, website: '' },
+      key,
+    );
+
+    expect(first.status).toBe(201);
+    expect(retry.status).toBe(201);
+    expect(retry.body).toEqual(first.body);
+    expect(await prisma.order.count()).toBe(1);
+  });
+
   it('refuse (409) la même clé réutilisée pour une commande différente', async () => {
     const variantId = await variant(5);
     const key = randomUUID();

@@ -33,7 +33,7 @@ describe('Formulaire de contact', () => {
   beforeAll(async () => {
     process.env.SPAM_MIN_FILL_MS = '3000';
     process.env.FORM_THROTTLE_LIMIT = '1000';
-    app = await createTestApp();
+    app = await createTestApp({ trustProxy: 1 });
     prisma = app.get(PrismaService);
     agent = request.agent(app.getHttpServer());
     csrfToken = (await agent.get('/api/csrf').set('Origin', SHOP)).body
@@ -41,7 +41,13 @@ describe('Formulaire de contact', () => {
   });
   beforeEach(async () => {
     await prisma.contactMessage.deleteMany();
+    await prisma.emailLog.deleteMany({
+      where: { template: 'message-contact' },
+    });
     await prisma.shopSettings.deleteMany();
+    await prisma.shopSettings.create({
+      data: { id: 'shop', legalEmail: 'boutique@example.tn' },
+    });
   });
   afterAll(async () => {
     delete process.env.SPAM_MIN_FILL_MS;
@@ -98,12 +104,25 @@ describe('Formulaire de contact', () => {
     await post(ok({ contact: '22111222' }), '10.0.2.2').expect(429);
   });
 
+  it('la limite par IP est bien par visiteur : une autre IP passe', async () => {
+    for (let i = 0; i < 5; i += 1) {
+      await post(ok({ contact: `2234567${i}` }), '10.0.3.1').expect(204);
+    }
+    await post(ok({ contact: '22111222' }), '10.0.3.1').expect(429);
+    await post(ok({ contact: '22111222' }), '10.0.3.2').expect(204);
+  });
+
+  it('sans adresse de réception, on ne dit pas « envoyé » (503) mais le message est gardé', async () => {
+    await prisma.shopSettings.updateMany({
+      data: { legalEmail: null, adminAlertEmail: null },
+    });
+    await post(ok()).expect(503);
+    expect(await prisma.contactMessage.count()).toBe(1);
+  });
+
   it('le message part à l’adresse de la boutique (journal d’e-mail, adresse masquée)', async () => {
     await prisma.emailLog.deleteMany({
       where: { template: 'message-contact' },
-    });
-    await prisma.shopSettings.create({
-      data: { id: 'shop', legalEmail: 'boutique@example.tn' },
     });
     await post(ok()).expect(204);
     const logs = await prisma.emailLog.findMany({

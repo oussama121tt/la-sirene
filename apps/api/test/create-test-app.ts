@@ -9,6 +9,8 @@ interface Options {
   override?: (builder: TestingModuleBuilder) => TestingModuleBuilder;
   /** Limites de débit réelles. Désactivées par défaut dans les tests. */
   throttling?: boolean;
+  /** Nombre de relais de confiance : X-Forwarded-For donne alors l'IP du visiteur. */
+  trustProxy?: number;
   /** Reçoit les logs Fastify, et active ceux de Nest. */
   logStream?: NodeJS.WritableStream;
 }
@@ -42,6 +44,7 @@ export async function createTestApp(
   const app = moduleRef.createNestApplication<NestFastifyApplication>(
     createFastifyAdapter({
       logger: logStream ? { stream: logStream } : false,
+      trustProxy: options.trustProxy,
     }),
     { logger: logStream ? new ConsoleLogger() : false },
   );

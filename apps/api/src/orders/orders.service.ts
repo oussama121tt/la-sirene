@@ -134,7 +134,8 @@ export class OrdersService {
   }> {
     // Un robot remplit ce champ, invisible pour une personne : rejeté sans
     // détail (même message qu'une autre erreur de saisie).
-    assertHuman(dto, 2000, 'Commande invalide.');
+    // 0,8 s : une personne qui confirme vite ne doit pas être refusée.
+    assertHuman(dto, 800, 'Commande invalide.');
 
     const existing = await this.prisma.order.findUnique({
       where: { clientRequestId: idempotencyKey },
