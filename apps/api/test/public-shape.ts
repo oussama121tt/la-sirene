@@ -63,12 +63,17 @@ const FORBIDDEN = new Set([
 const ALLOWED_KEYS: Record<string, Set<string>> = {
   home: new Set([
     'hero',
-    'techniques',
-    'families',
+    'banner',
+    'social',
+    'universes',
     'brands',
     'newProducts',
     'promotions',
+    'bestsellers',
   ]),
+  banner: new Set(['title', 'slogan', 'text', 'ctaLabel', 'ctaHref']),
+  social: new Set(['facebook', 'instagram', 'tiktok']),
+  homeUniverse: new Set(['name', 'slug', 'image', 'productCount']),
   homeCategory: new Set(['name', 'slug', 'image']),
   imageUrls: new Set(['400', '800', '1600']),
   homeBrand: new Set(['name', 'slug', 'logo']),
@@ -175,7 +180,12 @@ const ALLOWED_KEYS: Record<string, Set<string>> = {
 
 /** Les clés dont le contenu diffère d'une réponse à l'autre. */
 const NESTED_BY_KIND: Record<string, Record<string, string>> = {
-  home: { hero: 'imageUrls' },
+  home: {
+    hero: 'imageUrls',
+    banner: 'banner',
+    social: 'social',
+    universes: 'homeUniverse',
+  },
   search: { items: 'card', facets: 'facets' },
   facets: {
     universes: 'facetEntry',
@@ -221,6 +231,7 @@ export function assertPublicShape(
         brands: 'homeBrand',
         newProducts: 'card',
         promotions: 'card',
+        bestsellers: 'card',
         items: 'card',
         brand: 'homeBrand',
         image: 'image',

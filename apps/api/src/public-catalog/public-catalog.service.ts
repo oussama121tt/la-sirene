@@ -1,3 +1,6 @@
+import { BESTSELLER_MIN_PRODUCTS } from '../bestsellers/bestsellers.service.js';
+import { publicView, SettingsService } from '../settings/settings.service.js';
+import { UniversesService } from '../universes/universes.service.js';
 import {
   PUBLIC_FAMILY_SQL,
   publicCategory,
@@ -60,29 +63,27 @@ export class PublicCatalogService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly images: ImagesService,
+    private readonly settings: SettingsService,
+    private readonly universes: UniversesService,
   ) {}
 
   private card(row: PublicProduct) {
     return productCard(this.images, row);
   }
 
+  /**
+   * Tout l'accueil en une requête : bannière, univers, nouveautés,
+   * promotions, meilleures ventes, marques, réseaux sociaux.
+   */
   async home() {
-    const [hero, techniques, families, brands, products, promos] =
+    const [row, hero, universes, brands, products, promos, bestCount, best] =
       await Promise.all([
+        this.settings.row(),
         this.prisma.heroImage.findMany({
           orderBy: { slot: 'asc' },
           select: { imageKey: true },
         }),
-        this.prisma.category.findMany({
-          where: { isActive: true, type: 'TECHNIQUE', parentId: null },
-          orderBy: [{ position: 'asc' }, { name: 'asc' }],
-          select: { name: true, slug: true, imageKey: true },
-        }),
-        this.prisma.category.findMany({
-          where: { isActive: true, type: 'FAMILY', parentId: null },
-          orderBy: [{ position: 'asc' }, { name: 'asc' }],
-          select: { name: true, slug: true, imageKey: true },
-        }),
+        this.universes.publicList(),
         this.prisma.brand.findMany({
           where: { isActive: true },
           orderBy: [{ position: 'asc' }, { name: 'asc' }],
@@ -91,7 +92,7 @@ export class PublicCatalogService {
         this.prisma.product.findMany({
           where: this.publicWhere(),
           orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-          take: 24,
+          take: 12,
           include: cardInclude,
         }),
         this.prisma.product.findMany({
@@ -109,27 +110,36 @@ export class PublicCatalogService {
           take: 48,
           include: cardInclude,
         }),
+        // Les règles de visibilité s'appliquent à la lecture : un produit
+        // dépublié depuis le dernier calcul ne s'affiche pas.
+        this.prisma.productBestseller.count({
+          where: { product: this.publicWhere() },
+        }),
+        this.prisma.productBestseller.findMany({
+          where: { product: this.publicWhere() },
+          orderBy: [{ units: 'desc' }, { productId: 'asc' }],
+          take: 12,
+          include: { product: { include: cardInclude } },
+        }),
       ]);
-    const mapCategory = (c: {
-      name: string;
-      slug: string;
-      imageKey: string | null;
-    }) => ({
-      name: c.name,
-      slug: c.slug,
-      image: c.imageKey ? this.images.publicUrls(c.imageKey) : null,
-    });
+    const { banner, social } = publicView(row);
     return {
       // Photos de la bannière, dans l'ordre (aucune : la bannière en dégradé).
-      hero: hero.map((row) => this.images.publicUrls(row.imageKey)),
-      techniques: techniques.map(mapCategory),
-      families: families.map(mapCategory),
+      hero: hero.map((entry) => this.images.publicUrls(entry.imageKey)),
+      banner,
+      social,
+      universes: universes.map((universe) => ({
+        name: universe.name,
+        slug: universe.slug,
+        image: universe.image,
+        productCount: universe.productCount,
+      })),
       brands: brands.map((b) => ({
         name: b.name,
         slug: b.slug,
         logo: b.logoKey ? this.images.publicUrls(b.logoKey) : null,
       })),
-      newProducts: products.slice(0, 12).map((p) => this.card(p)),
+      newProducts: products.map((p) => this.card(p)),
       promotions: promos
         .filter((p) =>
           p.variants.some(
@@ -141,6 +151,11 @@ export class PublicCatalogService {
         )
         .slice(0, 12)
         .map((p) => this.card(p)),
+      // Trop peu de ventes : la section est masquée.
+      bestsellers:
+        bestCount >= BESTSELLER_MIN_PRODUCTS
+          ? best.map((entry) => this.card(entry.product))
+          : [],
     };
   }
 

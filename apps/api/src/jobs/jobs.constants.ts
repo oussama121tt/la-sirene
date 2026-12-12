@@ -15,6 +15,7 @@ export const JOB = {
   statsDay: 'statistiques.jour',
   statsNightly: 'statistiques.nuit',
   productAssociations: 'produits.souvent-achetes-ensemble',
+  bestsellers: 'produits.meilleures-ventes',
 } as const;
 
 export type JobName = (typeof JOB)[keyof typeof JOB];
@@ -131,6 +132,16 @@ export const JOBS: JobDefinition[] = [
     // un dépôt immédiat aurait été perdu. 00h10 UTC = 01h10 à Tunis (cron en
     // UTC, voir l'en-tête du fichier).
     cron: '10 0 * * *',
+    retryLimit: 5,
+    retryDelay: 60,
+    retryDelayMax: HOUR,
+    expireInSeconds: 600,
+  },
+  {
+    name: JOB.bestsellers,
+    // Meilleures ventes des 90 derniers jours : recalcul complet chaque nuit
+    // (00h50 UTC), après les statistiques et les associations.
+    cron: '50 0 * * *',
     retryLimit: 5,
     retryDelay: 60,
     retryDelayMax: HOUR,
