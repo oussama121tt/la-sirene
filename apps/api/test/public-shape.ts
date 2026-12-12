@@ -124,7 +124,7 @@ const ALLOWED_KEYS: Record<string, Set<string>> = {
   formattedAttribute: new Set(['label', 'value']),
   axis: new Set(['key', 'label', 'options']),
   axisOption: new Set(['value', 'label']),
-  family: new Set(['name', 'slug', 'parents']),
+  family: new Set(['name', 'slug', 'parents', 'universe']),
   breadcrumb: new Set(['name', 'slug']),
   category: new Set([
     'type',

@@ -497,7 +497,17 @@ export class PublicCatalogService {
                 name: true,
                 slug: true,
                 isActive: true,
-                parent: { select: { name: true, slug: true, isActive: true } },
+                universe: { select: { name: true, slug: true, isActive: true } },
+                parent: {
+                  select: {
+                    name: true,
+                    slug: true,
+                    isActive: true,
+                    universe: {
+                      select: { name: true, slug: true, isActive: true },
+                    },
+                  },
+                },
               },
             },
           },
@@ -676,6 +686,13 @@ export class PublicCatalogService {
             parents: family.parent?.isActive
               ? [{ name: family.parent.name, slug: family.parent.slug }]
               : [],
+            // Univers de la famille (celui du parent pour une sous-famille).
+            universe: (() => {
+              const universe = family.universe ?? family.parent?.universe;
+              return universe?.isActive
+                ? { name: universe.name, slug: universe.slug }
+                : null;
+            })(),
           }
         : null,
       techniques: p.categories
