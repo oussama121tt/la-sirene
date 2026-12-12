@@ -63,7 +63,9 @@ export class JobsWorker implements OnApplicationBootstrap {
         }
       },
       [JOB.purgeSessions]: () => this.purge.adminSessions(),
-      [JOB.purgeKeys]: () => this.purge.idempotencyKeys(),
+      [JOB.purgeKeys]: async () =>
+        (await this.purge.idempotencyKeys()) +
+        (await this.purge.contactMessages()),
       [JOB.purgeImages]: () => this.purge.orphanImages(),
       [JOB.purgePreviews]: () => this.purge.importPreviews(),
       [JOB.email]: (data: EmailJob) => this.email.deliver(data),

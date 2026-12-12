@@ -20,6 +20,10 @@ const FOOTER_LINKS = [
   { href: '/livraison-paiement', label: 'Livraison et paiement' },
   { href: '/contact', label: 'Contact' },
   { href: '/a-propos', label: 'À propos' },
+  { href: '/cgv', label: 'Conditions de vente' },
+  { href: '/mentions-legales', label: 'Mentions légales' },
+  { href: '/confidentialite', label: 'Confidentialité' },
+  { href: '/cookies', label: 'Cookies' },
 ];
 
 /** Pied de page de la boutique, avec la marge de la barre du bas sur téléphone. */

@@ -1,5 +1,6 @@
 'use client';
 
+import type { HumanFields } from '../human-check';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import {
@@ -63,10 +64,10 @@ export function ReviewsSection({
     });
   }, [slug, productId]);
 
-  async function handleSubmit(values: ReviewFormValues) {
+  async function handleSubmit(values: ReviewFormValues, human?: HumanFields) {
     const result = myReview
       ? await updateReview(myReview.id, values)
-      : await createReview({ productId, ...values });
+      : await createReview({ productId, ...values, ...human });
     if (result.ok) {
       setMyReview(result.data);
       setEditing(false);

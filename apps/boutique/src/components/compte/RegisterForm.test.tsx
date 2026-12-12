@@ -66,7 +66,8 @@ describe('RegisterForm', () => {
       phone: null,
       password: 'MotDePasse1',
       confirmPassword: 'MotDePasse1',
-    });
+    },
+    { website: '', filledIn: expect.any(Number) });
   });
 
   it('préremplit l’e-mail quand il vient de la commande', () => {

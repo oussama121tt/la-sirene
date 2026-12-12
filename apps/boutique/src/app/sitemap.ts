@@ -11,6 +11,10 @@ const STATIC_PATHS = [
   '/livraison-paiement',
   '/contact',
   '/a-propos',
+  '/cgv',
+  '/mentions-legales',
+  '/confidentialite',
+  '/cookies',
 ];
 
 // Produits, catégories et marques viennent de l'API (actifs seulement), mise en

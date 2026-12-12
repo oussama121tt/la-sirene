@@ -58,6 +58,8 @@ export const register = (body: {
   phone: string | null;
   password: string;
   confirmPassword: string;
+  website?: string;
+  filledIn?: number;
 }) => call<void>('/account/register', { method: 'POST', body });
 
 export const verifyEmail = (email: string, code: string) =>
@@ -141,3 +143,12 @@ export const fetchOrderDetail = (number: string) =>
   call<OrderSummary & { items: unknown[]; events: unknown[] }>(
     `/account/orders/${number}`,
   );
+
+/** Formulaire de contact (public) : même relais, même jeton CSRF. */
+export const sendContactMessage = (body: {
+  name: string;
+  contact: string;
+  message: string;
+  website?: string;
+  filledIn?: number;
+}) => call<void>('/contact', { method: 'POST', body });

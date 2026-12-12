@@ -9,6 +9,7 @@ import {
   Injectable,
   Logger,
 } from '@nestjs/common';
+import { assertHuman } from '../common/anti-spam.js';
 import { CacheInvalidationService } from '../cache-invalidation/cache-invalidation.service.js';
 import { priceItems } from '../cart/cart.service.js';
 import { fingerprint } from '../common/idempotency.js';
@@ -133,9 +134,7 @@ export class OrdersService {
   }> {
     // Un robot remplit ce champ, invisible pour une personne : rejeté sans
     // détail (même message qu'une autre erreur de saisie).
-    if (dto.website) {
-      throw new BadRequestException('Commande invalide.');
-    }
+    assertHuman(dto, 2000, 'Commande invalide.');
 
     const existing = await this.prisma.order.findUnique({
       where: { clientRequestId: idempotencyKey },

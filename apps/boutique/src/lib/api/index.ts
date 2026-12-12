@@ -3,6 +3,7 @@ import type {
   CategoryData,
   CategoriesData,
   HomeData,
+  LegalData,
   ProductData,
   ProductsData,
   AssociatedData,
@@ -79,3 +80,7 @@ export const getAssociated = (slug: string, limit = 4) =>
     `/api/associated?slugs=${encodeURIComponent(slug)}&limit=${limit}`,
     ['catalogue'],
   );
+
+/** Pages légales (CGV, mentions, confidentialité, cookies) : rafraîchies avec les réglages. */
+export const getLegal = (page: string) =>
+  api<LegalData>(`/api/legal/${encodeURIComponent(page)}`, ['settings']);

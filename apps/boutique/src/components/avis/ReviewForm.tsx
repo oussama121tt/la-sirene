@@ -2,6 +2,7 @@
 
 import { Button } from '@la-sirene/ui/button';
 import { useId, useState, type FormEvent } from 'react';
+import { useHumanCheck, type HumanFields } from '../human-check';
 import { StarRatingInput } from './StarRatingInput';
 
 export interface ReviewFormValues {
@@ -14,6 +15,7 @@ export interface ReviewFormProps {
   initialValues?: Partial<ReviewFormValues>;
   onSubmit: (
     values: ReviewFormValues,
+    human?: HumanFields,
   ) => Promise<{ ok: true } | { ok: false; message: string }>;
   submitLabel: string;
   className?: string;
@@ -26,6 +28,7 @@ export function ReviewForm({
   submitLabel,
   className,
 }: ReviewFormProps) {
+  const human = useHumanCheck();
   const [rating, setRating] = useState<number | null>(
     initialValues?.rating ?? null,
   );
@@ -59,7 +62,7 @@ export function ReviewForm({
       rating,
       title: title.trim(),
       body: trimmedBody,
-    });
+    }, human.read());
     setSending(false);
     if (!result.ok) {
       setServerError(result.message);
@@ -67,7 +70,11 @@ export function ReviewForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className={className}>
+    <form
+      onSubmit={handleSubmit}
+      className={className ? `relative ${className}` : 'relative'}
+    >
+      {human.field}
       <div className="space-y-4 rounded-ui border border-line bg-white p-4">
         <StarRatingInput value={rating} onChange={setRating} error={ratingError ?? undefined} />
 

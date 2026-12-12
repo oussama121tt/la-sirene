@@ -1,5 +1,6 @@
 import { buttonVariants } from '@la-sirene/ui/button';
 import type { Metadata } from 'next';
+import { ContactForm } from '../../components/contact-form';
 import { Breadcrumb } from '../../components/catalogue/Breadcrumb';
 import { SpecsTable } from '../../components/catalogue/SpecsTable';
 import { phoneDisplay, phoneHref } from '../../lib/shop';
@@ -61,6 +62,13 @@ export default async function Page() {
           </p>
         </div>
       )}
+
+      <section className="space-y-3">
+        <h2 className="text-heading font-semibold text-brand-navy">
+          Écrivez-nous
+        </h2>
+        <ContactForm />
+      </section>
 
       {rows.length > 0 && (
         <section className="space-y-4">

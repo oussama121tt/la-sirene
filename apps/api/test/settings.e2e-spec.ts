@@ -181,4 +181,83 @@ describe('Réglages de la boutique', () => {
     }
     await request(app.getHttpServer()).get('/api/admin/settings').expect(401);
   });
+
+  describe('pages légales', () => {
+    const page = async (slug: string) =>
+      (await request(app.getHttpServer()).get(`/api/legal/${slug}`).expect(200))
+        .body as { title: string; blocks: unknown[] };
+    const text = (body: unknown) => JSON.stringify(body);
+
+    it('par défaut : textes modèles, champs vides masqués, aucun crochet', async () => {
+      await prisma.shopSettings.deleteMany();
+      for (const slug of [
+        'cgv',
+        'mentions-legales',
+        'confidentialite',
+        'cookies',
+      ]) {
+        const body = await page(slug);
+        expect(body.title).not.toBe('');
+        expect(body.blocks.length).toBeGreaterThan(3);
+        expect(text(body)).not.toMatch(/\[[A-Za-zÉÀ][^\]"{]*\]/);
+      }
+      expect(text(await page('cgv'))).toContain('Paiement');
+    });
+
+    it('page inconnue : 400, jamais de lecture de fichier', async () => {
+      for (const slug of ['inconnue', '..%2f..%2fetc%2fpasswd', 'CGV']) {
+        await request(app.getHttpServer())
+          .get(`/api/legal/${slug}`)
+          .expect((res) => expect([400, 404]).toContain(res.status));
+      }
+    });
+
+    it('les champs remplis apparaissent ; un texte de remplacement l’emporte ; le HTML reste du texte', async () => {
+      await put(
+        admin,
+        valid(await stamp(), {
+          legalName: 'Sirène SARL',
+          legalEmail: 'contact@example.tn',
+          returnDelay: '7 jours',
+          cgvText:
+            '## Mes CGV\n\n### Un\n\nBonjour <script>alert(1)</script> [Raison sociale]',
+        }),
+      ).expect(200);
+      const mentions = text(await page('mentions-legales'));
+      expect(mentions).toContain('Sirène SARL');
+      expect(mentions).toContain('contact@example.tn');
+      expect(mentions).not.toContain('Matricule fiscal');
+      const cgv = await page('cgv');
+      expect(cgv.title).toBe('Mes CGV');
+      expect(text(cgv)).toContain('<script>alert(1)</script> Sirène SARL');
+      // Vider le remplacement rend le texte modèle.
+      await put(
+        admin,
+        valid(await stamp(), { legalName: 'Sirène SARL' }),
+      ).expect(200);
+      expect((await page('cgv')).title).toBe(
+        'Conditions générales de vente – La Sirène',
+      );
+    });
+
+    it('les textes complets ne passent pas dans le journal d’audit', async () => {
+      await put(
+        admin,
+        valid(await stamp(), { cgvText: 'Texte très particulier 4242' }),
+      ).expect(200);
+      const logs = await prisma.auditLog.findMany({
+        where: { action: 'settings.update' },
+      });
+      expect(JSON.stringify(logs)).not.toContain('Texte très particulier 4242');
+    });
+
+    it('la liste publique des réglages n’expose pas les champs légaux bruts', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/api/settings')
+        .expect(200);
+      for (const key of ['cgvText', 'legalEmail', 'taxId', 'hostName']) {
+        expect(res.body).not.toHaveProperty(key);
+      }
+    });
+  });
 });

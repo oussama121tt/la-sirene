@@ -1,4 +1,5 @@
 // Comptes clients : liste blanche stricte, même convention que orders.dto.ts.
+import { HumanCheckDto } from '../common/anti-spam.js';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
@@ -51,7 +52,7 @@ const PhoneField = () =>
     },
   });
 
-export class RegisterDto {
+export class RegisterDto extends HumanCheckDto {
   @Transform(plain)
   @IsString()
   @MinLength(3, { message: 'Indiquez votre nom et prénom.' })

@@ -11,6 +11,7 @@ import {
 } from './account.js';
 import { newOrderAlert, orderCancelled, orderReceived, orderShipped } from './order.js';
 import { backInStock, lowStock, outOfStock } from './stock-alert.js';
+import { contactMessage } from './contact.js';
 import {
   adminPasswordChangeCode,
   adminPasswordChanged,
@@ -25,6 +26,7 @@ export const TEMPLATES = {
   'commande-annulee': orderCancelled,
   'nouvelle-commande': newOrderAlert,
   'produit-de-retour': backInStock,
+  'message-contact': contactMessage,
   'compte-code-confirmation': accountVerifyCode,
   'compte-deja-existant': accountAlreadyExists,
   'compte-changement-email': emailChangeCode,

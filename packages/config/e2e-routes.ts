@@ -106,6 +106,10 @@ export const BOUTIQUE_ROUTES: PageRoute[] = [
   { path: '/livraison-paiement', heading: 'Livraison et paiement' },
   { path: '/contact', heading: 'Contact' },
   { path: '/a-propos', heading: 'À propos' },
+  { path: '/cgv', heading: 'Conditions générales de vente – La Sirène' },
+  { path: '/mentions-legales', heading: 'Mentions légales – La Sirène' },
+  { path: '/confidentialite', heading: 'Politique de confidentialité – La Sirène' },
+  { path: '/cookies', heading: 'Cookies et stockage dans le navigateur – La Sirène' },
   { path: '/page-inexistante', heading: 'Page introuvable' },
 ];
 

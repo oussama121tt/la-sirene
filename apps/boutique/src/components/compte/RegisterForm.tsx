@@ -3,6 +3,7 @@
 import { Input } from '@la-sirene/ui/input';
 import { PasswordInput } from '@la-sirene/ui/password-input';
 import { cn } from '@la-sirene/ui/cn';
+import { useHumanCheck, type HumanFields } from '../human-check';
 import { useId, useState, type FormEvent } from 'react';
 import { normalizeTunisianPhone } from '@la-sirene/format/phone';
 
@@ -17,7 +18,10 @@ export interface RegisterValues {
 export type RegisterResult = { ok: true } | { ok: false; message: string };
 
 export interface RegisterFormProps {
-  onSubmit: (values: RegisterValues) => Promise<RegisterResult>;
+  onSubmit: (
+    values: RegisterValues,
+    human?: HumanFields,
+  ) => Promise<RegisterResult>;
   initialEmail?: string;
   className?: string;
 }
@@ -30,6 +34,7 @@ export function RegisterForm({
   initialEmail = '',
   className,
 }: RegisterFormProps) {
+  const human = useHumanCheck();
   const uid = useId();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState(initialEmail);
@@ -78,7 +83,7 @@ export function RegisterForm({
         phone: normalizedPhone,
         password,
         confirmPassword,
-      });
+      }, human.read());
       if (!result.ok) {
         setError(result.message);
       }
@@ -91,8 +96,9 @@ export function RegisterForm({
     <form
       noValidate
       onSubmit={handleSubmit}
-      className={cn('space-y-4', className)}
+      className={cn('relative space-y-4', className)}
     >
+      {human.field}
       <div className="space-y-1">
         <label htmlFor={`${uid}-name`} className="block font-semibold">
           Nom et prénom

@@ -226,6 +226,74 @@ export function SettingsForm() {
         ))}
       </Section>
 
+      <Section title="Pages légales">
+        <p className="text-sm text-stock-order">
+          Ces informations complètent les textes modèles des pages Conditions
+          générales de vente, Mentions légales, Confidentialité et Cookies. La
+          ligne qui contient un champ vide n’est pas affichée sur la boutique.
+          Le numéro de téléphone et l’adresse sont ceux de « La boutique ».
+          Faites relire ces textes par un juriste avant la mise en ligne.
+        </p>
+        {(
+          [
+            ['legalName', 'Raison sociale'],
+            ['taxId', 'Matricule fiscal'],
+            ['tradeRegister', 'Registre de commerce'],
+            ['legalEmail', 'E-mail de contact (public)'],
+            ['publisherName', 'Responsable de la publication'],
+            ['hostName', 'Hébergeur du site'],
+            ['hostAddress', 'Hébergeur, rue et ville'],
+            ['hostPhone', 'Hébergeur, numéro d’appel'],
+            ['returnDelay', 'Délai de retour (ex. « 7 jours »)'],
+            ['jurisdiction', 'Tribunal compétent'],
+            ['retentionOrders', 'Durée de conservation des commandes'],
+            ['retentionAccounts', 'Durée de conservation des comptes'],
+            ['retentionReviews', 'Durée de conservation des avis'],
+          ] as const
+        ).map(([key, label]) => (
+          <Field key={key} name={key} label={label} errors={errors}>
+            {(props) => (
+              <Input
+                {...props}
+                value={text(key)}
+                maxLength={300}
+                onChange={(event) => set(key, event.target.value)}
+              />
+            )}
+          </Field>
+        ))}
+      </Section>
+
+      <Section title="Textes des pages légales">
+        <p className="text-sm text-stock-order">
+          Laissez vide pour garder le texte modèle. Pour le remplacer, écrivez
+          votre texte : « ## » pour le titre de la page, « ### » pour un
+          intitulé, « - » pour une liste, « **mot** » pour du gras. Un champ
+          entre crochets comme [Téléphone] est remplacé par les informations
+          ci-dessus.
+        </p>
+        {(
+          [
+            ['cgvText', 'Conditions générales de vente'],
+            ['mentionsText', 'Mentions légales'],
+            ['privacyText', 'Politique de confidentialité'],
+            ['cookiesText', 'Cookies'],
+          ] as const
+        ).map(([key, label]) => (
+          <Field key={key} name={key} label={label} errors={errors}>
+            {(props) => (
+              <AutoTextarea
+                {...props}
+                className={CONTROL}
+                value={text(key)}
+                maxLength={30000}
+                onValueChange={(value) => set(key, value)}
+              />
+            )}
+          </Field>
+        ))}
+      </Section>
+
       <Section title="Frais de livraison">
         <Field
           name="defaultFee"

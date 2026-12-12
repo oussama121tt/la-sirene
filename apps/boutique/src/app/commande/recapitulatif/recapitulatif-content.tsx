@@ -1,5 +1,6 @@
 'use client';
 
+import { useHumanCheck } from '../../../components/human-check';
 import { Button, buttonVariants } from '@la-sirene/ui/button';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -28,6 +29,7 @@ function GoTo({ href, label }: { href: string; label: string }) {
 }
 
 export function RecapitulatifContent() {
+  const human = useHumanCheck();
   const router = useRouter();
   const { items, couponCode, clear } = useCart();
   // null jusqu'à l'effet qui suit l'hydratation (voir livraison-content.tsx) ;
@@ -111,6 +113,7 @@ export function RecapitulatifContent() {
       delivery: draft.delivery,
       email: draft.email,
       couponCode: couponCode ?? undefined,
+      ...human.read(),
     });
     if (!result.ok) {
       setSubmitting(false);
@@ -131,7 +134,8 @@ export function RecapitulatifContent() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="relative space-y-4">
+      {human.field}
       <OrderRecap
         lines={priced.items}
         address={draft.delivery}
