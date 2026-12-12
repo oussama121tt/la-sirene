@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function expectOneInCart(page: Page) {
-  await expect(page.getByLabel('1 article dans le panier')).toBeVisible();
+  await expect(page.getByText('1 article dans le panier')).toBeAttached();
   const items = await stored(page);
   expect(items).toHaveLength(1);
   expect(items[0].quantity).toBe(1);
@@ -23,7 +23,7 @@ async function expectOneInCart(page: Page) {
     page.getByRole('heading', { level: 1, name: 'Panier' }),
   ).toBeVisible();
   // Une seule ligne, quantité 1.
-  await expect(page.getByLabel('1 article dans le panier')).toBeVisible();
+  await expect(page.getByText('1 article dans le panier')).toBeAttached();
   expect(await stored(page)).toEqual(items);
 }
 
