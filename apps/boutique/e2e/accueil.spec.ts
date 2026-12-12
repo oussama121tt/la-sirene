@@ -21,12 +21,12 @@ test.describe('page d’accueil', () => {
     // 2. La bannière : du texte (sans photo en base, le dégradé seul) et
     // UN SEUL bouton.
     const banner = page.getByRole('region', {
-      name: 'L’aventure commence ici.',
+      name: "L'aventure commence ici.",
     });
     await expect(
       banner.getByRole('heading', {
         level: 1,
-        name: 'L’aventure commence ici.',
+        name: "L'aventure commence ici.",
       }),
     ).toBeVisible();
     await expect(banner).toContainText('PÊCHE • CAMPING • OUTDOOR');
@@ -36,7 +36,7 @@ test.describe('page d’accueil', () => {
     await expect(banner.locator('img')).toHaveCount(0);
     await expect(banner.getByRole('link')).toHaveCount(1);
     const cta = banner.getByRole('link', { name: 'Découvrir nos produits' });
-    await expect(cta).toHaveAttribute('href', '/recherche');
+    await expect(cta).toHaveAttribute('href', '/produits');
     // Pleine largeur sur téléphone, assez haut pour le doigt.
     const box = (await cta.boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(44);
@@ -75,7 +75,7 @@ test.describe('page d’accueil', () => {
     ).toBeVisible();
     await expect(
       page.getByRole('link', { name: 'Voir tout' }).first(),
-    ).toHaveAttribute('href', '/recherche?sort=newest');
+    ).toHaveAttribute('href', '/produits?sort=newest');
     // 6. Les promos du moment, avec un prix barré.
     await expect(
       page.getByRole('heading', { name: 'Promos du moment' }),
@@ -124,9 +124,16 @@ test.describe('page d’accueil', () => {
     page,
   }) => {
     await page.getByRole('link', { name: 'Découvrir nos produits' }).click();
-    await expect(page).toHaveURL('/recherche');
+    await expect(page).toHaveURL('/produits');
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Recherche' }),
+      page.getByRole('heading', { level: 1, name: 'Tous nos produits' }),
+    ).toBeVisible();
+    // La vraie liste : des produits des trois univers, pas une page vide.
+    await expect(
+      page.getByRole('link', { name: /Canne/ }).first(),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: /Tente dôme 4 places/ }).first(),
     ).toBeVisible();
   });
 
@@ -146,7 +153,7 @@ test.describe('page d’accueil', () => {
     await expect(
       page.getByRole('heading', {
         level: 1,
-        name: 'L’aventure commence ici.',
+        name: "L'aventure commence ici.",
       }),
     ).toBeVisible();
     await expect(page.locator('main img').first()).toBeVisible();

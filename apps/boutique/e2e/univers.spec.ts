@@ -87,8 +87,8 @@ test.describe('pages d’univers', () => {
     ).toHaveAttribute('href', '/univers/camping');
   });
 
-  test('la recherche a la facette « Univers »', async ({ page }) => {
-    await page.goto('/recherche?universe=camping');
+  test('la liste de tous les produits a la facette « Univers »', async ({ page }) => {
+    await page.goto('/produits?universe=camping');
     await expect(
       page.getByRole('link', { name: /Tente dôme 4 places/ }).first(),
     ).toBeVisible();

@@ -245,7 +245,7 @@ test.describe('réglages affichés sur la boutique', () => {
         },
         { timeout: 15_000 },
       )
-      .toBe('L’aventure commence ici.');
+      .toBe("L'aventure commence ici.");
     await expect(
       page.getByRole('list', { name: 'Nos réseaux sociaux' }),
     ).toHaveCount(0);

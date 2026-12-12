@@ -31,7 +31,7 @@ const DATA: HomeData = {
     slogan: 'PÊCHE • CAMPING • OUTDOOR',
     text: 'Équipez vos passions, vivez vos aventures.',
     ctaLabel: 'Découvrir nos produits',
-    ctaHref: '/recherche',
+    ctaHref: '/produits',
   },
   social: { facebook: null, instagram: null, tiktok: null },
   universes: [
@@ -90,7 +90,7 @@ describe('page d’accueil', () => {
     const links = within(banner).getAllByRole('link');
     expect(links).toHaveLength(1);
     expect(links[0]).toHaveTextContent('Découvrir nos produits');
-    expect(links[0]).toHaveAttribute('href', '/recherche');
+    expect(links[0]).toHaveAttribute('href', '/produits');
     // Pleine largeur sur téléphone, hauteur tactile.
     expect(links[0].className).toContain('w-full');
     expect(links[0].className).toContain('bg-brand-orange-dark');
@@ -255,7 +255,7 @@ describe('page d’accueil', () => {
       screen
         .getAllByRole('link', { name: 'Voir tout' })
         .map((link) => link.getAttribute('href')),
-    ).toEqual(['/recherche?sort=newest', '/promos']);
+    ).toEqual(['/produits?sort=newest', '/promos']);
   });
 
   it('une marque sans logo montre son initiale', () => {

@@ -6,6 +6,7 @@ import { absoluteUrl } from '../lib/site';
 /** Les pages fixes de la boutique ouvertes aux moteurs. */
 const STATIC_PATHS = [
   '/',
+  '/produits',
   '/categories',
   '/promos',
   '/livraison-paiement',

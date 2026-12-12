@@ -61,8 +61,9 @@ export const ADMIN_ROUTES: PageRoute[] = [
 ];
 
 export const BOUTIQUE_ROUTES: PageRoute[] = [
-  { path: '/', heading: 'L’aventure commence ici.' },
+  { path: '/', heading: "L'aventure commence ici." },
   { path: '/categories', heading: 'Catégories' },
+  { path: '/produits', heading: 'Tous nos produits' },
   { path: '/promos', heading: 'Promos' },
   { path: '/recherche', heading: 'Recherche' },
   { path: '/marque/[slug]', url: '/marque/akami', heading: 'Akami' },

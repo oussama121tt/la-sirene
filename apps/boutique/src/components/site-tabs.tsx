@@ -18,7 +18,7 @@ export const SITE_TABS = [
 ] as const;
 
 const TAB =
-  'relative flex min-h-11 items-center rounded-ui px-5 text-sm whitespace-nowrap transition-colors hover:text-brand-navy focus-visible:ring-2 focus-visible:ring-brand-teal focus-visible:-outline-offset-2';
+  'relative flex min-h-11 items-center rounded-ui px-3 text-sm xl:px-5 whitespace-nowrap transition-colors hover:text-brand-navy focus-visible:ring-2 focus-visible:ring-brand-teal focus-visible:-outline-offset-2';
 
 /**
  * Onglets des pages, centrés sous la ligne de l'en-tête, à partir de 1024 px.
@@ -73,7 +73,7 @@ export function SiteTabs({ universes = [] }: { universes?: MenuUniverse[] }) {
                 aria-current={active ? 'page' : undefined}
                 className={cn(
                   TAB,
-                  'pr-1 font-semibold',
+                  'pr-1 font-semibold xl:pl-5',
                   active ? 'text-brand-navy' : 'text-brand-navy/80',
                 )}
               >

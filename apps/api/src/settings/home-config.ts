@@ -5,7 +5,7 @@ export const HERO_DEFAULTS = {
   slogan: 'PÊCHE • CAMPING • OUTDOOR',
   text: 'Équipez vos passions, vivez vos aventures.',
   ctaLabel: 'Découvrir nos produits',
-  ctaHref: '/recherche',
+  ctaHref: '/produits',
 } as const;
 
 export const CTA_LABEL_MAX = 30;

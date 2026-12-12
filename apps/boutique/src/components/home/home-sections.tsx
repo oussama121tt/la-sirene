@@ -300,7 +300,7 @@ export function HomeSections({
       <Universes data={data.universes} priorityFirst={!data.hero?.length} />
       <Scroller
         title="Nouveautés"
-        href="/recherche?sort=newest"
+        href="/produits?sort=newest"
         products={data.newProducts}
       />
       <Scroller

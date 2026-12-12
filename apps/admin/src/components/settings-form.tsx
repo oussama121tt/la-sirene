@@ -281,7 +281,7 @@ export function SettingsForm() {
               }}
             >
               <option value="">Choisir une page…</option>
-              <option value="/recherche">Tous les produits</option>
+              <option value="/produits">Tous les produits</option>
               <option value="/promos">Promotions</option>
               <option value="/categories">Catégories</option>
               {universes.map((universe) => (

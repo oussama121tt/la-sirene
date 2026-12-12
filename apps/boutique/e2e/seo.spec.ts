@@ -128,6 +128,7 @@ test.describe('données structurées', () => {
       .data.itemListElement;
     expect(crumbs.map((c: { name: string }) => c.name)).toEqual([
       'Accueil',
+      'Pêche',
       'Leurres',
       'Turluttes',
       'Turlutte Sele Eging Pro',

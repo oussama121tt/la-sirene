@@ -71,7 +71,7 @@ describe('Réglages de la boutique', () => {
         slogan: 'PÊCHE • CAMPING • OUTDOOR',
         text: 'Équipez vos passions, vivez vos aventures.',
         ctaLabel: 'Découvrir nos produits',
-        ctaHref: '/recherche',
+        ctaHref: '/produits',
       },
       social: { facebook: null, instagram: null, tiktok: null },
       shipping: { defaultFee: null, freeAbove: null, perGovernorate: {} },
