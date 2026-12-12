@@ -165,7 +165,7 @@ export function Header({ menu }: { menu: MenuData | null }) {
 
       <div aria-hidden="true" className="h-[3px] bg-gradient-brand" />
 
-      <SiteTabs />
+      <SiteTabs universes={menu?.universes ?? []} />
 
       <dialog
         ref={drawer}

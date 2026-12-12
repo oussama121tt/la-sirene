@@ -4,7 +4,7 @@ import { buttonVariants } from '@la-sirene/ui/button';
 import { cn } from '@la-sirene/ui/cn';
 import Link from 'next/link';
 import { useState } from 'react';
-import type { MenuData } from '../lib/menu';
+import type { MenuData, MenuUniverse } from '../lib/menu';
 import { phoneHref } from '../lib/shop';
 import { useShop } from './shop-provider';
 import { CategoryImage } from './category-image';
@@ -35,7 +35,7 @@ function Family({
   family,
   onNavigate,
 }: {
-  family: MenuData['families'][number];
+  family: MenuUniverse['families'][number];
   onNavigate: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -94,6 +94,91 @@ function Family({
   );
 }
 
+/**
+ * Un univers : son nom mène à sa page ; la flèche déplie ses familles
+ * (et, pour Pêche, ses techniques).
+ */
+function Universe({
+  universe,
+  onNavigate,
+}: {
+  universe: MenuUniverse;
+  onNavigate: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const panel = `univers-${universe.slug}`;
+  return (
+    <li>
+      <div className="flex items-center">
+        <Link
+          href={`/univers/${universe.slug}`}
+          onClick={onNavigate}
+          className={cn(ROW, 'min-w-0 flex-1 font-display text-heading')}
+        >
+          <span data-name className="min-w-0 wrap-anywhere">
+            {universe.name}
+          </span>
+        </Link>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={panel}
+          aria-label={`Familles de l’univers ${universe.name}`}
+          onClick={() => setOpen((value) => !value)}
+          className="inline-flex size-11 shrink-0 items-center justify-center rounded-ui text-brand-navy hover:opacity-80 focus-visible:ring-2 focus-visible:ring-brand-teal"
+        >
+          <span
+            aria-hidden="true"
+            className={cn(
+              'transition-transform duration-150 ease-brand motion-reduce:transition-none',
+              open && 'rotate-90',
+            )}
+          >
+            <Icon name="next" />
+          </span>
+        </button>
+      </div>
+      {open && (
+        <div id={panel} className="animate-reveal space-y-2 border-l-2 border-line pl-3">
+          {universe.families.length > 0 && (
+            <ul aria-label={`Familles ${universe.name}`}>
+              {universe.families.map((family) => (
+                <Family
+                  key={family.slug}
+                  family={family}
+                  onNavigate={onNavigate}
+                />
+              ))}
+            </ul>
+          )}
+          {universe.techniques.length > 0 && (
+            <ul aria-label={`Techniques ${universe.name}`}>
+              {universe.techniques.map((technique) => (
+                <li key={technique.slug}>
+                  <Link
+                    href={`/categorie/${technique.slug}`}
+                    onClick={onNavigate}
+                    className={ROW}
+                  >
+                    <CategoryImage
+                      image={technique.image}
+                      name={technique.name}
+                      className="size-9 p-[2px]"
+                    />
+                    <span data-name className="min-w-0 wrap-anywhere">
+                      {technique.name}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
 /** Le contenu du tiroir : le catalogue, puis les pages d'information. */
 export function MenuContent({
   menu,
@@ -105,7 +190,19 @@ export function MenuContent({
   const shop = useShop();
   return (
     <nav aria-label="Menu" className="mt-4 space-y-5">
-      {menu && menu.techniques.length > 0 && (
+      {menu && menu.universes.length > 0 && (
+        <ul aria-label="Univers" className="space-y-1">
+          {menu.universes.map((universe) => (
+            <Universe
+              key={universe.slug}
+              universe={universe}
+              onNavigate={onNavigate}
+            />
+          ))}
+        </ul>
+      )}
+      {/* Sans univers (panne partielle), les techniques et familles à plat. */}
+      {menu && menu.universes.length === 0 && menu.techniques.length > 0 && (
         <Group title="Techniques">
           <ul>
             {menu.techniques.map((technique) => (
@@ -129,7 +226,7 @@ export function MenuContent({
           </ul>
         </Group>
       )}
-      {menu && menu.families.length > 0 && (
+      {menu && menu.universes.length === 0 && menu.families.length > 0 && (
         <Group title="Familles">
           <ul>
             {menu.families.map((family) => (
