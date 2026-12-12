@@ -20,6 +20,7 @@ import { confirmHide, hiddenByCategory } from '../lib/confirm-hide';
 import { mediaUrl } from '../lib/images';
 import { Alert } from './alert';
 import { OrderControls, OrderHint } from './order-controls';
+import { universesApi, type Universe } from '../lib/universes';
 import { CategoryForm } from './category-form';
 import { DeleteCategory } from './delete-category';
 
@@ -40,6 +41,7 @@ let lastType: CategoryType = 'TECHNIQUE';
 
 export function CategoriesManager() {
   const [tree, setTree] = useState<Category[] | null>(null);
+  const [universes, setUniverses] = useState<Universe[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [type, setType] = useState<CategoryType>(lastType);
   // null : fermé ; 'new' : création ; sinon la catégorie modifiée.
@@ -53,7 +55,13 @@ export function CategoriesManager() {
 
   const load = useCallback(async () => {
     try {
-      setTree(await categoriesApi.list());
+      const [categories, list] = await Promise.all([
+        categoriesApi.list(),
+        // Sans univers, le formulaire garde Pêche : la liste n'est pas bloquante.
+        universesApi.list().catch(() => [] as Universe[]),
+      ]);
+      setTree(categories);
+      setUniverses(list);
     } catch (cause) {
       setError(message(cause));
     }
@@ -275,6 +283,7 @@ export function CategoriesManager() {
           <CategoryForm
             category={edited === 'new' ? null : edited}
             tree={tree ?? []}
+            universes={universes}
             defaultType={type}
             onSaved={saved}
             onPhotoChange={() => void load()}

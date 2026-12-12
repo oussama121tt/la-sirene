@@ -30,6 +30,7 @@ const ENTRIES: Entry[] = [
   { href: '/codes-promo', label: 'Codes promo' },
   { href: '/avis', label: 'Avis' },
   { href: '/stock', label: 'Stock' },
+  { href: '/univers', label: 'Univers' },
   { href: '/categories', label: 'Catégories' },
   { href: '/marques', label: 'Marques' },
   { href: '/import-export', label: 'Import / Export' },

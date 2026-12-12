@@ -9,6 +9,7 @@ import { ApiError } from '../lib/api';
 import { errorMessage } from '../lib/error-message';
 import { priceInput, priceValue } from '../lib/money';
 import { settingsApi, type Settings } from '../lib/settings';
+import { universesApi, type Universe } from '../lib/universes';
 import { Alert } from './alert';
 import { AutoTextarea } from './auto-textarea';
 import { CONTROL, Field, type Errors } from './field';
@@ -48,6 +49,7 @@ export function SettingsForm() {
   const [done, setDone] = useState(false);
   const [pending, setPending] = useState(false);
   const [form, setForm] = useState<Settings | null>(null);
+  const [universes, setUniverses] = useState<Universe[]>([]);
   // Les montants se saisissent avec une virgule : on garde le texte tel quel.
   const [fees, setFees] = useState({
     defaultFee: '',
@@ -77,6 +79,7 @@ export function SettingsForm() {
   }
 
   useEffect(() => {
+    universesApi.list().then(setUniverses, () => undefined);
     settingsApi
       .get()
       .then(load, (cause) =>
@@ -220,6 +223,101 @@ export function SettingsForm() {
                 value={text(key)}
                 maxLength={4000}
                 onValueChange={(value) => set(key, value)}
+              />
+            )}
+          </Field>
+        ))}
+      </Section>
+
+      <Section title="Bannière de l’accueil">
+        <p className="text-sm text-stock-order">
+          Laissez un champ vide pour garder le texte d’origine. Le bouton mène
+          toujours à une page de la boutique.
+        </p>
+        {(
+          [
+            ['heroTitle', 'Titre', 80],
+            ['heroSlogan', 'Slogan sous le titre', 80],
+            ['heroText', 'Description', 200],
+            ['heroCtaLabel', 'Texte du bouton (30 caractères au maximum)', 30],
+          ] as const
+        ).map(([key, label, max]) => (
+          <Field key={key} name={key} label={label} errors={errors}>
+            {(props) => (
+              <Input
+                {...props}
+                value={text(key)}
+                maxLength={max}
+                onChange={(event) => set(key, event.target.value)}
+              />
+            )}
+          </Field>
+        ))}
+        <Field
+          name="heroCtaHref"
+          label="Lien du bouton"
+          errors={errors}
+          hint="Une adresse du site qui commence par « / » (exemple : /promos). Aucun lien externe."
+        >
+          {(props) => (
+            <Input
+              {...props}
+              value={text('heroCtaHref')}
+              maxLength={200}
+              autoCapitalize="none"
+              spellCheck={false}
+              onChange={(event) => set('heroCtaHref', event.target.value)}
+            />
+          )}
+        </Field>
+        <Field name="heroCtaShortcut" label="Raccourci pour le lien" errors={errors}>
+          {(props) => (
+            <select
+              {...props}
+              className={CONTROL}
+              value=""
+              onChange={(event) => {
+                if (event.target.value) set('heroCtaHref', event.target.value);
+              }}
+            >
+              <option value="">Choisir une page…</option>
+              <option value="/recherche">Tous les produits</option>
+              <option value="/promos">Promotions</option>
+              <option value="/categories">Catégories</option>
+              {universes.map((universe) => (
+                <option key={universe.id} value={`/univers/${universe.slug}`}>
+                  Univers : {universe.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      </Section>
+
+      <Section title="Réseaux sociaux">
+        <p className="text-sm text-stock-order">
+          Adresses complètes en https. Un réseau sans adresse n’est pas
+          affiché.
+        </p>
+        {(
+          [
+            ['socialFacebook', 'Facebook', 'https://www.facebook.com/…'],
+            ['socialInstagram', 'Instagram', 'https://www.instagram.com/…'],
+            ['socialTiktok', 'TikTok', 'https://www.tiktok.com/@…'],
+          ] as const
+        ).map(([key, label, placeholder]) => (
+          <Field key={key} name={key} label={label} errors={errors}>
+            {(props) => (
+              <Input
+                {...props}
+                type="url"
+                inputMode="url"
+                value={text(key)}
+                maxLength={200}
+                placeholder={placeholder}
+                autoCapitalize="none"
+                spellCheck={false}
+                onChange={(event) => set(key, event.target.value)}
               />
             )}
           </Field>

@@ -19,6 +19,7 @@ export const ADMIN_ROUTES: PageRoute[] = [
   { path: '/tableau-de-bord', heading: 'Bonjour', auth: true },
   { path: '/categories', heading: 'Catégories', auth: true },
   { path: '/compte/mot-de-passe', heading: 'mot de passe', auth: true },
+  { path: '/univers', heading: 'Univers', auth: true },
   { path: '/marques', heading: 'Marques', auth: true },
   {
     path: '/categories/[id]/caracteristiques',
