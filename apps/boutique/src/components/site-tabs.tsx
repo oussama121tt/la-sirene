@@ -60,7 +60,7 @@ export function SiteTabs({ universes = [] }: { universes?: MenuUniverse[] }) {
       aria-label="Pages"
       className="relative hidden border-b border-line pt-2 lg:block"
     >
-      <ul className="mx-auto flex max-w-5xl justify-center gap-1 px-2">
+      <ul className="mx-auto flex max-w-5xl flex-wrap justify-center gap-x-1 px-2">
         {universes.map((universe) => {
           const href = `/univers/${universe.slug}`;
           const active = isActive(pathname, href);

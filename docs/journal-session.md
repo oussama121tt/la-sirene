@@ -1332,5 +1332,13 @@ Les PR #33, #34, #35 héritent de ces causes ; leur CI n'a pas été attendue.
 - **Vérifié en local** : API 58 fichiers / 700 tests ; boutique 487 tests
   unitaires et 136 e2e ; admin 245 tests unitaires et e2e (univers, réglages,
   import/export).
+- **À faire au déploiement** : la migration `…_univers_reindex` remet tous les
+  produits en file pour la recherche (le champ `universe` des documents
+  Meilisearch d'une base existante en dépend) ; vérifier que le worker les
+  traite. **État de main** : #39 fusionnée (`49ea2a9`) ; le hash final de
+  main après #40 est dans le rapport de fin de session.
+- **Mesure Lighthouse** : faite sur la base de démonstration, sans photo de
+  bannière (LCP = texte) ; le 1er passage a affiché une erreur DevTools avant de
+  produire son résultat. Avec une photo de bannière, le LCP est celui de la photo.
 - **Reste à faire** : 1.2 (parcours e2e mobile complet), M, N, chatbot. À vérifier au
   déploiement : `TRUST_PROXY` doit compter le relais Next (limites par IP).
