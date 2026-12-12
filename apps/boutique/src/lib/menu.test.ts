@@ -33,31 +33,41 @@ describe('données du menu', () => {
       image: null,
       productCount: 1,
     });
-    const menu = toMenu(categories, [], [
-      {
-        name: 'Pêche',
-        slug: 'peche',
-        intro: null,
-        image: null,
-        productCount: 1,
-        families: [card('Leurres', 'leurres')],
-        techniques: [card('Spinning', 'spinning')],
-      },
-      {
-        name: 'Camping',
-        slug: 'camping',
-        intro: null,
-        image: null,
-        productCount: 1,
-        families: [card('Tentes', 'tentes')],
-        techniques: [],
-      },
-    ]);
+    const menu = toMenu(
+      categories,
+      [],
+      [
+        {
+          name: 'Pêche',
+          slug: 'peche',
+          intro: null,
+          image: null,
+          productCount: 1,
+          families: [card('Leurres', 'leurres')],
+          techniques: [card('Spinning', 'spinning')],
+        },
+        {
+          name: 'Camping',
+          slug: 'camping',
+          intro: null,
+          image: null,
+          productCount: 1,
+          families: [card('Tentes', 'tentes')],
+          techniques: [],
+        },
+      ],
+    );
     expect(menu.universes.map((u) => u.slug)).toEqual(['peche', 'camping']);
     expect(menu.universes[0].families).toEqual([
-      { name: 'Leurres', slug: 'leurres', children: [{ name: 'Jigs', slug: 'jigs' }] },
+      {
+        name: 'Leurres',
+        slug: 'leurres',
+        children: [{ name: 'Jigs', slug: 'jigs' }],
+      },
     ]);
-    expect(menu.universes[0].techniques.map((t) => t.slug)).toEqual(['spinning']);
+    expect(menu.universes[0].techniques.map((t) => t.slug)).toEqual([
+      'spinning',
+    ]);
     // Seul Pêche a des techniques.
     expect(menu.universes[1].techniques).toEqual([]);
   });

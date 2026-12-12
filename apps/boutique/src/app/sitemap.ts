@@ -21,13 +21,14 @@ const STATIC_PATHS = [
 // cache comme le reste du catalogue.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await connection();
-  const { products, categories, brands } = await getSitemap();
+  const { products, categories, brands, universes } = await getSitemap();
   const entry = (path: string, updatedAt?: string) => ({
     url: absoluteUrl(path),
     ...(updatedAt ? { lastModified: new Date(updatedAt) } : {}),
   });
   return [
     ...STATIC_PATHS.map((path) => entry(path)),
+    ...universes.map((item) => entry(`/univers/${item.slug}`, item.updatedAt)),
     ...categories.map((item) =>
       entry(`/categorie/${item.slug}`, item.updatedAt),
     ),

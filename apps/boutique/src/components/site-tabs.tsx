@@ -26,11 +26,7 @@ const TAB =
  * (et, pour Pêche, ses techniques). Sur téléphone et tablette, la barre du
  * bas et le tiroir font ce travail.
  */
-export function SiteTabs({
-  universes = [],
-}: {
-  universes?: MenuUniverse[];
-}) {
+export function SiteTabs({ universes = [] }: { universes?: MenuUniverse[] }) {
   const pathname = usePathname();
   const [open, setOpen] = useState<string | null>(null);
   const root = useRef<HTMLElement>(null);

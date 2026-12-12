@@ -126,7 +126,9 @@ function Universes({
                   width={800}
                   height={450}
                   loading={priorityFirst && index === 0 ? 'eager' : 'lazy'}
-                  fetchPriority={priorityFirst && index === 0 ? 'high' : undefined}
+                  fetchPriority={
+                    priorityFirst && index === 0 ? 'high' : undefined
+                  }
                   decoding="async"
                   className="absolute inset-0 size-full object-cover transition-transform duration-200 ease-brand group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
                 />

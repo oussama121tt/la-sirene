@@ -35,6 +35,20 @@ export async function seedDemo(prisma: PrismaClient, storage: StorageService) {
     );
     await prisma.category.update({ where: { id }, data: { imageKey } });
   }
+  // Les univers aussi (grandes cartes de l'accueil).
+  const universes = await prisma.universe.findMany({
+    where: { imageKey: null },
+    orderBy: [{ position: 'asc' }, { name: 'asc' }],
+    select: { id: true },
+  });
+  for (const [index, { id }] of universes.entries()) {
+    const [from, to] = DEMO_COLORS[index % DEMO_COLORS.length];
+    const imageKey = await images.store(
+      'categories',
+      await demoPhoto(from, to),
+    );
+    await prisma.universe.update({ where: { id }, data: { imageKey } });
+  }
   await seedDemoProducts(prisma, images);
   // Les variantes créées sous leur seuil reçoivent leur alerte.
   await StockService.reconcileAlerts(prisma);

@@ -39,7 +39,10 @@ export function SocialLinks({
     return null;
   }
   return (
-    <ul aria-label="Nos réseaux sociaux" className={cn('flex gap-3', className)}>
+    <ul
+      aria-label="Nos réseaux sociaux"
+      className={cn('flex gap-3', className)}
+    >
       {links.map(({ key, label, path }) => (
         <li key={key}>
           <a

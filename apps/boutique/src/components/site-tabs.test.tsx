@@ -105,7 +105,9 @@ describe('SiteTabs', () => {
         'href',
         '/categorie/turluttes',
       );
-      expect(screen.getByRole('link', { name: 'Spinning' })).toBeInTheDocument();
+      expect(
+        screen.getByRole('link', { name: 'Spinning' }),
+      ).toBeInTheDocument();
       fireEvent.keyDown(document, { key: 'Escape' });
       expect(button).toHaveAttribute('aria-expanded', 'false');
       expect(screen.queryByRole('link', { name: 'Turluttes' })).toBeNull();

@@ -61,11 +61,12 @@ export const ADMIN_ROUTES: PageRoute[] = [
 ];
 
 export const BOUTIQUE_ROUTES: PageRoute[] = [
-  { path: '/', heading: 'Tout pour la pêche en mer' },
+  { path: '/', heading: 'L’aventure commence ici.' },
   { path: '/categories', heading: 'Catégories' },
   { path: '/promos', heading: 'Promos' },
   { path: '/recherche', heading: 'Recherche' },
   { path: '/marque/[slug]', url: '/marque/akami', heading: 'Akami' },
+  { path: '/univers/[slug]', url: '/univers/camping', heading: 'Camping' },
   { path: '/categorie/[slug]', url: '/categorie/leurres', heading: 'Leurres' },
   {
     path: '/produit/[slug]',

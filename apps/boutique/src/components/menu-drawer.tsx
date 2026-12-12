@@ -139,7 +139,10 @@ function Universe({
         </button>
       </div>
       {open && (
-        <div id={panel} className="animate-reveal space-y-2 border-l-2 border-line pl-3">
+        <div
+          id={panel}
+          className="animate-reveal space-y-2 border-l-2 border-line pl-3"
+        >
           {universe.families.length > 0 && (
             <ul aria-label={`Familles ${universe.name}`}>
               {universe.families.map((family) => (

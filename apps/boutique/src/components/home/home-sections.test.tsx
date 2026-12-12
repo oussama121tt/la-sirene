@@ -84,7 +84,9 @@ describe('page d’accueil', () => {
       name: 'L’aventure commence ici.',
     });
     expect(banner).toHaveTextContent('PÊCHE • CAMPING • OUTDOOR');
-    expect(banner).toHaveTextContent('Équipez vos passions, vivez vos aventures.');
+    expect(banner).toHaveTextContent(
+      'Équipez vos passions, vivez vos aventures.',
+    );
     const links = within(banner).getAllByRole('link');
     expect(links).toHaveLength(1);
     expect(links[0]).toHaveTextContent('Découvrir nos produits');
@@ -148,7 +150,9 @@ describe('page d’accueil', () => {
   it('masque les réseaux sociaux sans aucun lien', () => {
     render(<HomeSections data={DATA} />);
     expect(screen.queryByText('Suivez-nous')).toBeNull();
-    expect(screen.queryByRole('list', { name: 'Nos réseaux sociaux' })).toBeNull();
+    expect(
+      screen.queryByRole('list', { name: 'Nos réseaux sociaux' }),
+    ).toBeNull();
   });
 
   it('les réseaux sociaux : liens externes sûrs, un par réseau saisi', () => {

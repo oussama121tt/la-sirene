@@ -18,7 +18,12 @@ test.describe('parcours complet sur téléphone', () => {
   }) => {
     await page.goto('/');
     await page
-      .getByRole('list', { name: 'Nos techniques' })
+      .getByRole('region', { name: 'Nos univers' })
+      .getByRole('link', { name: /^Pêche/ })
+      .click();
+    await expect(page).toHaveURL('/univers/peche');
+    await page
+      .getByRole('region', { name: 'Techniques' })
       .getByRole('link', { name: 'Egging (calamar)' })
       .click();
     await expect(page).toHaveURL('/categorie/egging-calamar');

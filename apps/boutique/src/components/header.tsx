@@ -5,12 +5,7 @@ import { cn } from '@la-sirene/ui/cn';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import {
-  Suspense,
-  useRef,
-  useSyncExternalStore,
-  type MouseEvent,
-} from 'react';
+import { Suspense, useRef, useSyncExternalStore, type MouseEvent } from 'react';
 import { trapTab } from '../lib/dialog';
 import type { MenuData } from '../lib/menu';
 import { phoneHref } from '../lib/shop';
@@ -143,7 +138,10 @@ export function Header({ menu }: { menu: MenuData | null }) {
           <Link
             prefetch={false}
             href="/panier"
-            className={cn(buttonVariants({ variant: 'ghost' }), 'hidden lg:inline-flex')}
+            className={cn(
+              buttonVariants({ variant: 'ghost' }),
+              'hidden lg:inline-flex',
+            )}
           >
             <svg
               aria-hidden="true"
