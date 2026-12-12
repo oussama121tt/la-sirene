@@ -76,12 +76,20 @@ export class ContactService {
     // l'envoi est limité ou qu'aucune adresse n'est renseignée.
     const row = await this.settings.row();
     const to = row.legalEmail ?? row.adminAlertEmail;
-    if (to) {
-      await this.email.send('message-contact', to, {
-        name: dto.name,
-        contact: dto.contact,
-        message: dto.message,
-      });
+    const sent = to
+      ? await this.email.send('message-contact', to, {
+          name: dto.name,
+          contact: dto.contact,
+          message: dto.message,
+        })
+      : null;
+    // Rien n'est parti (aucune adresse, plafond d'envoi) : on ne dit pas
+    // « envoyé » à une personne que personne ne lira.
+    if (sent?.status !== 'QUEUED') {
+      throw new HttpException(
+        'Votre message n’a pas pu être transmis. Appelez-nous, ou réessayez plus tard.',
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
     }
   }
 }

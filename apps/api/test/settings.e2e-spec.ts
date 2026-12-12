@@ -204,6 +204,13 @@ describe('Réglages de la boutique', () => {
       expect(text(await page('cgv'))).toContain('Paiement');
     });
 
+    it('l’e-mail de contact légal doit être une adresse valide', async () => {
+      await put(
+        admin,
+        valid(await stamp(), { legalEmail: 'pas-un-email' }),
+      ).expect(400);
+    });
+
     it('page inconnue : 400, jamais de lecture de fichier', async () => {
       for (const slug of ['inconnue', '..%2f..%2fetc%2fpasswd', 'CGV']) {
         await request(app.getHttpServer())

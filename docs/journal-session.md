@@ -1283,4 +1283,17 @@ Les PR #33, #34, #35 héritent de ces causes ; leur CI n'a pas été attendue.
   `/confidentialite`, `/cookies`, liens du pied de page, plan du site, test
   anti-débordement. À faire par le propriétaire : remplir les champs et faire
   relire par un juriste.
+- **Contact et anti-spam (#38, fusionnée)** : formulaire de contact (nom, e-mail
+  ou téléphone, message) → table `ContactMessage` (90 jours, IP en empreinte),
+  e-mail à `legalEmail` (sinon `adminAlertEmail`) via le worker. Anti-spam commun
+  (`common/anti-spam.ts`, `human-check.tsx`) : champ piège, délai minimum,
+  filtre de liens, limites par IP (5/h), par adresse (3/j), par jour (50),
+  sur contact, commande, inscription, avis, alerte de retour (API ; le
+  formulaire d'alerte n'est pas encore branché sur une page réelle). Les
+  réglages `SPAM_MIN_FILL_MS` et `FORM_THROTTLE_LIMIT` ne sont lus que si
+  `NODE_ENV=test`. Suivi : délai des commandes 0,8 s ; `legalEmail` validé ;
+  503 « appelez-nous » quand rien n'est parti ; rejeu d'une commande avec un
+  autre `filledIn` testé (le hash ne couvre pas les champs anti-spam).
+  À vérifier au déploiement : `TRUST_PROXY` doit compter le relais Next, sinon
+  la limite par IP est partagée par tout le site.
 - **Reste à faire** : 1.2 (parcours e2e mobile complet), M, N, chatbot.
