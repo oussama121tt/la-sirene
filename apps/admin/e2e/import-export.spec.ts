@@ -47,8 +47,9 @@ test('télécharger les exports', async () => {
       new RegExp(`^la-sirene-${file}-\\d{4}-\\d{2}-\\d{2}\\.xlsx$`),
     );
     expect((await openWorkbook(result.content)).worksheets.length).toBe(
-      // Sept familles avec des produits, et la feuille cachée.
-      file === 'catalogue' ? 8 : 1,
+      // Dix familles avec des produits (dont Camping et Plongée), et la
+      // feuille cachée.
+      file === 'catalogue' ? 11 : 1,
     );
   }
 });

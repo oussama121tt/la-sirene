@@ -57,8 +57,7 @@ test('crée un univers, le désactive, puis le supprime', async () => {
   await item.getByRole('button', { name: 'Supprimer Randonnée' }).click();
   await page
     .getByRole('dialog', { name: 'Supprimer l’univers' })
-    .getByRole('button', { name: /Supprimer/ })
-    .first()
+    .getByRole('button', { name: 'Confirmer la suppression' })
     .click();
   await expect(item).toHaveCount(0);
 });
