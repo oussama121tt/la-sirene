@@ -172,7 +172,7 @@ describe('db:demo-reset', () => {
       active.flatMap((p) => p.variants).filter((v) => v.stock === 0),
     ).toHaveLength(1);
     expect(active.map((p) => p.variants.length).sort((a, b) => a - b)).toEqual([
-      1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4,
+      1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4,
     ]);
   });
 });
