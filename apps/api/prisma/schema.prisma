@@ -100,6 +100,9 @@ enum AdminRole {
 model Category {
   id        String       @id @default(cuid())
   parentId  String?
+  // Univers (Pêche, Camping, Plongée) : posé sur les familles et techniques de
+  // premier niveau ; une sous-famille hérite de celui de son parent.
+  universeId String?
   type      CategoryType
   name      String
   slug      String       @unique
@@ -111,11 +114,13 @@ model Category {
   createdAt DateTime     @default(now()) @db.Timestamptz(3)
   updatedAt DateTime     @updatedAt @db.Timestamptz(3)
 
+  universe             Universe?             @relation(fields: [universeId], references: [id], onDelete: Restrict)
   parent               Category?             @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
   children             Category[]            @relation("CategoryTree")
   attributeDefinitions AttributeDefinition[]
   products             ProductCategory[]
 
+  @@index([universeId, position])
   @@index([type, position])
   // Sert aussi d'index sur la clé étrangère parentId.
   @@index([parentId, position])
@@ -919,4 +924,23 @@ model ContactMessage {
   @@index([createdAt])
   @@index([ipHash, createdAt])
   @@index([contactHash, createdAt])
+}
+
+// Le niveau au-dessus des familles. Pas dans l'arbre des catégories (parentId) :
+// tout ce qui lit « parentId nul = famille de premier niveau » reste vrai.
+model Universe {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  intro     String?
+  // Clé de stockage de la photo, pas une URL.
+  imageKey  String?
+  position  Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  categories Category[]
+
+  @@index([position])
 }

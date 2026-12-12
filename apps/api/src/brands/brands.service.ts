@@ -1,3 +1,4 @@
+import { publicFamily } from '../universes/visibility.js';
 import {
   BadRequestException,
   ConflictException,
@@ -69,13 +70,7 @@ export class BrandsService {
         status: 'ACTIVE',
         variants: { some: { isActive: true, price: { not: null } } },
         categories: {
-          some: {
-            category: {
-              type: 'FAMILY',
-              isActive: true,
-              OR: [{ parentId: null }, { parent: { isActive: true } }],
-            },
-          },
+          some: { category: publicFamily },
         },
       },
       _count: { _all: true },

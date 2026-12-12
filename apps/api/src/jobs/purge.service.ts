@@ -66,24 +66,31 @@ export class PurgeService {
 
   /** Fichiers d'images de plus de 24 h que plus rien ne référence. */
   async orphanImages(now = new Date()): Promise<number> {
-    const [products, categories, brands, hero, files] = await Promise.all([
-      this.prisma.productImage.findMany({ select: { storageKey: true } }),
-      this.prisma.category.findMany({
-        where: { imageKey: { not: null } },
-        select: { imageKey: true },
-      }),
-      this.prisma.brand.findMany({
-        where: { logoKey: { not: null } },
-        select: { logoKey: true },
-      }),
-      this.prisma.heroImage.findMany({ select: { imageKey: true } }),
-      this.storage.list(),
-    ]);
+    const [products, categories, brands, hero, universes, files] =
+      await Promise.all([
+        this.prisma.productImage.findMany({ select: { storageKey: true } }),
+        this.prisma.category.findMany({
+          where: { imageKey: { not: null } },
+          select: { imageKey: true },
+        }),
+        this.prisma.brand.findMany({
+          where: { logoKey: { not: null } },
+          select: { logoKey: true },
+        }),
+        this.prisma.heroImage.findMany({ select: { imageKey: true } }),
+        // Les photos d'univers sont rangées avec celles des catégories.
+        this.prisma.universe.findMany({
+          where: { imageKey: { not: null } },
+          select: { imageKey: true },
+        }),
+        this.storage.list(),
+      ]);
     const used = new Set<string>([
       ...products.map((row) => row.storageKey),
       ...hero.map((row) => row.imageKey),
       ...categories.flatMap((row) => (row.imageKey ? [row.imageKey] : [])),
       ...brands.flatMap((row) => (row.logoKey ? [row.logoKey] : [])),
+      ...universes.flatMap((row) => (row.imageKey ? [row.imageKey] : [])),
     ]);
     const limit = now.getTime() - ORPHAN_AFTER_MS;
     let removed = 0;

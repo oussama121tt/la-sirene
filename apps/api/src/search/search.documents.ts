@@ -1,3 +1,4 @@
+import { publicFamily } from '../universes/visibility.js';
 // Un document de l'index par produit visible dans la boutique.
 import type { Prisma } from '../generated/prisma/client.js';
 import type { ImagesService } from '../media/images.service.js';
@@ -36,11 +37,7 @@ const VISIBLE = {
   OR: [{ brandId: null }, { brand: { isActive: true } }],
   categories: {
     some: {
-      category: {
-        type: 'FAMILY',
-        isActive: true,
-        OR: [{ parentId: null }, { parent: { isActive: true } }],
-      },
+      category: publicFamily,
     },
   },
   variants: { some: { isActive: true, price: { not: null } } },

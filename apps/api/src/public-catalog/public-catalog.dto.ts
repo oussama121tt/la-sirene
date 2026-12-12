@@ -22,6 +22,10 @@ export class PublicProductsQuery {
   @Matches(slug, { message: 'Catégorie invalide.' })
   category?: string;
   @IsOptional()
+  @IsString()
+  @Matches(slug, { message: 'Univers invalide.' })
+  universe?: string;
+  @IsOptional()
   @Transform(({ value }) =>
     (Array.isArray(value) ? value : [value]).flatMap((entry) =>
       typeof entry === 'string' ? entry.split(',') : entry,

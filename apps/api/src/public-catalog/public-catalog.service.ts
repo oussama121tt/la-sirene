@@ -1,3 +1,8 @@
+import {
+  PUBLIC_FAMILY_SQL,
+  publicCategory,
+  publicFamily,
+} from '../universes/visibility.js';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { ImagesService } from '../media/images.service.js';
@@ -145,7 +150,7 @@ export class PublicCatalogService {
    */
   async sitemap() {
     const MAX = 50_000;
-    const [products, categories, brands] = await Promise.all([
+    const [products, categories, brands, universes] = await Promise.all([
       this.prisma.product.findMany({
         where: this.publicWhere(),
         orderBy: { slug: 'asc' },
@@ -161,10 +166,7 @@ export class PublicCatalogService {
         },
       }),
       this.prisma.category.findMany({
-        where: {
-          isActive: true,
-          OR: [{ parentId: null }, { parent: { isActive: true } }],
-        },
+        where: publicCategory,
         orderBy: { slug: 'asc' },
         take: MAX,
         select: { slug: true, updatedAt: true },
@@ -173,6 +175,11 @@ export class PublicCatalogService {
         where: { isActive: true },
         orderBy: { slug: 'asc' },
         take: MAX,
+        select: { slug: true, updatedAt: true },
+      }),
+      this.prisma.universe.findMany({
+        where: { isActive: true },
+        orderBy: { slug: 'asc' },
         select: { slug: true, updatedAt: true },
       }),
     ]);
@@ -188,6 +195,7 @@ export class PublicCatalogService {
       })),
       categories,
       brands,
+      universes,
     };
   }
 
@@ -294,29 +302,28 @@ export class PublicCatalogService {
       status: 'ACTIVE',
       variants: { some: { isActive: true, price: { not: null } } },
       OR: [{ brandId: null }, { brand: { isActive: true } }],
-      categories: {
-        some: {
-          category: {
-            isActive: true,
-            type: 'FAMILY',
-            OR: [{ parentId: null }, { parent: { isActive: true } }],
-          },
-        },
-      },
+      categories: { some: { category: publicFamily } },
     };
   }
 
   async category(slug: string) {
     const category = await this.prisma.category.findFirst({
-      where: { slug, isActive: true },
+      where: { slug, ...publicCategory },
       select: {
+        universe: { select: { name: true, slug: true } },
         type: true,
         name: true,
         slug: true,
         intro: true,
         imageKey: true,
         parent: {
-          select: { type: true, name: true, slug: true, isActive: true },
+          select: {
+            type: true,
+            name: true,
+            slug: true,
+            isActive: true,
+            universe: { select: { name: true, slug: true } },
+          },
         },
         children: {
           where: { isActive: true },
@@ -360,6 +367,8 @@ export class PublicCatalogService {
       image: category.imageKey
         ? this.images.publicUrls(category.imageKey)
         : null,
+      // Univers de la famille (celui du parent pour une sous-famille).
+      universe: category.universe ?? category.parent?.universe ?? null,
       breadcrumbs: category.parent?.isActive
         ? [
             { name: category.parent.name, slug: category.parent.slug },
@@ -381,13 +390,24 @@ export class PublicCatalogService {
     const clauses: Prisma.Sql[] = [
       Prisma.sql`p.status = 'ACTIVE'`,
       Prisma.sql`EXISTS (SELECT 1 FROM "ProductVariant" v WHERE v."productId" = p.id AND v."isActive" AND v.price IS NOT NULL)`,
-      Prisma.sql`EXISTS (SELECT 1 FROM "ProductCategory" pc JOIN "Category" f ON f.id = pc."categoryId" WHERE pc."productId" = p.id AND f.type = 'FAMILY' AND f."isActive" AND (f."parentId" IS NULL OR EXISTS (SELECT 1 FROM "Category" parent WHERE parent.id = f."parentId" AND parent."isActive")))`,
+      Prisma.sql`EXISTS (SELECT 1 FROM "ProductCategory" pc JOIN "Category" f ON f.id = pc."categoryId" WHERE pc."productId" = p.id AND ${Prisma.raw(PUBLIC_FAMILY_SQL('f'))})`,
       Prisma.sql`(p."brandId" IS NULL OR EXISTS (SELECT 1 FROM "Brand" b WHERE b.id = p."brandId" AND b."isActive"))`,
     ];
     if (query.brand?.length)
       clauses.push(
         Prisma.sql`EXISTS (SELECT 1 FROM "Brand" b WHERE b.id = p."brandId" AND b."isActive" AND b.slug = ANY(${query.brand}::text[]))`,
       );
+    if (query.universe) {
+      const universe = await this.prisma.universe.findFirst({
+        where: { slug: query.universe, isActive: true },
+        select: { id: true },
+      });
+      if (!universe) throw new NotFoundException('Univers introuvable.');
+      // Familles de premier niveau de l'univers, ou sous-familles de celles-ci.
+      clauses.push(
+        Prisma.sql`EXISTS (SELECT 1 FROM "ProductCategory" pc JOIN "Category" c ON c.id = pc."categoryId" LEFT JOIN "Category" par ON par.id = c."parentId" WHERE pc."productId" = p.id AND c.type = 'FAMILY' AND (c."universeId" = ${universe.id} OR par."universeId" = ${universe.id}))`,
+      );
+    }
     if (query.category) {
       const category = await this.prisma.category.findFirst({
         where: { slug: query.category, isActive: true },

@@ -1,3 +1,4 @@
+import { PECHE_ID, publicFamily } from '../universes/visibility.js';
 import {
   BadRequestException,
   ConflictException,
@@ -50,6 +51,7 @@ function withPrefix(error: unknown, prefix: string) {
 
 export interface AdminCategory {
   id: string;
+  universeId: string | null;
   type: CategoryType;
   parentId: string | null;
   name: string;
@@ -85,8 +87,18 @@ function fieldError(field: string, message: string) {
 }
 
 function snapshot(category: Category) {
-  const { type, parentId, name, slug, intro, position, isActive } = category;
-  return { type, parentId, name, slug, intro, position, isActive };
+  const { type, parentId, universeId, name, slug, intro, position, isActive } =
+    category;
+  return {
+    type,
+    parentId,
+    universeId,
+    name,
+    slug,
+    intro,
+    position,
+    isActive,
+  };
 }
 
 @Injectable()
@@ -140,6 +152,7 @@ export class CategoriesService {
       id: row.id,
       type: row.type,
       parentId: row.parentId,
+      universeId: row.universeId,
       name: row.name,
       slug: row.slug,
       intro: row.intro,
@@ -174,6 +187,7 @@ export class CategoriesService {
         intro: true,
         imageKey: true,
         parentId: true,
+        universe: { select: { isActive: true } },
         _count: {
           select: {
             products: {
@@ -181,18 +195,7 @@ export class CategoriesService {
                 product: {
                   status: 'ACTIVE',
                   OR: [{ brandId: null }, { brand: { isActive: true } }],
-                  categories: {
-                    some: {
-                      category: {
-                        type: 'FAMILY',
-                        isActive: true,
-                        OR: [
-                          { parentId: null },
-                          { parent: { isActive: true } },
-                        ],
-                      },
-                    },
-                  },
+                  categories: { some: { category: publicFamily } },
                   variants: { some: { isActive: true, price: { not: null } } },
                 },
               },
@@ -225,7 +228,13 @@ export class CategoriesService {
       // Les enfants d'une catégorie désactivée ne sont jamais atteints.
       children: rows.filter((child) => child.parentId === row.id).map(view),
     });
-    return rows.filter((row) => row.parentId === null).map(view);
+    // Une catégorie d'un univers inactif n'est pas publique.
+    return rows
+      .filter(
+        (row) =>
+          row.parentId === null && (!row.universe || row.universe.isActive),
+      )
+      .map(view);
   }
 
   create(dto: CreateCategoryDto, actor: Actor) {
@@ -247,6 +256,13 @@ export class CategoriesService {
           name: dto.name,
           type: dto.type,
           parentId,
+          universeId: await this.resolveUniverse(
+            tx,
+            dto.type,
+            parentId,
+            dto.universeId,
+            null,
+          ),
           slug: await this.resolveSlug(tx, dto.name, dto.slug),
           intro: dto.intro || null,
           isActive: dto.isActive ?? true,
@@ -307,6 +323,16 @@ export class CategoriesService {
           name,
           type,
           parentId,
+          universeId:
+            moved || dto.universeId !== undefined
+              ? await this.resolveUniverse(
+                  tx,
+                  type,
+                  parentId,
+                  dto.universeId,
+                  before.universeId,
+                )
+              : undefined,
           // Renommer ne change pas l'adresse : le slug reste, sauf demande.
           slug:
             dto.slug === undefined || dto.slug === before.slug
@@ -491,6 +517,45 @@ export class CategoriesService {
         ),
       );
     }
+  }
+
+  /**
+   * L'univers d'une catégorie de premier niveau : Pêche pour une technique,
+   * celui choisi (Pêche par défaut) pour une famille. Une sous-catégorie n'en
+   * a pas : elle suit son parent.
+   */
+  private async resolveUniverse(
+    tx: Tx,
+    type: CategoryType,
+    parentId: string | null,
+    requested: string | null | undefined,
+    current: string | null,
+  ): Promise<string | null> {
+    if (parentId !== null) return null;
+    if (type === 'TECHNIQUE') {
+      if (requested && requested !== PECHE_ID) {
+        throw new BadRequestException(
+          fieldError(
+            'universeId',
+            'Les techniques appartiennent à l’univers Pêche.',
+          ),
+        );
+      }
+    }
+    const wanted =
+      type === 'TECHNIQUE' ? PECHE_ID : (requested ?? current ?? PECHE_ID);
+    if (wanted === PECHE_ID) {
+      await tx.universe.upsert({
+        where: { id: PECHE_ID },
+        update: {},
+        create: { id: PECHE_ID, name: 'Pêche', slug: 'peche' },
+      });
+    } else if (!(await tx.universe.findUnique({ where: { id: wanted } }))) {
+      throw new BadRequestException(
+        fieldError('universeId', 'Univers introuvable.'),
+      );
+    }
+    return wanted;
   }
 
   private async checkParent(

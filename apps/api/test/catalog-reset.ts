@@ -18,4 +18,14 @@ export async function resetCatalog(prisma: PrismaClient) {
   // Les enfants d'abord.
   await prisma.category.deleteMany({ where: { parentId: { not: null } } });
   await prisma.category.deleteMany();
+  // Pêche existe toujours (voir la migration des univers).
+  await prisma.universe.deleteMany({
+    where: { id: { not: 'universe-peche' } },
+  });
+  await prisma.universe
+    .update({
+      where: { id: 'universe-peche' },
+      data: { isActive: true, name: 'Pêche', slug: 'peche', imageKey: null },
+    })
+    .catch(() => undefined);
 }

@@ -43,6 +43,12 @@ class CategoryFields {
   @MaxLength(40, { message: 'Catégorie parente invalide.' })
   parentId?: string | null;
 
+  /** Univers d'une famille de premier niveau (Pêche par défaut). */
+  @ValidateIf(filled)
+  @IsString({ message: 'Univers invalide.' })
+  @MaxLength(40, { message: 'Univers invalide.' })
+  universeId?: string | null;
+
   @ValidateIf(filled)
   @Transform(trim)
   @IsString({ message: 'Introduction invalide.' })
