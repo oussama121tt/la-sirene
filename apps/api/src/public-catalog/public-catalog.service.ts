@@ -497,7 +497,9 @@ export class PublicCatalogService {
                 name: true,
                 slug: true,
                 isActive: true,
-                universe: { select: { name: true, slug: true, isActive: true } },
+                universe: {
+                  select: { name: true, slug: true, isActive: true },
+                },
                 parent: {
                   select: {
                     name: true,
