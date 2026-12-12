@@ -1,3 +1,4 @@
+import { HumanCheckDto } from '../common/anti-spam.js';
 import { Transform } from 'class-transformer';
 import { IsEmail, MaxLength } from 'class-validator';
 
@@ -11,7 +12,7 @@ const plain = ({ value }: { value: unknown }) =>
         .trim()
     : value;
 
-export class CreateRestockAlertDto {
+export class CreateRestockAlertDto extends HumanCheckDto {
   @Transform(({ value }: { value: unknown }) => {
     const text = plain({ value });
     return typeof text === 'string' ? text.toLowerCase() : text;

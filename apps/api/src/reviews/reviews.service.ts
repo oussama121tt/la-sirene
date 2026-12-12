@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { CreateReviewDto, UpdateReviewDto } from './reviews.dto.js';
+import { assertHuman } from '../common/anti-spam.js';
 import { recomputeReviewAggregate } from './review-summary.js';
 import { CacheInvalidationService } from '../cache-invalidation/cache-invalidation.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -79,6 +80,7 @@ export class ReviewsService {
   }
 
   async create(customerId: string, dto: CreateReviewDto) {
+    assertHuman(dto, 3000, 'Avis invalide.');
     const product = await this.prisma.product.findUnique({
       where: { id: dto.productId },
       select: { id: true },

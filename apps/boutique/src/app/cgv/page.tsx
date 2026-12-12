@@ -5,7 +5,8 @@ import { pageMetadata } from '../../lib/seo';
 
 export const metadata: Metadata = pageMetadata({
   title: 'Conditions générales de vente',
-  description: 'Commande, livraison, paiement à la livraison, retours et garanties chez La Sirène.',
+  description:
+    'Commande, livraison, paiement à la livraison, retours et garanties chez La Sirène.',
   path: '/cgv',
 });
 

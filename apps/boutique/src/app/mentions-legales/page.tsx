@@ -5,7 +5,8 @@ import { pageMetadata } from '../../lib/seo';
 
 export const metadata: Metadata = pageMetadata({
   title: 'Mentions légales',
-  description: 'Éditeur, hébergeur et propriété intellectuelle du site La Sirène.',
+  description:
+    'Éditeur, hébergeur et propriété intellectuelle du site La Sirène.',
   path: '/mentions-legales',
 });
 

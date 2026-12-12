@@ -5,7 +5,8 @@ import { pageMetadata } from '../../lib/seo';
 
 export const metadata: Metadata = pageMetadata({
   title: 'Politique de confidentialité',
-  description: 'Données collectées par La Sirène, durées de conservation et droits des clients.',
+  description:
+    'Données collectées par La Sirène, durées de conservation et droits des clients.',
   path: '/confidentialite',
 });
 

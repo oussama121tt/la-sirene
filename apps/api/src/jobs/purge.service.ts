@@ -8,6 +8,7 @@ const DAY_MS = 24 * 60 * 60_000;
 /** Un fichier récent peut être en cours d'enregistrement : on attend un jour. */
 export const ORPHAN_AFTER_MS = DAY_MS;
 export const IDEMPOTENCY_KEEP_MS = 30 * DAY_MS;
+export const CONTACT_KEEP_MS = 90 * DAY_MS;
 const SESSION_GRACE_MS = DAY_MS;
 const REVOKED_KEEP_MS = 7 * DAY_MS;
 
@@ -43,6 +44,14 @@ export class PurgeService {
       where: {
         createdAt: { lt: new Date(now.getTime() - IDEMPOTENCY_KEEP_MS) },
       },
+    });
+    return count;
+  }
+
+  /** Messages du formulaire de contact de plus de 90 jours. */
+  async contactMessages(now = new Date()): Promise<number> {
+    const { count } = await this.prisma.contactMessage.deleteMany({
+      where: { createdAt: { lt: new Date(now.getTime() - CONTACT_KEEP_MS) } },
     });
     return count;
   }

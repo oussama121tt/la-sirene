@@ -20,6 +20,7 @@ import {
   ValidateBy,
   ValidateNested,
 } from 'class-validator';
+import { HumanCheckDto } from '../common/anti-spam.js';
 import { normalizeTunisianPhone } from '../common/phone.js';
 import { GOVERNORATES } from '../settings/governorates.js';
 
@@ -87,7 +88,7 @@ export class DeliveryAddressDto {
   note?: string;
 }
 
-export class CreateOrderDto {
+export class CreateOrderDto extends HumanCheckDto {
   // L'idempotence vient de l'en-tête Idempotency-Key (voir orders.controller.ts),
   // comme pour /api/stock/* : jamais un champ du corps.
   @IsArray()
@@ -104,13 +105,6 @@ export class CreateOrderDto {
   @ValidateNested()
   @Type(() => DeliveryAddressDto)
   delivery!: DeliveryAddressDto;
-
-  // Honeypot anti-abus : champ invisible pour une personne, que seul un
-  // robot remplit. Toujours vide dans un envoi légitime.
-  @IsOptional()
-  @IsString()
-  @MaxLength(200)
-  website?: string;
 
   @IsOptional()
   @Transform(({ value }: { value: unknown }) => {

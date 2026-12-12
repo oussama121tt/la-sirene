@@ -4,7 +4,7 @@ Modèle à faire relire par un juriste avant publication.
 
 ### Éditeur du site
 
-Le site La Sirène, boutique en ligne de matériel de pêche, est édité par :
+Le site La Sirène, boutique en ligne de matériel de pêche, de camping et de plongée, est édité par :
 
 - Nom commercial : La Sirène
 - Raison sociale : [Raison sociale]

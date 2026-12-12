@@ -42,7 +42,8 @@ describe('ReviewForm', () => {
       rating: 4,
       title: 'Très bon produit',
       body: 'Solide et bien fini, je recommande.',
-    });
+    },
+    { website: '', filledIn: expect.any(Number) });
   });
 
   it('affiche l’erreur du serveur', async () => {

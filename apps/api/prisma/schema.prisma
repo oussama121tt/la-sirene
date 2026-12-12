@@ -904,3 +904,19 @@ model ShopSettings {
   cookiesText String?
   updatedAt           DateTime @updatedAt @db.Timestamptz(3)
 }
+
+// Messages du formulaire de contact : gardés 90 jours (voir la politique de
+// confidentialité), puis purgés. L'IP n'est gardée que sous forme d'empreinte.
+model ContactMessage {
+  id          String   @id @default(cuid())
+  name        String
+  contact     String
+  contactHash String
+  message     String
+  ipHash      String?
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@index([ipHash, createdAt])
+  @@index([contactHash, createdAt])
+}

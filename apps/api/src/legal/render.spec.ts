@@ -130,9 +130,9 @@ describe('textes par défaut', () => {
     },
   );
 
-  it('ne contiennent plus rien qui ne correspond pas au site', () => {
+  it('ne mentionnent rien que le site ne fait pas', () => {
     const all = Object.values(DEFAULT_TEXTS).join('\n');
-    expect(all).not.toMatch(/camping|plongée|SMS d|formulaire de contact/i);
+    expect(all).not.toMatch(/WhatsApp|SMS d|Modèle à faire/i);
     expect(all).not.toMatch(/Modèle à faire relire/);
   });
 

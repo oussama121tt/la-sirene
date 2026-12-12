@@ -4,6 +4,7 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { assertHuman } from '../common/anti-spam.js';
 import { randomBytes } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { sha256 } from '../auth/crypto.js';
@@ -56,6 +57,7 @@ export class CustomerAuthService {
    * titulaire au lieu de créer un deuxième compte.
    */
   async register(dto: RegisterDto, loginUrl: string): Promise<void> {
+    assertHuman(dto, 3000, 'Inscription invalide.');
     if (dto.password !== dto.confirmPassword) {
       throw new BadRequestException(
         'Les deux mots de passe ne correspondent pas.',

@@ -1,3 +1,4 @@
+import { HumanCheckDto } from '../common/anti-spam.js';
 import { Transform } from 'class-transformer';
 import {
   IsIn,
@@ -14,7 +15,7 @@ const trim = ({ value }: { value: unknown }) =>
 const number = ({ value }: { value: unknown }) =>
   typeof value === 'string' && /^\d{1,6}$/.test(value) ? Number(value) : value;
 
-export class CreateReviewDto {
+export class CreateReviewDto extends HumanCheckDto {
   @IsString()
   productId: string;
 

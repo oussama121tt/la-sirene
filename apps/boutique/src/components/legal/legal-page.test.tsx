@@ -30,7 +30,9 @@ describe('LegalPage', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Cookies – La Sirène' }),
     ).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 2, name: 'Les éléments' })).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Les éléments' }),
+    ).toBeTruthy();
     expect(screen.getAllByRole('listitem').length).toBeGreaterThanOrEqual(3);
     expect(screen.getByText('gras').tagName).toBe('STRONG');
     const card = screen.getByText('panier').closest('li') as HTMLElement;

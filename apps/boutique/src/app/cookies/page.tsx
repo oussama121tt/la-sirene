@@ -5,7 +5,8 @@ import { pageMetadata } from '../../lib/seo';
 
 export const metadata: Metadata = pageMetadata({
   title: 'Cookies et stockage',
-  description: 'Cookies et stockage du navigateur utilisés par La Sirène : uniquement ce qui est nécessaire.',
+  description:
+    'Cookies et stockage du navigateur utilisés par La Sirène : uniquement ce qui est nécessaire.',
   path: '/cookies',
 });
 

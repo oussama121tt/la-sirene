@@ -73,6 +73,8 @@ export const createReview = (body: {
   rating: number;
   title?: string;
   body: string;
+  website?: string;
+  filledIn?: number;
 }) => call<MyReview>('/reviews', { method: 'POST', body });
 
 export const updateReview = (

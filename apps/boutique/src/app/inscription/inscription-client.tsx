@@ -1,5 +1,6 @@
 'use client';
 
+import type { HumanFields } from '../../components/human-check';
 import { useState } from 'react';
 import Link from 'next/link';
 import { RegisterForm, type RegisterValues } from '../../components/compte/RegisterForm';
@@ -18,8 +19,8 @@ export function InscriptionClient({ initialEmail }: InscriptionClientProps) {
   const [step, setStep] = useState<'formulaire' | 'code' | 'fait'>('formulaire');
   const [email, setEmail] = useState('');
 
-  async function handleRegister(values: RegisterValues) {
-    const result = await register(values);
+  async function handleRegister(values: RegisterValues, human?: HumanFields) {
+    const result = await register({ ...values, ...human });
     if (!result.ok) {
       return { ok: false as const, message: result.message };
     }

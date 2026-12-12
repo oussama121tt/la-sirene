@@ -12,6 +12,9 @@ export interface PlaceOrderInput {
   delivery: DeliveryAddress;
   email?: string;
   couponCode?: string;
+  /** Anti-spam : champ piège et temps passé (voir human-check.tsx). */
+  website?: string;
+  filledIn?: number;
 }
 
 export interface OrderPlaced {

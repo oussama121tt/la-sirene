@@ -18,6 +18,7 @@ La Sirène collecte les données suivantes :
 - **Commande** : nom, téléphone, adresse de livraison (gouvernorat, ville, adresse), note éventuelle pour le livreur et, si le client le souhaite, adresse e-mail.
 - **Compte client (facultatif)** : nom, adresse e-mail (confirmée par un code envoyé par e-mail), téléphone si le client le donne, mot de passe, adresses de livraison et liste d'envies. Le mot de passe n'est jamais conservé en clair : seule son empreinte l'est.
 - **Connexion au compte** : date de la dernière connexion et, pour chaque session, l'adresse IP et le type de navigateur, pour la sécurité du compte.
+- **Formulaire de contact** : nom, adresse e-mail ou téléphone, message, et une empreinte de l'adresse IP (pas l'adresse elle-même) utilisée seulement pour limiter les envois abusifs.
 - **Avis** : note, titre et texte de l'avis, rattachés au compte du client. Seul un client connecté peut déposer un avis.
 
 Les communications se font par téléphone pour la confirmation et la livraison, et par e-mail transactionnel lorsque le client a donné son adresse. La Sirène n'envoie pas de SMS. Le journal des e-mails envoyés ne garde pas l'adresse complète du destinataire.
@@ -28,9 +29,10 @@ Les données sont utilisées pour :
 
 - préparer, confirmer et livrer les commandes ;
 - gérer le compte client, les adresses et la liste d'envies ;
+- répondre aux messages envoyés par le formulaire de contact ;
 - publier et modérer les avis ;
 - envoyer les e-mails transactionnels liés à la commande et au compte ;
-- protéger le site contre les abus (limitation du nombre de demandes, commandes en double).
+- protéger le site contre les abus (limitation du nombre de demandes, champs pièges, commandes en double).
 
 ### Base légale
 
@@ -45,6 +47,7 @@ Les traitements reposent sur :
 
 - Commandes : [Durée commandes].
 - Compte client : [Durée comptes], ou jusqu'à la suppression du compte.
+- Messages du formulaire de contact : 90 jours.
 - Avis : [Durée avis].
 - Sessions de connexion au compte : 30 jours au plus.
 - Éléments conservés dans le navigateur : voir la page Cookies.
