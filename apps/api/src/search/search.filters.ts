@@ -69,6 +69,7 @@ const among = (field: string, values: string[]) =>
   `${field} IN [${values.map(quote).join(', ')}]`;
 
 export type TermKind =
+  | 'universe'
   | 'brand'
   | 'category'
   | 'technique'
@@ -144,6 +145,12 @@ function attributeFilter(scope: Scope, key: string, raw: string[]): string {
 
 export function buildTerms({ params, attributes }: Query, scope: Scope) {
   const terms: Term[] = [];
+  if (params.universe?.length) {
+    terms.push({
+      kind: 'universe',
+      filter: among('universe.slug', params.universe),
+    });
+  }
   if (params.brand?.length) {
     // Marque inconnue ou inactive : aucun résultat, comme /api/products.
     terms.push({ kind: 'brand', filter: among('brand.slug', params.brand) });

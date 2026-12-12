@@ -6,6 +6,7 @@ import { resetCatalog } from './catalog-reset.js';
 
 /** Dans l'ordre des clés étrangères. */
 const TABLES = [
+  'Universe',
   'Brand',
   'Category',
   'AttributeDefinition',
@@ -37,6 +38,8 @@ export async function snapshotCatalog(prisma: PrismaClient) {
       await prisma.auditLog.deleteMany();
       await prisma.adminNotification.deleteMany();
       await prisma.stockOperation.deleteMany();
+      // resetCatalog garde Pêche : la copie la rapporte avec les autres.
+      await prisma.universe.deleteMany();
       for (const table of TABLES) {
         await prisma.$executeRawUnsafe(
           `INSERT INTO public."${table}" SELECT * FROM ${schema}."${table}"`,

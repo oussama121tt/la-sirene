@@ -148,6 +148,7 @@ const ALLOWED_KEYS: Record<string, Set<string>> = {
   seo: new Set(['title', 'description']),
   search: new Set(['items', 'total', 'page', 'limit', 'facets']),
   facets: new Set([
+    'universes',
     'brands',
     'techniques',
     'subfamilies',
@@ -177,6 +178,7 @@ const NESTED_BY_KIND: Record<string, Record<string, string>> = {
   home: { hero: 'imageUrls' },
   search: { items: 'card', facets: 'facets' },
   facets: {
+    universes: 'facetEntry',
     brands: 'facetEntry',
     techniques: 'facetEntry',
     subfamilies: 'facetEntry',

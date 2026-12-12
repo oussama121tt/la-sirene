@@ -431,4 +431,55 @@ describe('Recherche publique', () => {
       await limited.close();
     }
   });
+
+  it('filtre et propose les univers ; un univers inactif disparaît de l’index', async () => {
+    const prisma = app.get(PrismaService);
+    const index = app.get(SearchIndexService);
+    const universe = await prisma.universe.create({
+      data: { name: 'Plongée', slug: 'plongee' },
+    });
+    const family = await prisma.category.create({
+      data: {
+        name: 'Masques et tubas',
+        slug: 'masques-et-tubas',
+        type: 'FAMILY',
+        universeId: universe.id,
+      },
+    });
+    await prisma.product.create({
+      data: {
+        name: 'Masque Abyss',
+        slug: 'masque-abyss',
+        status: 'ACTIVE',
+        categories: { create: { categoryId: family.id } },
+        variants: {
+          create: {
+            sku: 'MASQ-1',
+            label: 'Noir',
+            price: '59.000',
+            stock: 4,
+            isActive: true,
+          },
+        },
+      },
+    });
+    await index.reindex();
+
+    await same({ universe: 'plongee' }, ['masque-abyss']);
+    const { body } = await get({ q: 'masque' }).expect(200);
+    assertPublicShape(body, 'search');
+    expect(body.facets.universes).toEqual([
+      { slug: 'plongee', name: 'Plongée', count: 1 },
+    ]);
+    // Les produits sans univers (anciens) restent trouvables, sans facette.
+    await same({ universe: 'inconnu' }, []);
+
+    await prisma.universe.update({
+      where: { id: universe.id },
+      data: { isActive: false },
+    });
+    await index.reindex();
+    await same({ universe: 'plongee' }, []);
+    expect(await found({ q: 'masque' })).toEqual([]);
+  });
 });

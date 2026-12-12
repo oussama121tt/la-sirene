@@ -28,6 +28,7 @@ describe('Seed (intégration)', () => {
     movements: await prisma.stockMovement.count(),
     images: await prisma.productImage.count(),
     attributes: await prisma.attributeDefinition.count(),
+    universes: await prisma.universe.count(),
   });
 
   it('relancé deux fois, ne crée aucun doublon', async () => {
@@ -37,15 +38,38 @@ describe('Seed (intégration)', () => {
 
     expect(await counts()).toEqual(first);
     expect(first).toEqual({
-      categories: 14,
+      categories: 25,
       brands: 4,
       products: 0,
       links: 0,
       variants: 0,
       movements: 0,
       images: 0,
-      attributes: 28,
+      attributes: 59,
+      universes: 3,
     });
+    // Chaque famille est dans exactement un univers ; les techniques dans Pêche.
+    const roots = await prisma.category.findMany({
+      where: { parentId: null },
+      include: { universe: true },
+    });
+    expect(roots.every((c) => c.universe)).toBe(true);
+    expect(
+      roots
+        .filter((c) => c.type === 'TECHNIQUE')
+        .every((c) => c.universe!.slug === 'peche'),
+    ).toBe(true);
+    const names = (slug: string) =>
+      roots
+        .filter((c) => c.universe!.slug === slug && c.type === 'FAMILY')
+        .map((c) => c.name);
+    expect(names('camping')).toHaveLength(6);
+    expect(names('plongee')).toEqual(
+      expect.arrayContaining(['Palmes', 'Chasse sous-marine']),
+    );
+    expect(names('peche')).toEqual(
+      expect.arrayContaining(['Cannes', 'Bagagerie']),
+    );
   });
 
   it('ne modifie jamais une catégorie existante', async () => {
@@ -74,7 +98,7 @@ describe('Seed (intégration)', () => {
       isActive: false,
       intro: 'Texte saisi',
     });
-    expect(await prisma.category.count()).toBe(14);
+    expect(await prisma.category.count()).toBe(25);
     await resetCatalog(prisma);
     await seed(prisma);
   });
@@ -103,7 +127,7 @@ describe('Seed (intégration)', () => {
       await prisma.brand.findUniqueOrThrow({ where: { id: brand.id } }),
     ).toMatchObject({ name: 'Akami Tunisie', isActive: false });
     expect(await prisma.brand.count()).toBe(4);
-    expect(await prisma.attributeDefinition.count()).toBe(28);
+    expect(await prisma.attributeDefinition.count()).toBe(59);
     expect(
       (
         await prisma.attributeDefinition.findUniqueOrThrow({
@@ -137,7 +161,14 @@ describe('Seed (intégration)', () => {
   it('respecte l’ordre demandé', async () => {
     for (const [type, names] of Object.entries(CATEGORY_NAMES)) {
       const rows = await prisma.category.findMany({
-        where: { type: type as 'TECHNIQUE' | 'FAMILY' },
+        where: {
+          type: type as 'TECHNIQUE' | 'FAMILY',
+          // Camping et Plongée ont leur propre ordre.
+          OR: [
+            { universe: { slug: 'peche' } },
+            { parent: { universe: { slug: 'peche' } } },
+          ],
+        },
         orderBy: { position: 'asc' },
       });
       expect(rows.map((row) => row.name)).toEqual(names);
@@ -208,7 +239,7 @@ describe('Seed (intégration)', () => {
     expect(await prisma.product.count()).toBe(0);
     expect(await prisma.productImage.count()).toBe(0);
     const categories = await prisma.category.findMany();
-    expect(categories).toHaveLength(14);
+    expect(categories).toHaveLength(25);
     expect(categories.every((category) => category.imageKey === null)).toBe(
       true,
     );

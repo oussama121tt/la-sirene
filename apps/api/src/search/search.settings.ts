@@ -36,6 +36,7 @@ export function indexSettings(attributeKeys: string[]) {
       'shortDescription',
     ],
     filterableAttributes: [
+      'universe.slug',
       'brand.slug',
       'family.slug',
       'techniques.slug',
