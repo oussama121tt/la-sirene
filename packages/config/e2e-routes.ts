@@ -19,6 +19,7 @@ export const ADMIN_ROUTES: PageRoute[] = [
   { path: '/tableau-de-bord', heading: 'Bonjour', auth: true },
   { path: '/categories', heading: 'Catégories', auth: true },
   { path: '/compte/mot-de-passe', heading: 'mot de passe', auth: true },
+  { path: '/univers', heading: 'Univers', auth: true },
   { path: '/marques', heading: 'Marques', auth: true },
   {
     path: '/categories/[id]/caracteristiques',
@@ -60,11 +61,13 @@ export const ADMIN_ROUTES: PageRoute[] = [
 ];
 
 export const BOUTIQUE_ROUTES: PageRoute[] = [
-  { path: '/', heading: 'Tout pour la pêche en mer' },
+  { path: '/', heading: "L'aventure commence ici." },
   { path: '/categories', heading: 'Catégories' },
+  { path: '/produits', heading: 'Tous nos produits' },
   { path: '/promos', heading: 'Promos' },
   { path: '/recherche', heading: 'Recherche' },
   { path: '/marque/[slug]', url: '/marque/akami', heading: 'Akami' },
+  { path: '/univers/[slug]', url: '/univers/camping', heading: 'Camping' },
   { path: '/categorie/[slug]', url: '/categorie/leurres', heading: 'Leurres' },
   {
     path: '/produit/[slug]',

@@ -7,6 +7,7 @@ import {
 } from '../src/generated/prisma/client.js';
 import { toKey, uniqueKey } from '../src/attributes/attribute-types.js';
 import { slugify } from '../src/categories/slugify.js';
+import { PECHE_ID } from '../src/universes/visibility.js';
 import { BRANDS, FAMILY_ATTRIBUTES } from './catalog-data.js';
 
 /** Dans l'ordre d'affichage. */
@@ -30,6 +31,33 @@ export const CATEGORY_NAMES = {
     'Bagagerie',
   ],
 };
+/** Univers et familles de premier niveau de Camping et de Plongée (Pêche : ci-dessus). */
+export const UNIVERSES = [
+  { id: PECHE_ID, name: 'Pêche', slug: 'peche' },
+  {
+    name: 'Camping',
+    slug: 'camping',
+    families: [
+      'Tentes',
+      'Couchage',
+      'Mobilier',
+      'Cuisine et glacières',
+      'Éclairage',
+      'Accessoires de camping',
+    ],
+  },
+  {
+    name: 'Plongée',
+    slug: 'plongee',
+    families: [
+      'Masques et tubas',
+      'Palmes',
+      'Combinaisons',
+      'Chasse sous-marine',
+      'Accessoires de plongée',
+    ],
+  },
+] as { id?: string; name: string; slug: string; families?: string[] }[];
 const LEURRES_CHILDREN = ['leurres-de-spinning', 'jigs', 'turluttes'];
 
 async function seedAttributes(prisma: PrismaClient) {
@@ -72,6 +100,24 @@ async function seedAttributes(prisma: PrismaClient) {
  * faits dans l'admin sont conservés.
  */
 export async function seed(prisma: PrismaClient) {
+  // Les univers d'abord : les familles s'y rattachent.
+  const universeIds = new Map<string, string>();
+  for (const [position, universe] of UNIVERSES.entries()) {
+    const existing = await prisma.universe.findFirst({
+      where: { OR: [{ slug: universe.slug }, { id: universe.id ?? '' }] },
+    });
+    const row =
+      existing ??
+      (await prisma.universe.create({
+        data: {
+          ...(universe.id ? { id: universe.id } : {}),
+          name: universe.name,
+          slug: universe.slug,
+          position,
+        },
+      }));
+    universeIds.set(universe.slug, row.id);
+  }
   for (const [type, names] of Object.entries(CATEGORY_NAMES)) {
     for (const [position, name] of names.entries()) {
       const slug = slugify(name);
@@ -82,7 +128,12 @@ export async function seed(prisma: PrismaClient) {
       const parent = parentSlug
         ? await prisma.category.findUnique({ where: { slug: parentSlug } })
         : null;
-      const data = { name, type: type as CategoryType, position };
+      const data = {
+        name,
+        type: type as CategoryType,
+        position,
+        universeId: parentSlug ? null : (universeIds.get('peche') ?? null),
+      };
       // Présente par son slug, ou par son nom au premier niveau.
       const existing = await prisma.category.findFirst({
         where: {
@@ -95,6 +146,27 @@ export async function seed(prisma: PrismaClient) {
       if (!existing) {
         await prisma.category.create({
           data: { ...data, slug, parentId: parent?.id ?? null },
+        });
+      }
+    }
+  }
+
+  // Camping et Plongée : leurs familles, créées seulement si elles manquent.
+  for (const universe of UNIVERSES) {
+    for (const [position, name] of (universe.families ?? []).entries()) {
+      const slug = slugify(name);
+      const existing = await prisma.category.findFirst({
+        where: { OR: [{ slug }, { name, type: 'FAMILY', parentId: null }] },
+      });
+      if (!existing) {
+        await prisma.category.create({
+          data: {
+            name,
+            slug,
+            type: 'FAMILY',
+            position,
+            universeId: universeIds.get(universe.slug) ?? null,
+          },
         });
       }
     }

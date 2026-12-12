@@ -53,8 +53,12 @@ export async function buildFacets(
     subfamilyFilters.push(categoryFilter(scope, selected));
   }
 
-  const [brand, technique, subfamily, price, ...attributes] = await Promise.all(
-    [
+  const [universe, brand, technique, subfamily, price, ...attributes] =
+    await Promise.all([
+      ask(
+        without((term) => term.kind === 'universe'),
+        ['universe.slug'],
+      ),
       ask(
         without((term) => term.kind === 'brand'),
         ['brand.slug'],
@@ -78,9 +82,13 @@ export async function buildFacets(
           [`attr_${key}`],
         ),
       ),
-    ],
-  );
+    ]);
 
+  const universes = await prisma.universe.findMany({
+    where: { isActive: true },
+    orderBy: [{ position: 'asc' }, { name: 'asc' }],
+    select: { name: true, slug: true },
+  });
   const brands = await prisma.brand.findMany({
     where: { isActive: true },
     orderBy: [{ position: 'asc' }, { name: 'asc' }],
@@ -96,6 +104,7 @@ export async function buildFacets(
     );
 
   return {
+    universes: named(universes, universe.counts['universe.slug']),
     brands: named(brands, brand.counts['brand.slug']),
     techniques: named(
       scope.categories.filter((entry) => entry.type === 'TECHNIQUE'),

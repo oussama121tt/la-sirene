@@ -47,6 +47,8 @@ test('la page Réglages affiche ses sections', async () => {
   for (const title of [
     'La boutique',
     'Textes de la boutique',
+    'Bannière de l’accueil',
+    'Réseaux sociaux',
     'Pages légales',
     'Textes des pages légales',
     'Frais de livraison',
@@ -103,6 +105,31 @@ test('les informations légales s’enregistrent et se relisent', async () => {
   await expect(page.getByLabel('Conditions générales de vente')).toHaveValue(
     '## Mes CGV',
   );
+});
+
+test('la bannière et les réseaux sociaux s’enregistrent et se relisent', async () => {
+  await page.getByLabel('Titre', { exact: true }).fill('Soldes d’été');
+  await page.getByLabel('Texte du bouton (30 caractères au maximum)').fill('Voir les promos');
+  // Le raccourci remplit le lien.
+  await page.getByLabel('Raccourci pour le lien').selectOption('/promos');
+  await expect(page.getByLabel('Lien du bouton')).toHaveValue('/promos');
+  await page.getByLabel('Facebook').fill('https://www.facebook.com/lasirene');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByText('Réglages enregistrés.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Titre', { exact: true })).toHaveValue('Soldes d’été');
+  await expect(page.getByLabel('Lien du bouton')).toHaveValue('/promos');
+  await expect(page.getByLabel('Facebook')).toHaveValue('https://www.facebook.com/lasirene');
+});
+
+test('un lien externe ou http est refusé sous le champ', async () => {
+  await page.getByLabel('Lien du bouton').fill('https://example.com');
+  await page.getByLabel('Instagram').fill('http://instagram.com/lasirene');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByText('Réglages enregistrés.')).toHaveCount(0);
+  await expect(page.getByLabel('Lien du bouton')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByLabel('Instagram')).toHaveAttribute('aria-invalid', 'true');
+  await page.reload();
 });
 
 test('une modification faite ailleurs est refusée', async () => {

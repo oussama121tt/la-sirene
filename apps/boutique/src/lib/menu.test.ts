@@ -19,6 +19,59 @@ const category = (
 });
 
 describe('données du menu', () => {
+  it('range les familles par univers, avec leurs sous-familles', () => {
+    const categories = [
+      category('TECHNIQUE', 'Spinning', 'spinning'),
+      category('FAMILY', 'Leurres', 'leurres', [
+        category('FAMILY', 'Jigs', 'jigs'),
+      ]),
+      category('FAMILY', 'Tentes', 'tentes'),
+    ];
+    const card = (name: string, slug: string) => ({
+      name,
+      slug,
+      image: null,
+      productCount: 1,
+    });
+    const menu = toMenu(
+      categories,
+      [],
+      [
+        {
+          name: 'Pêche',
+          slug: 'peche',
+          intro: null,
+          image: null,
+          productCount: 1,
+          families: [card('Leurres', 'leurres')],
+          techniques: [card('Spinning', 'spinning')],
+        },
+        {
+          name: 'Camping',
+          slug: 'camping',
+          intro: null,
+          image: null,
+          productCount: 1,
+          families: [card('Tentes', 'tentes')],
+          techniques: [],
+        },
+      ],
+    );
+    expect(menu.universes.map((u) => u.slug)).toEqual(['peche', 'camping']);
+    expect(menu.universes[0].families).toEqual([
+      {
+        name: 'Leurres',
+        slug: 'leurres',
+        children: [{ name: 'Jigs', slug: 'jigs' }],
+      },
+    ]);
+    expect(menu.universes[0].techniques.map((t) => t.slug)).toEqual([
+      'spinning',
+    ]);
+    // Seul Pêche a des techniques.
+    expect(menu.universes[1].techniques).toEqual([]);
+  });
+
   afterEach(() => vi.resetModules());
 
   it('sépare techniques et familles, et garde les sous-familles', () => {
@@ -34,6 +87,7 @@ describe('données du menu', () => {
       { name: 'Akami', slug: 'akami', logoUrl: { '400': 'x' } },
     ];
     expect(toMenu(categories, brands)).toEqual({
+      universes: [],
       techniques: [
         {
           name: 'Spinning',
@@ -62,6 +116,7 @@ describe('données du menu', () => {
     vi.doMock('./api', () => ({
       getCategories: () => Promise.reject(new Error('panne')),
       getBrands: () => Promise.resolve([]),
+      getUniverses: () => Promise.resolve([]),
     }));
     const { getMenu } = await import('./menu');
     await expect(getMenu()).resolves.toBeNull();

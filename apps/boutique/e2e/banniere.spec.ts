@@ -64,12 +64,16 @@ async function setHero(
   expect(response.status(), await response.text()).toBe(200);
 }
 
-async function removeHero(request: APIRequestContext, headers: Record<string, string>, slot: 1 | 2 | 3) {
+async function removeHero(
+  request: APIRequestContext,
+  headers: Record<string, string>,
+  slot: 1 | 2 | 3,
+) {
   await request.delete(`${HERO}/${slot}`, { headers });
 }
 
 const bannerImages = (page: Page) =>
-  page.getByRole('region', { name: 'Tout pour la pêche en mer' }).locator('img');
+  page.getByRole('region', { name: "L'aventure commence ici." }).locator('img');
 
 test.describe('bannière de l’accueil', () => {
   test('une photo ajoutée, remplacée puis supprimée : visible sans redémarrage', async ({
@@ -129,7 +133,7 @@ test.describe('bannière de l’accueil', () => {
         .toBe(3);
 
       const banner = page.getByRole('region', {
-        name: 'Tout pour la pêche en mer',
+        name: "L'aventure commence ici.",
       });
       await expect(bannerImages(page).nth(1)).toHaveClass(/hero-slide-3/);
       await expect(bannerImages(page).nth(2)).toHaveClass(/hero-slide-3/);

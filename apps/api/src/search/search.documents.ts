@@ -1,3 +1,4 @@
+import { publicFamily } from '../universes/visibility.js';
 // Un document de l'index par produit visible dans la boutique.
 import type { Prisma } from '../generated/prisma/client.js';
 import type { ImagesService } from '../media/images.service.js';
@@ -15,6 +16,7 @@ export interface SearchDocument {
   slug: string;
   name: string;
   brand: { name: string; slug: string } | null;
+  universe: { name: string; slug: string } | null;
   family: { name: string; slug: string; parents: string[] };
   techniques: { name: string; slug: string }[];
   shortDescription: string;
@@ -36,15 +38,19 @@ const VISIBLE = {
   OR: [{ brandId: null }, { brand: { isActive: true } }],
   categories: {
     some: {
-      category: {
-        type: 'FAMILY',
-        isActive: true,
-        OR: [{ parentId: null }, { parent: { isActive: true } }],
-      },
+      category: publicFamily,
     },
   },
   variants: { some: { isActive: true, price: { not: null } } },
 } satisfies Prisma.ProductWhereInput;
+
+/** L'univers d'une famille : le sien, ou celui de son parent. */
+const familyUniverse = (category: {
+  universe: { name: string; slug: string; isActive: boolean } | null;
+  parent: {
+    universe: { name: string; slug: string; isActive: boolean } | null;
+  } | null;
+}) => category.universe ?? category.parent?.universe ?? null;
 
 const millimes = (value: Prisma.Decimal) => value.times(1000).toNumber();
 
@@ -70,7 +76,18 @@ export async function buildDocuments(
       categories: {
         include: {
           category: {
-            include: { parent: { select: { name: true, isActive: true } } },
+            include: {
+              universe: { select: { name: true, slug: true, isActive: true } },
+              parent: {
+                select: {
+                  name: true,
+                  isActive: true,
+                  universe: {
+                    select: { name: true, slug: true, isActive: true },
+                  },
+                },
+              },
+            },
           },
         },
       },
@@ -95,11 +112,13 @@ export async function buildDocuments(
       (category) =>
         category.type === 'FAMILY' &&
         category.isActive &&
-        (!category.parent || category.parent.isActive),
+        (!category.parent || category.parent.isActive) &&
+        (familyUniverse(category)?.isActive ?? true),
     );
     if (!family) {
       return [];
     }
+    const universe = familyUniverse(family);
     const prices = product.variants.map((variant) => millimes(variant.price!));
     const card = productCard(images, product);
     const document: SearchDocument = {
@@ -109,6 +128,7 @@ export async function buildDocuments(
       brand: product.brand
         ? { name: product.brand.name, slug: product.brand.slug }
         : null,
+      universe: universe ? { name: universe.name, slug: universe.slug } : null,
       family: {
         name: family.name,
         slug: family.slug,

@@ -15,6 +15,8 @@ export interface Category {
   id: string;
   type: CategoryType;
   parentId: string | null;
+  /** Univers (familles et techniques de premier niveau). */
+  universeId: string | null;
   name: string;
   slug: string;
   intro: string | null;
@@ -31,6 +33,7 @@ export interface CategoryInput {
   slug?: string;
   type?: CategoryType;
   parentId?: string | null;
+  universeId?: string | null;
   intro?: string | null;
   isActive?: boolean;
   /** À la création d'une famille : créées avec elle, d'un coup. */

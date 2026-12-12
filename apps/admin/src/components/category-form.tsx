@@ -25,17 +25,20 @@ import {
 } from './attribute-draft';
 import { CategoryPhoto } from './category-photo';
 import { PendingImage } from './pending-images';
+import type { Universe } from '../lib/universes';
 import { CONTROL, Field, type Errors } from './field';
 
 export function CategoryForm({
   category,
   tree,
+  universes,
   defaultType,
   onSaved,
   onPhotoChange,
 }: {
   category: Category | null;
   tree: Category[];
+  universes: Universe[];
   defaultType: CategoryType;
   onSaved: () => void;
   onPhotoChange: () => void;
@@ -45,6 +48,10 @@ export function CategoryForm({
   const [typedSlug, setTypedSlug] = useState<string | null>(null);
   const [type, setType] = useState(category?.type ?? defaultType);
   const [parentId, setParentId] = useState(category?.parentId ?? '');
+  // Pêche par défaut ; seules les familles de premier niveau choisissent.
+  const [universeId, setUniverseId] = useState(
+    category?.universeId ?? universes.find((entry) => entry.isDefault)?.id ?? '',
+  );
   const [intro, setIntro] = useState(category?.intro ?? '');
   const [isActive, setActive] = useState(category?.isActive ?? true);
   const [errors, setErrors] = useState<Errors>({});
@@ -102,6 +109,8 @@ export function CategoryForm({
       name,
       type,
       parentId: parentId || null,
+      universeId:
+        type === 'FAMILY' && !parentId && universeId ? universeId : undefined,
       intro: intro.trim() || null,
       isActive,
       // Envoyé seulement s'il a été saisi : sinon l'API le génère ou le garde.
@@ -208,6 +217,35 @@ export function CategoryForm({
             </select>
           )}
         </Field>
+        {type === 'FAMILY' && !parentId && (
+          <Field
+            name="universeId"
+            label="Univers"
+            errors={errors}
+            hint="Chaque famille appartient à un seul univers ; ses sous-familles le suivent."
+          >
+            {(props) => (
+              <select
+                {...props}
+                className={CONTROL}
+                value={universeId}
+                onChange={(event) => setUniverseId(event.target.value)}
+              >
+                {universes.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.name}
+                    {entry.isActive ? '' : ' (inactif)'}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+        )}
+        {type === 'TECHNIQUE' && (
+          <p className="text-sm text-stock-order">
+            Les techniques appartiennent à l’univers Pêche.
+          </p>
+        )}
         <Field
           name="parentId"
           label="Parent (facultatif)"

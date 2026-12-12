@@ -98,24 +98,29 @@ enum AdminRole {
 }
 
 model Category {
-  id        String       @id @default(cuid())
-  parentId  String?
-  type      CategoryType
-  name      String
-  slug      String       @unique
-  intro     String?
+  id         String       @id @default(cuid())
+  parentId   String?
+  // Univers (Pêche, Camping, Plongée) : posé sur les familles et techniques de
+  // premier niveau ; une sous-famille hérite de celui de son parent.
+  universeId String?
+  type       CategoryType
+  name       String
+  slug       String       @unique
+  intro      String?
   // Clé de stockage de la photo (cercles de l'accueil), pas une URL.
-  imageKey  String?
-  position  Int          @default(0)
-  isActive  Boolean      @default(true)
-  createdAt DateTime     @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime     @updatedAt @db.Timestamptz(3)
+  imageKey   String?
+  position   Int          @default(0)
+  isActive   Boolean      @default(true)
+  createdAt  DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime     @updatedAt @db.Timestamptz(3)
 
+  universe             Universe?             @relation(fields: [universeId], references: [id], onDelete: Restrict)
   parent               Category?             @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
   children             Category[]            @relation("CategoryTree")
   attributeDefinitions AttributeDefinition[]
   products             ProductCategory[]
 
+  @@index([universeId, position])
   @@index([type, position])
   // Sert aussi d'index sur la clé étrangère parentId.
   @@index([parentId, position])
@@ -190,14 +195,15 @@ model Product {
   createdAt        DateTime      @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime      @updatedAt @db.Timestamptz(3)
 
-  brand      Brand?            @relation(fields: [brandId], references: [id], onDelete: Restrict)
-  categories ProductCategory[]
-  variants   ProductVariant[]
-  images     ProductImage[]
-  wishlistedBy WishlistItem[]
-  reviews    Review[]
+  brand          Brand?               @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  categories     ProductCategory[]
+  variants       ProductVariant[]
+  images         ProductImage[]
+  wishlistedBy   WishlistItem[]
+  reviews        Review[]
   associatedWith ProductAssociation[] @relation("AssociationFrom")
   associatedBy   ProductAssociation[] @relation("AssociationTo")
+  bestseller     ProductBestseller?
 
   @@index([brandId])
   @@index([status, createdAt])
@@ -427,9 +433,9 @@ model AdminUser {
   createdAt        DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime  @updatedAt @db.Timestamptz(3)
 
-  loginLogs    LoginLog[]
-  sessions     AdminSession[]
-  orderNotes   OrderNote[]
+  loginLogs     LoginLog[]
+  sessions      AdminSession[]
+  orderNotes    OrderNote[]
   passwordCodes AdminPasswordChangeCode[]
   resetTokens   AdminPasswordResetToken[]
 }
@@ -570,20 +576,20 @@ enum ReviewStatus {
 // Un avis client : un seul par produit et par client (modifiable, repasse
 // alors « en attente »), toujours modéré avant d'être visible.
 model Review {
-  id           String       @id @default(cuid())
-  productId    String
-  customerId   String
+  id               String       @id @default(cuid())
+  productId        String
+  customerId       String
   // 1 à 5.
-  rating       Int
-  title        String?
-  body         String
-  status       ReviewStatus @default(PENDING)
-  rejectReason String?
+  rating           Int
+  title            String?
+  body             String
+  status           ReviewStatus @default(PENDING)
+  rejectReason     String?
   // Vrai si, à la création, le client avait une commande livrée contenant
   // ce produit. Jamais recalculé ensuite.
-  verifiedPurchase Boolean  @default(false)
-  createdAt    DateTime     @default(now()) @db.Timestamptz(3)
-  updatedAt    DateTime     @updatedAt @db.Timestamptz(3)
+  verifiedPurchase Boolean      @default(false)
+  createdAt        DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime     @updatedAt @db.Timestamptz(3)
 
   product  Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
   customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
@@ -596,21 +602,21 @@ model Review {
 // Un code promo. La boutique l'applique au panier ; l'administration le gère
 // (sprint 4.5). Le code est toujours en majuscules.
 model Coupon {
-  id           String    @id @default(cuid())
-  code         String    @unique
-  type         CouponType
+  id          String     @id @default(cuid())
+  code        String     @unique
+  type        CouponType
   // Pourcentage (0 à 100) ou montant fixe, selon « type ».
-  value        Decimal   @db.Decimal(12, 3)
-  active       Boolean   @default(true)
-  startsAt     DateTime? @db.Timestamptz(3)
-  endsAt       DateTime? @db.Timestamptz(3)
+  value       Decimal    @db.Decimal(12, 3)
+  active      Boolean    @default(true)
+  startsAt    DateTime?  @db.Timestamptz(3)
+  endsAt      DateTime?  @db.Timestamptz(3)
   // Sous-total minimal (avant remise) pour pouvoir l'appliquer.
-  minSubtotal  Decimal?  @db.Decimal(12, 3)
+  minSubtotal Decimal?   @db.Decimal(12, 3)
   // Nombre maximal de commandes ; null = illimité.
-  usageLimit   Int?
-  usedCount    Int       @default(0)
-  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
+  usageLimit  Int?
+  usedCount   Int        @default(0)
+  createdAt   DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime   @updatedAt @db.Timestamptz(3)
 
   orders Order[]
 
@@ -622,15 +628,15 @@ model Coupon {
 // carnet d'adresses) : une commande passée reste fixe même si le client la
 // change ensuite.
 model Order {
-  id            String      @id @default(cuid())
+  id              String      @id @default(cuid())
   // Numéro affiché : « LS-<année>-<seq> », calculé à la lecture.
-  seq           Int         @unique @default(autoincrement())
-  status        OrderStatus @default(PENDING)
+  seq             Int         @unique @default(autoincrement())
+  status          OrderStatus @default(PENDING)
   // En-tête Idempotency-Key : un essai (double clic, coupure réseau) avec
   // la même clé renvoie la commande déjà créée plutôt que d'en créer une
   // seconde. payloadHash détecte la même clé réutilisée pour une commande
   // différente (voir common/idempotency.ts).
-  clientRequestId String    @unique
+  clientRequestId String      @unique
   payloadHash     String
 
   fullName    String
@@ -663,8 +669,8 @@ model Order {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
-  coupon        Coupon?              @relation(fields: [couponId], references: [id], onDelete: SetNull)
-  customer      Customer?            @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  coupon        Coupon?             @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  customer      Customer?           @relation(fields: [customerId], references: [id], onDelete: SetNull)
   items         OrderItem[]
   events        OrderStatusEvent[]
   notes         OrderNote[]
@@ -706,12 +712,12 @@ model Customer {
   lastLoginAt      DateTime? @db.Timestamptz(3)
   createdAt        DateTime  @default(now()) @db.Timestamptz(3)
 
-  sessions      CustomerSession[]
-  addresses     CustomerAddress[]
-  wishlist      WishlistItem[]
-  orders        Order[]
-  resetTokens   PasswordResetToken[]
-  reviews       Review[]
+  sessions    CustomerSession[]
+  addresses   CustomerAddress[]
+  wishlist    WishlistItem[]
+  orders      Order[]
+  resetTokens PasswordResetToken[]
+  reviews     Review[]
 }
 
 model CustomerSession {
@@ -755,7 +761,7 @@ model CustomerAddress {
 // dernier envoi valide pour cette adresse est le plus récent, non
 // consommé, non expiré.
 model EmailCode {
-  id         String    @id @default(cuid())
+  id         String           @id @default(cuid())
   email      String
   purpose    EmailCodePurpose
   // Rempli seulement pour EMAIL_CHANGE : la nouvelle adresse, pas encore
@@ -763,10 +769,10 @@ model EmailCode {
   customerId String?
   // SHA-256 du code. Le code en clair n'est jamais stocké.
   codeHash   String
-  attempts   Int       @default(0)
-  expiresAt  DateTime  @db.Timestamptz(3)
-  consumedAt DateTime? @db.Timestamptz(3)
-  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  attempts   Int              @default(0)
+  expiresAt  DateTime         @db.Timestamptz(3)
+  consumedAt DateTime?        @db.Timestamptz(3)
+  createdAt  DateTime         @default(now()) @db.Timestamptz(3)
 
   @@index([email, purpose, createdAt])
 }
@@ -807,7 +813,7 @@ model WishlistItem {
 // Figé à la commande : le prix et le nom affichés ne changent plus après
 // coup, même si le produit est ensuite modifié ou supprimé.
 model OrderItem {
-  id           String   @id @default(cuid())
+  id           String  @id @default(cuid())
   orderId      String
   variantId    String?
   productSlug  String
@@ -815,7 +821,7 @@ model OrderItem {
   brand        String?
   variantLabel String?
   sku          String
-  unitPrice    Decimal  @db.Decimal(12, 3)
+  unitPrice    Decimal @db.Decimal(12, 3)
   quantity     Int
 
   order   Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
@@ -884,24 +890,33 @@ model ShopSettings {
   maxOrderAmount      Decimal? @db.Decimal(12, 3)
   // Pages légales (étape L) : à remplir par le propriétaire ; une ligne des
   // textes par défaut dont le champ est vide n'est pas affichée.
-  legalName String?
-  taxId String?
-  tradeRegister String?
-  legalEmail String?
-  publisherName String?
-  hostName String?
-  hostAddress String?
-  hostPhone String?
-  returnDelay String?
-  jurisdiction String?
-  retentionOrders String?
-  retentionAccounts String?
-  retentionReviews String?
+  legalName           String?
+  taxId               String?
+  tradeRegister       String?
+  legalEmail          String?
+  publisherName       String?
+  hostName            String?
+  hostAddress         String?
+  hostPhone           String?
+  returnDelay         String?
+  jurisdiction        String?
+  retentionOrders     String?
+  retentionAccounts   String?
+  retentionReviews    String?
+  // Bannière de l'accueil et réseaux sociaux (vide = défaut / masqué).
+  heroTitle           String?
+  heroSlogan          String?
+  heroText            String?
+  heroCtaLabel        String?
+  heroCtaHref         String?
+  socialFacebook      String?
+  socialInstagram     String?
+  socialTiktok        String?
   // Texte de remplacement (Markdown simple) ; vide = texte par défaut.
-  cgvText String?
-  mentionsText String?
-  privacyText String?
-  cookiesText String?
+  cgvText             String?
+  mentionsText        String?
+  privacyText         String?
+  cookiesText         String?
   updatedAt           DateTime @updatedAt @db.Timestamptz(3)
 }
 
@@ -919,4 +934,35 @@ model ContactMessage {
   @@index([createdAt])
   @@index([ipHash, createdAt])
   @@index([contactHash, createdAt])
+}
+
+// Le niveau au-dessus des familles. Pas dans l'arbre des catégories (parentId) :
+// tout ce qui lit « parentId nul = famille de premier niveau » reste vrai.
+model Universe {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  intro     String?
+  // Clé de stockage de la photo, pas une URL.
+  imageKey  String?
+  position  Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  categories Category[]
+
+  @@index([position])
+}
+
+// Meilleures ventes des 90 derniers jours, recalculées chaque nuit par le
+// worker (comme les statistiques) : unités vendues par produit.
+model ProductBestseller {
+  productId String   @id
+  units     Int
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([units])
 }

@@ -187,7 +187,10 @@ describe('Import et export Excel (e2e)', () => {
       const visible = book.worksheets.filter((s) => s.state === 'visible');
       expect(visible.map((sheet) => sheet.name)).toEqual([
         'Cannes',
+        'Masques et tubas',
+        'Tentes',
         'Moulinets',
+        'Palmes',
         'Leurres',
         'Hameçons et montages',
         'Perles et accessoires de montag',
@@ -267,7 +270,7 @@ describe('Import et export Excel (e2e)', () => {
     it('état du stock : une ligne par variante', async () => {
       const [sheet] = (await workbook(`${EXPORTS}/stock`)).worksheets;
       const rows = read(sheet);
-      expect(rows).toHaveLength(39);
+      expect(rows).toHaveLength(42);
       expect(
         rows.find((r) => String(r.SKU).includes('-CAN-') && r.Stock === 8),
       ).toMatchObject({
@@ -289,7 +292,7 @@ describe('Import et export Excel (e2e)', () => {
         await workbook(`${EXPORTS}/movements?from=2026-03-02&to=2026-03-02`)
       ).worksheets;
       const rows = read(sheet);
-      expect(rows).toHaveLength(37);
+      expect(rows).toHaveLength(40);
       // 23 h 30 UTC : le lendemain à 0 h 30 à Tunis.
       expect((rows[0].Date as Date).toISOString()).toBe(
         '2026-03-02T00:30:00.000Z',
@@ -422,7 +425,7 @@ describe('Import et export Excel (e2e)', () => {
       const { plan, job } = await apply(content, true);
 
       expect(plan.counts).toEqual({
-        rows: 39,
+        rows: 42,
         productsToCreate: 0,
         productsToUpdate: 0,
         variantsToCreate: 0,
@@ -660,7 +663,7 @@ describe('Import et export Excel (e2e)', () => {
       );
       expect(plan.counts.errors).toBe(plan.errors.length);
       // Rien n'a été écrit, et l'import est refusé.
-      expect(await prisma.product.count()).toBe(17);
+      expect(await prisma.product.count()).toBe(20);
       const res = await confirm(plan.previewId, content).expect(409);
       expect(res.body.message).toContain('Corrigez les erreurs');
     });
@@ -711,7 +714,7 @@ describe('Import et export Excel (e2e)', () => {
       const res = await confirm(plan.previewId, content).expect(409);
 
       expect(res.body.message).toContain('rien n’a été importé');
-      expect(await prisma.product.count()).toBe(17);
+      expect(await prisma.product.count()).toBe(20);
       expect((await prisma.importJob.findFirstOrThrow()).status).toBe(
         'PREVIEWED',
       );
@@ -781,7 +784,7 @@ describe('Import et export Excel (e2e)', () => {
       });
       const expired = await confirm(plan.previewId, content).expect(410);
       expect(expired.body.message).toContain('Aperçu expiré');
-      expect(await prisma.product.count()).toBe(17);
+      expect(await prisma.product.count()).toBe(20);
       const history = await admin.get(IMPORTS).expect(200);
       expect(history.body[0].status).toBe('EXPIRED');
     });
@@ -794,7 +797,7 @@ describe('Import et export Excel (e2e)', () => {
         confirm(plan.previewId, content),
       ]);
       expect(results.map((res) => res.status)).toEqual([200, 200]);
-      expect(await prisma.product.count()).toBe(18);
+      expect(await prisma.product.count()).toBe(21);
     });
 
     it('refuse les fichiers qui ne conviennent pas, et le journalise', async () => {
@@ -897,7 +900,7 @@ describe('Import et export Excel (e2e)', () => {
     process.stdout.write(
       `DURÉE 5000 lignes (${content.length} octets) : aperçu ${previewed} ms, import ${applied} ms\n`,
     );
-    expect(await prisma.productVariant.count()).toBe(5039);
+    expect(await prisma.productVariant.count()).toBe(5042);
     expect(previewed).toBeLessThan(60_000);
     expect(applied).toBeLessThan(180_000);
   }, 300_000);

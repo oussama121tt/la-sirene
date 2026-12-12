@@ -36,7 +36,7 @@ export interface ProductListProps {
   page: number;
   facets: Facets | null;
   /** Groupes que la route impose déjà. */
-  hidden: ('brand' | 'promo')[];
+  hidden: ('brand' | 'promo' | 'universe')[];
   /** Remplace l'état vide quand aucun filtre n'est posé (la recherche). */
   empty?: ReactNode;
 }
@@ -58,11 +58,13 @@ function chipsOf(
   const change = (patch: Partial<ListFilters>) =>
     apply({ ...filters, ...patch, page: 1 });
   for (const [group, list] of [
+    ['universe', facets?.universes],
     ['subfamily', facets?.subfamilies],
     ['technique', facets?.techniques],
     ['brand', facets?.brands],
   ] as const) {
     if (group === 'brand' && hidden.includes('brand')) continue;
+    if (group === 'universe' && hidden.includes('universe')) continue;
     for (const slug of filters[group]) {
       chips.push({
         key: `${group}:${slug}`,

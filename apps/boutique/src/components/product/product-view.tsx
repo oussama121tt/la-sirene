@@ -228,6 +228,14 @@ export function ProductView({
   const family = product.family;
   const crumbs = [
     { label: 'Accueil', href: '/' },
+    ...(family?.universe
+      ? [
+          {
+            label: family.universe.name,
+            href: `/univers/${family.universe.slug}`,
+          },
+        ]
+      : []),
     ...(family?.parents ?? []).map((parent) => ({
       label: parent.name,
       href: `/categorie/${parent.slug}`,
@@ -327,7 +335,10 @@ export function ProductView({
           })}
 
           <div ref={action} className="space-y-2">
-            <AddToCart variantId={variant?.id ?? null} outOfStock={outOfStock} />
+            <AddToCart
+              variantId={variant?.id ?? null}
+              outOfStock={outOfStock}
+            />
             <OrderAction outOfStock={outOfStock} sku={variant?.sku ?? null} />
             {shop.phone && variant && !outOfStock && (
               <p className="text-sm text-stock-order">

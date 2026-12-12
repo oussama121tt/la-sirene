@@ -1,3 +1,11 @@
+import { BESTSELLER_MIN_PRODUCTS } from '../bestsellers/bestsellers.service.js';
+import { publicView, SettingsService } from '../settings/settings.service.js';
+import { UniversesService } from '../universes/universes.service.js';
+import {
+  PUBLIC_FAMILY_SQL,
+  publicCategory,
+  publicFamily,
+} from '../universes/visibility.js';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { ImagesService } from '../media/images.service.js';
@@ -55,29 +63,27 @@ export class PublicCatalogService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly images: ImagesService,
+    private readonly settings: SettingsService,
+    private readonly universes: UniversesService,
   ) {}
 
   private card(row: PublicProduct) {
     return productCard(this.images, row);
   }
 
+  /**
+   * Tout l'accueil en une requête : bannière, univers, nouveautés,
+   * promotions, meilleures ventes, marques, réseaux sociaux.
+   */
   async home() {
-    const [hero, techniques, families, brands, products, promos] =
+    const [row, hero, universes, brands, products, promos, bestCount, best] =
       await Promise.all([
+        this.settings.row(),
         this.prisma.heroImage.findMany({
           orderBy: { slot: 'asc' },
           select: { imageKey: true },
         }),
-        this.prisma.category.findMany({
-          where: { isActive: true, type: 'TECHNIQUE', parentId: null },
-          orderBy: [{ position: 'asc' }, { name: 'asc' }],
-          select: { name: true, slug: true, imageKey: true },
-        }),
-        this.prisma.category.findMany({
-          where: { isActive: true, type: 'FAMILY', parentId: null },
-          orderBy: [{ position: 'asc' }, { name: 'asc' }],
-          select: { name: true, slug: true, imageKey: true },
-        }),
+        this.universes.publicList(),
         this.prisma.brand.findMany({
           where: { isActive: true },
           orderBy: [{ position: 'asc' }, { name: 'asc' }],
@@ -86,7 +92,7 @@ export class PublicCatalogService {
         this.prisma.product.findMany({
           where: this.publicWhere(),
           orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-          take: 24,
+          take: 12,
           include: cardInclude,
         }),
         this.prisma.product.findMany({
@@ -104,27 +110,36 @@ export class PublicCatalogService {
           take: 48,
           include: cardInclude,
         }),
+        // Les règles de visibilité s'appliquent à la lecture : un produit
+        // dépublié depuis le dernier calcul ne s'affiche pas.
+        this.prisma.productBestseller.count({
+          where: { product: this.publicWhere() },
+        }),
+        this.prisma.productBestseller.findMany({
+          where: { product: this.publicWhere() },
+          orderBy: [{ units: 'desc' }, { productId: 'asc' }],
+          take: 12,
+          include: { product: { include: cardInclude } },
+        }),
       ]);
-    const mapCategory = (c: {
-      name: string;
-      slug: string;
-      imageKey: string | null;
-    }) => ({
-      name: c.name,
-      slug: c.slug,
-      image: c.imageKey ? this.images.publicUrls(c.imageKey) : null,
-    });
+    const { banner, social } = publicView(row);
     return {
       // Photos de la bannière, dans l'ordre (aucune : la bannière en dégradé).
-      hero: hero.map((row) => this.images.publicUrls(row.imageKey)),
-      techniques: techniques.map(mapCategory),
-      families: families.map(mapCategory),
+      hero: hero.map((entry) => this.images.publicUrls(entry.imageKey)),
+      banner,
+      social,
+      universes: universes.map((universe) => ({
+        name: universe.name,
+        slug: universe.slug,
+        image: universe.image,
+        productCount: universe.productCount,
+      })),
       brands: brands.map((b) => ({
         name: b.name,
         slug: b.slug,
         logo: b.logoKey ? this.images.publicUrls(b.logoKey) : null,
       })),
-      newProducts: products.slice(0, 12).map((p) => this.card(p)),
+      newProducts: products.map((p) => this.card(p)),
       promotions: promos
         .filter((p) =>
           p.variants.some(
@@ -136,6 +151,11 @@ export class PublicCatalogService {
         )
         .slice(0, 12)
         .map((p) => this.card(p)),
+      // Trop peu de ventes : la section est masquée.
+      bestsellers:
+        bestCount >= BESTSELLER_MIN_PRODUCTS
+          ? best.map((entry) => this.card(entry.product))
+          : [],
     };
   }
 
@@ -145,7 +165,7 @@ export class PublicCatalogService {
    */
   async sitemap() {
     const MAX = 50_000;
-    const [products, categories, brands] = await Promise.all([
+    const [products, categories, brands, universes] = await Promise.all([
       this.prisma.product.findMany({
         where: this.publicWhere(),
         orderBy: { slug: 'asc' },
@@ -161,10 +181,7 @@ export class PublicCatalogService {
         },
       }),
       this.prisma.category.findMany({
-        where: {
-          isActive: true,
-          OR: [{ parentId: null }, { parent: { isActive: true } }],
-        },
+        where: publicCategory,
         orderBy: { slug: 'asc' },
         take: MAX,
         select: { slug: true, updatedAt: true },
@@ -173,6 +190,11 @@ export class PublicCatalogService {
         where: { isActive: true },
         orderBy: { slug: 'asc' },
         take: MAX,
+        select: { slug: true, updatedAt: true },
+      }),
+      this.prisma.universe.findMany({
+        where: { isActive: true },
+        orderBy: { slug: 'asc' },
         select: { slug: true, updatedAt: true },
       }),
     ]);
@@ -188,6 +210,7 @@ export class PublicCatalogService {
       })),
       categories,
       brands,
+      universes,
     };
   }
 
@@ -294,29 +317,28 @@ export class PublicCatalogService {
       status: 'ACTIVE',
       variants: { some: { isActive: true, price: { not: null } } },
       OR: [{ brandId: null }, { brand: { isActive: true } }],
-      categories: {
-        some: {
-          category: {
-            isActive: true,
-            type: 'FAMILY',
-            OR: [{ parentId: null }, { parent: { isActive: true } }],
-          },
-        },
-      },
+      categories: { some: { category: publicFamily } },
     };
   }
 
   async category(slug: string) {
     const category = await this.prisma.category.findFirst({
-      where: { slug, isActive: true },
+      where: { slug, ...publicCategory },
       select: {
+        universe: { select: { name: true, slug: true } },
         type: true,
         name: true,
         slug: true,
         intro: true,
         imageKey: true,
         parent: {
-          select: { type: true, name: true, slug: true, isActive: true },
+          select: {
+            type: true,
+            name: true,
+            slug: true,
+            isActive: true,
+            universe: { select: { name: true, slug: true } },
+          },
         },
         children: {
           where: { isActive: true },
@@ -360,6 +382,8 @@ export class PublicCatalogService {
       image: category.imageKey
         ? this.images.publicUrls(category.imageKey)
         : null,
+      // Univers de la famille (celui du parent pour une sous-famille).
+      universe: category.universe ?? category.parent?.universe ?? null,
       breadcrumbs: category.parent?.isActive
         ? [
             { name: category.parent.name, slug: category.parent.slug },
@@ -381,13 +405,24 @@ export class PublicCatalogService {
     const clauses: Prisma.Sql[] = [
       Prisma.sql`p.status = 'ACTIVE'`,
       Prisma.sql`EXISTS (SELECT 1 FROM "ProductVariant" v WHERE v."productId" = p.id AND v."isActive" AND v.price IS NOT NULL)`,
-      Prisma.sql`EXISTS (SELECT 1 FROM "ProductCategory" pc JOIN "Category" f ON f.id = pc."categoryId" WHERE pc."productId" = p.id AND f.type = 'FAMILY' AND f."isActive" AND (f."parentId" IS NULL OR EXISTS (SELECT 1 FROM "Category" parent WHERE parent.id = f."parentId" AND parent."isActive")))`,
+      Prisma.sql`EXISTS (SELECT 1 FROM "ProductCategory" pc JOIN "Category" f ON f.id = pc."categoryId" WHERE pc."productId" = p.id AND ${Prisma.raw(PUBLIC_FAMILY_SQL('f'))})`,
       Prisma.sql`(p."brandId" IS NULL OR EXISTS (SELECT 1 FROM "Brand" b WHERE b.id = p."brandId" AND b."isActive"))`,
     ];
     if (query.brand?.length)
       clauses.push(
         Prisma.sql`EXISTS (SELECT 1 FROM "Brand" b WHERE b.id = p."brandId" AND b."isActive" AND b.slug = ANY(${query.brand}::text[]))`,
       );
+    if (query.universe) {
+      const universe = await this.prisma.universe.findFirst({
+        where: { slug: query.universe, isActive: true },
+        select: { id: true },
+      });
+      if (!universe) throw new NotFoundException('Univers introuvable.');
+      // Familles de premier niveau de l'univers, ou sous-familles de celles-ci.
+      clauses.push(
+        Prisma.sql`EXISTS (SELECT 1 FROM "ProductCategory" pc JOIN "Category" c ON c.id = pc."categoryId" LEFT JOIN "Category" par ON par.id = c."parentId" WHERE pc."productId" = p.id AND c.type = 'FAMILY' AND (c."universeId" = ${universe.id} OR par."universeId" = ${universe.id}))`,
+      );
+    }
     if (query.category) {
       const category = await this.prisma.category.findFirst({
         where: { slug: query.category, isActive: true },
@@ -462,7 +497,19 @@ export class PublicCatalogService {
                 name: true,
                 slug: true,
                 isActive: true,
-                parent: { select: { name: true, slug: true, isActive: true } },
+                universe: {
+                  select: { name: true, slug: true, isActive: true },
+                },
+                parent: {
+                  select: {
+                    name: true,
+                    slug: true,
+                    isActive: true,
+                    universe: {
+                      select: { name: true, slug: true, isActive: true },
+                    },
+                  },
+                },
               },
             },
           },
@@ -641,6 +688,13 @@ export class PublicCatalogService {
             parents: family.parent?.isActive
               ? [{ name: family.parent.name, slug: family.parent.slug }]
               : [],
+            // Univers de la famille (celui du parent pour une sous-famille).
+            universe: (() => {
+              const universe = family.universe ?? family.parent?.universe;
+              return universe?.isActive
+                ? { name: universe.name, slug: universe.slug }
+                : null;
+            })(),
           }
         : null,
       techniques: p.categories

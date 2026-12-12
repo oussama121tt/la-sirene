@@ -607,6 +607,7 @@ describe('Catalogue public (e2e)', () => {
       'brands',
       'categories',
       'products',
+      'universes',
     ]);
     expect(body.products.map((p: { slug: string }) => p.slug)).toEqual([
       'jig-akami',
@@ -621,6 +622,7 @@ describe('Catalogue public (e2e)', () => {
       ...body.products,
       ...body.categories,
       ...body.brands,
+      ...body.universes,
     ]) {
       expect(Object.keys(entry).sort()).toEqual(['slug', 'updatedAt']);
       expect(Number.isNaN(Date.parse(entry.updatedAt))).toBe(false);

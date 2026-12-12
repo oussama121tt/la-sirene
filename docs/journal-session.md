@@ -1296,4 +1296,49 @@ Les PR #33, #34, #35 héritent de ces causes ; leur CI n'a pas été attendue.
   autre `filledIn` testé (le hash ne couvre pas les champs anti-spam).
   À vérifier au déploiement : `TRUST_PROXY` doit compter le relais Next, sinon
   la limite par IP est partagée par tout le site.
-- **Reste à faire** : 1.2 (parcours e2e mobile complet), M, N, chatbot.
+- **Trois univers (Pêche, Camping, Plongée)** : modèle `Universe` séparé,
+  au-dessus des familles (la hiérarchie reste à deux niveaux : famille →
+  sous-famille ; un univers de plus ne justifiait pas un troisième niveau
+  dans `Category`, et les sous-familles suivent leur famille). Pêche est créée
+  par la migration (`universe-peche`), non désactivable ni supprimable, et
+  porte les techniques. Visibilité centralisée dans
+  `universes/visibility.ts` (un univers inactif masque ses familles et leurs
+  produits : liste, fiche, recherche, sitemap, marques). Seed : création
+  seulement (Camping, Plongée et leurs caractéristiques). Admin : page Univers
+  (nom, photo, ordre, actif) et choix de l'univers dans le formulaire d'une
+  famille. Boutique : `/univers/<slug>`, menu (tiroir et onglets, chacun
+  dépliant ses familles), Catégories par univers, fil d'Ariane
+  Accueil › Univers › Famille › Produit, facette « Univers » (index Meilisearch
+  mis à jour par triggers), photos d'univers protégées de la purge.
+- **Accueil** : bannière modifiable dans les Réglages (ADMIN) — titre, slogan,
+  description, UN bouton (≤ 30 caractères, lien interne commençant par `/`,
+  `//`, `\` et contrôles refusés), défauts « L'aventure commence ici. » ;
+  livraison et paiement juste dessous ; sections Univers, Nouveautés,
+  Promotions, Meilleures ventes, Nos marques, Réseaux sociaux (https
+  seulement, `rel="noopener noreferrer"`, aussi dans le pied de page). Une
+  seule requête (`/api/home`), tags de cache `catalogue` + `settings`.
+  **Découverte** : « tous les produits » n'existait pas (`/recherche` sans mot
+  affiche une invite, y compris le lien « Voir tout » des nouveautés) → page
+  `/produits` (indexable, filtres et tri habituels) ; le bouton et « Voir tout »
+  y mènent.
+- **Meilleures ventes** : table `ProductBestseller`, recalculée chaque nuit par
+  le worker (`50 0 * * *`, après stats et associations) sur 90 jours, statuts
+  CONFIRMED/PREPARING/SHIPPED/DELIVERED seulement (annulées, retournées et en
+  attente exclues) ; la visibilité publique est réappliquée à la lecture ;
+  masquées sous 4 produits. Aucune quantité n'est exposée.
+- **Mesure (accueil, build de production, Lighthouse mobile, 3 passages)** :
+  Performance 100, 100, 100 (LCP 1,0 s, TBT 20–30 ms, CLS 0). Lighthouse a été
+  lancé avec `pnpm dlx` sans rien ajouter à un `package.json`.
+- **Vérifié en local** : API 58 fichiers / 700 tests ; boutique 487 tests
+  unitaires et 136 e2e ; admin 245 tests unitaires et e2e (univers, réglages,
+  import/export).
+- **À faire au déploiement** : la migration `…_univers_reindex` remet tous les
+  produits en file pour la recherche (le champ `universe` des documents
+  Meilisearch d'une base existante en dépend) ; vérifier que le worker les
+  traite. **État de main** : #39 fusionnée (`49ea2a9`) ; le hash final de
+  main après #40 est dans le rapport de fin de session.
+- **Mesure Lighthouse** : faite sur la base de démonstration, sans photo de
+  bannière (LCP = texte) ; le 1er passage a affiché une erreur DevTools avant de
+  produire son résultat. Avec une photo de bannière, le LCP est celui de la photo.
+- **Reste à faire** : 1.2 (parcours e2e mobile complet), M, N, chatbot. À vérifier au
+  déploiement : `TRUST_PROXY` doit compter le relais Next (limites par IP).

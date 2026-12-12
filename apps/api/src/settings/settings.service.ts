@@ -2,6 +2,7 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import { Actor, writeAudit } from '../common/audit.js';
 import { Prisma, type ShopSettings } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { HERO_DEFAULTS } from './home-config.js';
 import type { UpdateSettingsDto } from './settings.dto.js';
 
 const ID = 'shop';
@@ -44,6 +45,14 @@ export interface AdminSettings {
   mentionsText: string | null;
   privacyText: string | null;
   cookiesText: string | null;
+  heroTitle: string | null;
+  heroSlogan: string | null;
+  heroText: string | null;
+  heroCtaLabel: string | null;
+  heroCtaHref: string | null;
+  socialFacebook: string | null;
+  socialInstagram: string | null;
+  socialTiktok: string | null;
   updatedAt: Date;
 }
 
@@ -88,6 +97,14 @@ function adminView(row: ShopSettings): AdminSettings {
     mentionsText: row.mentionsText,
     privacyText: row.privacyText,
     cookiesText: row.cookiesText,
+    heroTitle: row.heroTitle,
+    heroSlogan: row.heroSlogan,
+    heroText: row.heroText,
+    heroCtaLabel: row.heroCtaLabel,
+    heroCtaHref: row.heroCtaHref,
+    socialFacebook: row.socialFacebook,
+    socialInstagram: row.socialInstagram,
+    socialTiktok: row.socialTiktok,
     updatedAt: row.updatedAt,
   };
 }
@@ -102,6 +119,20 @@ export function publicView(row: ShopSettings) {
     deliveryTimes: row.deliveryTimes,
     returnsPolicy: row.returnsPolicy,
     about: row.about,
+    // Bannière de l'accueil : la valeur saisie, sinon celle par défaut.
+    banner: {
+      title: row.heroTitle ?? HERO_DEFAULTS.title,
+      slogan: row.heroSlogan ?? HERO_DEFAULTS.slogan,
+      text: row.heroText ?? HERO_DEFAULTS.text,
+      ctaLabel: row.heroCtaLabel ?? HERO_DEFAULTS.ctaLabel,
+      ctaHref: row.heroCtaHref ?? HERO_DEFAULTS.ctaHref,
+    },
+    // Réseaux sociaux : seulement ceux qui sont renseignés.
+    social: {
+      facebook: row.socialFacebook,
+      instagram: row.socialInstagram,
+      tiktok: row.socialTiktok,
+    },
     shipping: {
       defaultFee: money(row.defaultFee),
       freeAbove: money(row.freeAbove),
@@ -167,6 +198,14 @@ export class SettingsService {
           emailOrderCancelled: dto.emailOrderCancelled,
           adminAlertEmail: dto.adminAlertEmail ?? null,
           maxOrderAmount: dto.maxOrderAmount ?? null,
+          heroTitle: dto.heroTitle ?? null,
+          heroSlogan: dto.heroSlogan ?? null,
+          heroText: dto.heroText ?? null,
+          heroCtaLabel: dto.heroCtaLabel ?? null,
+          heroCtaHref: dto.heroCtaHref ?? null,
+          socialFacebook: dto.socialFacebook ?? null,
+          socialInstagram: dto.socialInstagram ?? null,
+          socialTiktok: dto.socialTiktok ?? null,
           legalName: dto.legalName ?? null,
           taxId: dto.taxId ?? null,
           tradeRegister: dto.tradeRegister ?? null,

@@ -485,6 +485,57 @@ export const DEMO_PRODUCTS: DemoProduct[] = [
     ],
   },
   {
+    slug: 'tente-dome-4-places',
+    name: 'Tente dôme 4 places',
+    family: 'tentes',
+    techniques: [],
+    shortDescription: 'Tente de camping familiale, montage rapide.',
+    status: ProductStatus.ACTIVE,
+    colors: [TEAL],
+    variants: [
+      {
+        attributes: { capacite: 4, couleur: 'Vert' },
+        price: '259.000',
+        costPrice: '160.000',
+        stock: 8,
+      },
+    ],
+  },
+  {
+    slug: 'palmes-carbone-longues',
+    name: 'Palmes longues en carbone',
+    family: 'palmes',
+    techniques: [],
+    shortDescription: 'Palmes de chasse sous-marine, pale longue.',
+    status: ProductStatus.ACTIVE,
+    colors: [SLATE],
+    variants: [
+      {
+        attributes: { pointure: '42-43', couleur: 'Noir' },
+        price: '219.000',
+        costPrice: '135.000',
+        stock: 5,
+      },
+    ],
+  },
+  {
+    slug: 'masque-plongee-bleu',
+    name: 'Masque de plongée Abyss',
+    family: 'masques-et-tubas',
+    techniques: [],
+    shortDescription: 'Masque à verre trempé, jupe en silicone.',
+    status: ProductStatus.ACTIVE,
+    colors: [NAVY],
+    variants: [
+      {
+        attributes: { taille: 'Adulte', couleur: 'Bleu' },
+        price: '79.000',
+        costPrice: '44.000',
+        stock: 12,
+      },
+    ],
+  },
+  {
     slug: 'canne-spinning-akami-a-completer',
     name: 'Canne spinning Akami (à compléter)',
     brand: 'akami',

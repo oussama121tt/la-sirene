@@ -56,7 +56,14 @@ export default async function Page({ params, searchParams }: Props) {
       <JsonLd
         data={breadcrumbJsonLd([
           { name: 'Accueil', path: '/' },
-          { name: 'Catégories', path: '/categories' },
+          ...(category.universe
+            ? [
+                {
+                  name: category.universe.name,
+                  path: `/univers/${category.universe.slug}`,
+                },
+              ]
+            : [{ name: 'Catégories', path: '/categories' }]),
           ...category.breadcrumbs.slice(0, -1).map((entry) => ({
             name: entry.name,
             path: `/categorie/${entry.slug}`,
@@ -67,7 +74,14 @@ export default async function Page({ params, searchParams }: Props) {
       <Breadcrumb
         items={[
           { label: 'Accueil', href: '/' },
-          { label: 'Catégories', href: '/categories' },
+          ...(category.universe
+            ? [
+                {
+                  label: category.universe.name,
+                  href: `/univers/${category.universe.slug}`,
+                },
+              ]
+            : [{ label: 'Catégories', href: '/categories' }]),
           ...category.breadcrumbs.slice(0, -1).map((entry) => ({
             label: entry.name,
             href: `/categorie/${entry.slug}`,

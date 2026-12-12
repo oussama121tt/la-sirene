@@ -83,6 +83,14 @@ export default async function Page({ params, searchParams }: Props) {
       <JsonLd
         data={breadcrumbJsonLd([
           { name: 'Accueil', path: '/' },
+          ...(product.family?.universe
+            ? [
+                {
+                  name: product.family.universe.name,
+                  path: `/univers/${product.family.universe.slug}`,
+                },
+              ]
+            : []),
           ...(product.family?.parents ?? []).map((parent) => ({
             name: parent.name,
             path: `/categorie/${parent.slug}`,

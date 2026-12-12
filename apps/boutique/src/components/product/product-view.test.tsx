@@ -49,7 +49,12 @@ const product = (
   shortDescription: null,
   description: 'Texte\n\n- un\n- deux',
   brand: { name: 'Sele', slug: 'sele' },
-  family: { name: 'Turluttes', slug: 'turluttes', parents: [] },
+  family: {
+    name: 'Turluttes',
+    slug: 'turluttes',
+    parents: [],
+    universe: null,
+  },
   techniques: [],
   images: [],
   attributes: [{ label: 'Nage', value: 'Coulant' }],
@@ -68,7 +73,11 @@ const product = (
   priceMax: '20.000',
   stockStatus: 'IN_STOCK',
   seo: { title: 't', description: 'd' },
-  reviews: { average: 0, count: 0, distribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } },
+  reviews: {
+    average: 0,
+    count: 0,
+    distribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+  },
   ...extra,
 });
 

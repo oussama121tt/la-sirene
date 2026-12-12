@@ -17,6 +17,14 @@ export interface Settings {
   emailOrderCancelled: boolean;
   adminAlertEmail: string | null;
   maxOrderAmount: string | null;
+  heroTitle: string | null;
+  heroSlogan: string | null;
+  heroText: string | null;
+  heroCtaLabel: string | null;
+  heroCtaHref: string | null;
+  socialFacebook: string | null;
+  socialInstagram: string | null;
+  socialTiktok: string | null;
   legalName: string | null;
   taxId: string | null;
   tradeRegister: string | null;

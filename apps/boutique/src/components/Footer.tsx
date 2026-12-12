@@ -1,7 +1,9 @@
 import { cn } from '@la-sirene/ui/cn';
 import Link from 'next/link';
 import { phoneDisplay, phoneHref } from '../lib/shop';
+import type { SocialData } from '../lib/api/types';
 import { Logo } from './logo';
+import { SocialLinks } from './social-links';
 
 export interface FooterProps {
   /** Les réglages saisis par l'administrateur : un champ vide n'est pas affiché. */
@@ -10,6 +12,7 @@ export interface FooterProps {
     phone: string | null;
     address?: string | null;
     hours?: string | null;
+    social?: SocialData;
   };
   className?: string;
 }
@@ -50,6 +53,7 @@ export function Footer({
             <p className="max-w-xs text-sm text-white/90">
               Livraison partout en Tunisie · Paiement à la livraison
             </p>
+            <SocialLinks social={shop.social} tone="light" />
           </div>
 
           <nav aria-label="Liens du pied de page">

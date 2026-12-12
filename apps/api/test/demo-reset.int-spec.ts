@@ -136,7 +136,7 @@ describe('db:demo-reset', () => {
     expect(first.files.map((file) => file.width)).toEqual([400, 800, 1600]);
   });
 
-  it('crée seize produits publiables et un brouillon incomplet', async () => {
+  it('crée dix-neuf produits publiables et un brouillon incomplet', async () => {
     const products = await prisma.product.findMany({
       include: { variants: true },
     });
@@ -146,7 +146,7 @@ describe('db:demo-reset', () => {
         .map((product) => product.slug)
         .sort(),
     );
-    expect(active).toHaveLength(16);
+    expect(active).toHaveLength(19);
     for (const product of active) {
       expect(await missingOf(prisma, product.id)).toEqual([]);
     }
@@ -172,7 +172,7 @@ describe('db:demo-reset', () => {
       active.flatMap((p) => p.variants).filter((v) => v.stock === 0),
     ).toHaveLength(1);
     expect(active.map((p) => p.variants.length).sort((a, b) => a - b)).toEqual([
-      1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4,
+      1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4,
     ]);
   });
 });

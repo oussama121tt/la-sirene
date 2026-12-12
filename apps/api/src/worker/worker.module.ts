@@ -1,4 +1,5 @@
 // Le processus de tâches de fond : le même code que l'API, sans serveur HTTP.
+import { BestsellersModule } from '../bestsellers/bestsellers.module.js';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AssociationsModule } from '../associations/associations.module.js';
@@ -34,6 +35,7 @@ import { StockModule } from '../stock/stock.module.js';
     SettingsModule,
     StatsModule,
     AssociationsModule,
+    BestsellersModule,
   ],
   providers: [PurgeService, JobsWorker],
 })

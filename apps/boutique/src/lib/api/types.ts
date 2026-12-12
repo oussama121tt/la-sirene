@@ -3,22 +3,52 @@ import type {
   ProductImage,
 } from '../../components/catalogue/types';
 
+/** Textes de la bannière (valeurs d'origine si l'administrateur n'a rien saisi). */
+export interface BannerData {
+  title: string;
+  slogan: string;
+  text: string;
+  ctaLabel: string;
+  /** Toujours une adresse interne, qui commence par « / ». */
+  ctaHref: string;
+}
+export interface SocialData {
+  facebook: string | null;
+  instagram: string | null;
+  tiktok: string | null;
+}
 export interface HomeData {
   /** Photos de la bannière (400, 800, 1600 px), dans l'ordre ; peut être vide. */
   hero?: Record<'400' | '800' | '1600', string>[];
-  techniques: {
+  banner: BannerData;
+  social: SocialData;
+  universes: {
     name: string;
     slug: string;
     image: Record<string, string> | null;
-  }[];
-  families: {
-    name: string;
-    slug: string;
-    image: Record<string, string> | null;
+    productCount: number;
   }[];
   brands: { name: string; slug: string; logo: Record<string, string> | null }[];
   newProducts: ProductCardData[];
   promotions: ProductCardData[];
+  /** Vide tant qu'il n'y a pas assez de ventes. */
+  bestsellers: ProductCardData[];
+}
+export interface UniverseCard {
+  name: string;
+  slug: string;
+  image: Record<string, string> | null;
+  productCount: number;
+}
+export interface UniverseData {
+  name: string;
+  slug: string;
+  intro: string | null;
+  image: Record<string, string> | null;
+  productCount: number;
+  families: UniverseCard[];
+  /** Seulement pour Pêche. */
+  techniques: UniverseCard[];
 }
 export interface CategoryNode {
   type: 'FAMILY' | 'TECHNIQUE';
@@ -36,6 +66,7 @@ export interface CategoryData {
   type: 'FAMILY' | 'TECHNIQUE';
   intro: string | null;
   image: Record<string, string> | null;
+  universe: { name: string; slug: string } | null;
   breadcrumbs: { name: string; slug: string }[];
   children: {
     name: string;
@@ -68,6 +99,7 @@ export interface ProductData {
     name: string;
     slug: string;
     parents: { name: string; slug: string }[];
+    universe: { name: string; slug: string } | null;
   } | null;
   techniques: { name: string; slug: string }[];
   images: ProductImage[];
@@ -121,6 +153,7 @@ export interface AttributeFacet {
   options?: { value: string; count: number }[];
 }
 export interface Facets {
+  universes?: FacetEntry[];
   brands: FacetEntry[];
   techniques: FacetEntry[];
   subfamilies: FacetEntry[];
@@ -151,6 +184,7 @@ export interface SuggestData {
 
 /** Réponse de /api/sitemap : slugs et dates des pages publiques. */
 export interface SitemapData {
+  universes: { slug: string; updatedAt: string }[];
   products: { slug: string; updatedAt: string }[];
   categories: { slug: string; updatedAt: string }[];
   brands: { slug: string; updatedAt: string }[];
@@ -166,6 +200,8 @@ export interface SettingsData {
   deliveryTimes: string | null;
   returnsPolicy: string | null;
   about: string | null;
+  banner?: BannerData;
+  social?: SocialData;
   shipping: {
     defaultFee: string | null;
     freeAbove: string | null;

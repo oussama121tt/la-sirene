@@ -26,13 +26,18 @@ const card = (name: string, extra: Partial<ProductCardData> = {}) =>
   }) satisfies ProductCardData;
 
 const DATA: HomeData = {
-  techniques: [
-    { name: 'Spinning', slug: 'spinning', image: IMAGE },
-    { name: 'Jigging', slug: 'jigging', image: null },
-  ],
-  families: [
-    { name: 'Cannes', slug: 'cannes', image: IMAGE },
-    { name: 'Moulinets', slug: 'moulinets', image: null },
+  banner: {
+    title: 'L’aventure commence ici.',
+    slogan: 'PÊCHE • CAMPING • OUTDOOR',
+    text: 'Équipez vos passions, vivez vos aventures.',
+    ctaLabel: 'Découvrir nos produits',
+    ctaHref: '/produits',
+  },
+  social: { facebook: null, instagram: null, tiktok: null },
+  universes: [
+    { name: 'Pêche', slug: 'peche', image: IMAGE, productCount: 12 },
+    { name: 'Camping', slug: 'camping', image: null, productCount: 1 },
+    { name: 'Plongée', slug: 'plongee', image: IMAGE, productCount: 0 },
   ],
   brands: [
     { name: 'Akami', slug: 'akami', logo: IMAGE },
@@ -40,6 +45,7 @@ const DATA: HomeData = {
   ],
   newProducts: [card('Canne neuve')],
   promotions: [card('Canne en promo', { compareAtPrice: '150.000' })],
+  bestsellers: [card('Canne star')],
 };
 
 const headings = () =>
@@ -47,20 +53,85 @@ const headings = () =>
 
 describe('page d’accueil', () => {
   it('affiche toutes les sections, dans l’ordre', () => {
-    render(<HomeSections data={DATA} />);
+    render(
+      <HomeSections
+        data={{
+          ...DATA,
+          social: { ...DATA.social, facebook: 'https://facebook.com/lasirene' },
+        }}
+      />,
+    );
     expect(headings()).toEqual([
-      'Tout pour la pêche en mer',
-      'Nos techniques',
-      'Promos du moment',
-      'Canne en promo',
-      'Nos familles',
+      'L’aventure commence ici.',
+      'Nos univers',
       'Nouveautés',
       'Canne neuve',
+      'Promos du moment',
+      'Canne en promo',
+      'Meilleures ventes',
+      'Canne star',
       'Nos marques',
+      'Suivez-nous',
     ]);
     expect(
       screen.getByRole('button', { name: 'Rechercher' }),
     ).toHaveTextContent('Rechercher une canne, une turlutte…');
+  });
+
+  it('la bannière a un seul bouton, orange, vers la liste des produits', () => {
+    render(<HomeSections data={DATA} />);
+    const banner = screen.getByRole('region', {
+      name: 'L’aventure commence ici.',
+    });
+    expect(banner).toHaveTextContent('PÊCHE • CAMPING • OUTDOOR');
+    expect(banner).toHaveTextContent(
+      'Équipez vos passions, vivez vos aventures.',
+    );
+    const links = within(banner).getAllByRole('link');
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveTextContent('Découvrir nos produits');
+    expect(links[0]).toHaveAttribute('href', '/produits');
+    // Pleine largeur sur téléphone, hauteur tactile.
+    expect(links[0].className).toContain('w-full');
+    expect(links[0].className).toContain('bg-brand-orange-dark');
+  });
+
+  it('les textes de la bannière viennent des réglages', () => {
+    render(
+      <HomeSections
+        data={{
+          ...DATA,
+          banner: {
+            title: 'Soldes d’été',
+            slogan: 'JUILLET',
+            text: 'Jusqu’à moins 30 %.',
+            ctaLabel: 'Voir les promos',
+            ctaHref: '/promos',
+          },
+        }}
+      />,
+    );
+    expect(
+      screen.getByRole('link', { name: 'Voir les promos' }),
+    ).toHaveAttribute('href', '/promos');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      'Soldes d’été',
+    );
+  });
+
+  it('livraison et paiement sont juste sous la bannière', () => {
+    render(<HomeSections data={DATA} />);
+    const banner = screen.getByRole('region', {
+      name: 'L’aventure commence ici.',
+    });
+    const promise = screen.getByRole('region', { name: 'Nos engagements' });
+    expect(
+      banner.compareDocumentPosition(promise) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(promise.previousElementSibling).toBe(banner);
+    expect(promise).toHaveTextContent('Livraison partout en Tunisie');
+    expect(promise).toHaveTextContent('Paiement à la livraison');
   });
 
   it('masque la section des promos sans aucune promotion', () => {
@@ -69,28 +140,52 @@ describe('page d’accueil', () => {
     expect(screen.queryByRole('list', { name: 'Promos du moment' })).toBeNull();
     // Le reste de la page est intact.
     expect(screen.getByText('Nouveautés')).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: 'Voir les promos' }),
-    ).toHaveAttribute('href', '/promos');
   });
 
-  it('la bannière est du texte, sans image', () => {
+  it('masque les meilleures ventes tant qu’il n’y en a pas', () => {
+    render(<HomeSections data={{ ...DATA, bestsellers: [] }} />);
+    expect(screen.queryByText('Meilleures ventes')).toBeNull();
+  });
+
+  it('masque les réseaux sociaux sans aucun lien', () => {
     render(<HomeSections data={DATA} />);
-    const banner = screen.getByRole('region', {
-      name: 'Tout pour la pêche en mer',
-    });
-    expect(within(banner).queryByRole('img')).toBeNull();
-    expect(banner.querySelector('img')).toBeNull();
+    expect(screen.queryByText('Suivez-nous')).toBeNull();
     expect(
-      within(banner).getByRole('link', { name: 'Nos techniques' }),
-    ).toHaveAttribute('href', '#techniques');
+      screen.queryByRole('list', { name: 'Nos réseaux sociaux' }),
+    ).toBeNull();
+  });
+
+  it('les réseaux sociaux : liens externes sûrs, un par réseau saisi', () => {
+    render(
+      <HomeSections
+        data={{
+          ...DATA,
+          social: {
+            facebook: 'https://www.facebook.com/lasirene',
+            instagram: null,
+            tiktok: 'https://www.tiktok.com/@lasirene',
+          },
+        }}
+      />,
+    );
+    const list = screen.getByRole('list', { name: 'Nos réseaux sociaux' });
+    const links = within(list).getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      'https://www.facebook.com/lasirene',
+      'https://www.tiktok.com/@lasirene',
+    ]);
+    for (const link of links) {
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+      expect(link).toHaveAttribute('target', '_blank');
+    }
+    expect(links[0]).toHaveAccessibleName('Facebook (nouvel onglet)');
   });
 
   it('seule la première image visible est prioritaire', () => {
     const { container } = render(<HomeSections data={DATA} />);
     const eager = container.querySelectorAll('img[fetchpriority="high"]');
     expect(eager).toHaveLength(1);
-    expect(eager[0]).toHaveAttribute('src', IMAGE['400']);
+    expect(eager[0]).toHaveAttribute('src', IMAGE['800']);
   });
 
   describe('bannière avec photos', () => {
@@ -117,12 +212,10 @@ describe('page d’accueil', () => {
         expect(image.getAttribute('srcset')).toContain('1600w');
       }
       const banner = screen.getByRole('region', {
-        name: 'Tout pour la pêche en mer',
+        name: 'L’aventure commence ici.',
       });
       expect(within(banner).queryByRole('img')).toBeNull();
-      expect(
-        within(banner).getByRole('link', { name: 'Voir les promos' }),
-      ).toBeInTheDocument();
+      expect(within(banner).getAllByRole('link')).toHaveLength(1);
     });
 
     it('la première photo est la seule image prioritaire', () => {
@@ -150,18 +243,19 @@ describe('page d’accueil', () => {
     });
   });
 
-  it('relie techniques, familles, marques et nouveautés', () => {
+  it('relie univers, marques et listes', () => {
     render(<HomeSections data={DATA} />);
     const href = (name: string | RegExp) =>
       screen.getByRole('link', { name }).getAttribute('href');
-    expect(href('Spinning')).toBe('/categorie/spinning');
-    expect(href('Cannes')).toBe('/categorie/cannes');
+    expect(href(/^Pêche/)).toBe('/univers/peche');
+    expect(href(/^Camping/)).toBe('/univers/camping');
+    expect(href(/^Plongée/)).toBe('/univers/plongee');
     expect(href(/^Akami$/)).toBe('/marque/akami');
     expect(
       screen
         .getAllByRole('link', { name: 'Voir tout' })
         .map((link) => link.getAttribute('href')),
-    ).toEqual(['/promos', '/categories', '/recherche?sort=newest']);
+    ).toEqual(['/produits?sort=newest', '/promos']);
   });
 
   it('une marque sans logo montre son initiale', () => {
@@ -172,11 +266,9 @@ describe('page d’accueil', () => {
     ).toBeNull();
   });
 
-  it('rappelle la réassurance, avec le numéro de la boutique', () => {
+  it('propose le numéro de la boutique dans les engagements', () => {
     render(<HomeSections data={DATA} phone="+21622345678" />);
     const promise = screen.getByRole('region', { name: 'Nos engagements' });
-    expect(promise).toHaveTextContent('Livraison partout en Tunisie');
-    expect(promise).toHaveTextContent('Paiement à la livraison');
     expect(
       within(promise).getByRole('link', { name: /Conseils par téléphone/ }),
     ).toHaveAttribute('href', 'tel:+21622345678');
@@ -193,14 +285,15 @@ describe('page d’accueil', () => {
     render(
       <HomeSections
         data={{
-          techniques: [],
-          families: [],
+          ...DATA,
+          universes: [],
           brands: [],
           newProducts: [],
           promotions: [],
+          bestsellers: [],
         }}
       />,
     );
-    expect(headings()).toEqual(['Tout pour la pêche en mer']);
+    expect(headings()).toEqual(['L’aventure commence ici.']);
   });
 });

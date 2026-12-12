@@ -160,4 +160,94 @@ test.describe('réglages affichés sur la boutique', () => {
       );
     }
   });
+
+  test('la bannière et les réseaux sociaux saisis apparaissent à l’accueil et dans le pied de page', async ({
+    page,
+    request,
+  }) => {
+    const headers = await session(request);
+    const read = async () =>
+      (await (
+        await request.get(`${E2E_API_URL}/api/admin/settings`, { headers })
+      ).json()) as AdminSettings;
+    const original = await read();
+    const save = async (changes: Record<string, unknown>) => {
+      const current = await read();
+      const { updatedAt, ...rest } = current;
+      const response = await request.put(`${E2E_API_URL}/api/admin/settings`, {
+        headers,
+        data: { ...rest, ...changes, updatedAt },
+      });
+      expect(response.status(), await response.text()).toBe(200);
+    };
+    try {
+      await save({
+        heroTitle: 'Soldes d’été',
+        heroSlogan: 'JUILLET',
+        heroText: 'Jusqu’à moins 30 %.',
+        heroCtaLabel: 'Voir les promos',
+        heroCtaHref: '/promos',
+        socialFacebook: 'https://www.facebook.com/lasirene',
+        socialInstagram: null,
+        socialTiktok: 'https://www.tiktok.com/@lasirene',
+      });
+      // Visible sans redémarrage : l'accueil suit les réglages.
+      await expect
+        .poll(
+          async () => {
+            await page.goto('/');
+            return page.getByRole('heading', { level: 1 }).innerText();
+          },
+          { timeout: 15_000 },
+        )
+        .toBe('Soldes d’été');
+      const banner = page.getByRole('region', { name: 'Soldes d’été' });
+      await expect(banner).toContainText('JUILLET');
+      await expect(banner.getByRole('link')).toHaveCount(1);
+      await expect(
+        banner.getByRole('link', { name: 'Voir les promos' }),
+      ).toHaveAttribute('href', '/promos');
+
+      // Réseaux : à l'accueil et dans le pied de page, liens externes sûrs.
+      for (const scope of [
+        page.getByRole('main'),
+        page.getByRole('contentinfo'),
+      ]) {
+        const links = scope
+          .getByRole('list', { name: 'Nos réseaux sociaux' })
+          .getByRole('link');
+        await expect(links).toHaveCount(2);
+        for (const name of ['Facebook', 'TikTok']) {
+          const link = scope.getByRole('link', {
+            name: `${name} (nouvel onglet)`,
+          });
+          await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+          await expect(link).toHaveAttribute('target', '_blank');
+          await expect(link).toHaveAttribute('href', /^https:\/\//);
+        }
+        await expect(
+          scope.getByRole('link', { name: 'Instagram (nouvel onglet)' }),
+        ).toHaveCount(0);
+      }
+    } finally {
+      await save(
+        Object.fromEntries(
+          Object.entries(original).filter(([key]) => key !== 'updatedAt'),
+        ),
+      );
+    }
+    // Remise à zéro : les textes d'origine, plus de réseaux.
+    await expect
+      .poll(
+        async () => {
+          await page.goto('/');
+          return page.getByRole('heading', { level: 1 }).innerText();
+        },
+        { timeout: 15_000 },
+      )
+      .toBe("L'aventure commence ici.");
+    await expect(
+      page.getByRole('list', { name: 'Nos réseaux sociaux' }),
+    ).toHaveCount(0);
+  });
 });

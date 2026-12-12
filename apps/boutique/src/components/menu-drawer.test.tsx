@@ -13,6 +13,7 @@ import { MenuContent } from './menu-drawer';
 afterEach(cleanup);
 
 const MENU: MenuData = {
+  universes: [],
   techniques: [
     {
       name: 'Spinning',
@@ -98,5 +99,72 @@ describe('contenu du tiroir', () => {
   it('masque « Appeler » sans numéro dans les réglages', () => {
     render(<MenuContent menu={MENU} onNavigate={() => {}} />);
     expect(screen.queryByRole('link', { name: 'Appeler' })).toBeNull();
+  });
+
+  describe('avec des univers', () => {
+    const WITH_UNIVERSES: MenuData = {
+      ...MENU,
+      universes: [
+        {
+          name: 'Pêche',
+          slug: 'peche',
+          families: [
+            {
+              name: 'Leurres',
+              slug: 'leurres',
+              children: [{ name: 'Turluttes', slug: 'turluttes' }],
+            },
+          ],
+          techniques: [{ name: 'Spinning', slug: 'spinning', image: null }],
+        },
+        {
+          name: 'Camping',
+          slug: 'camping',
+          families: [{ name: 'Tentes', slug: 'tentes', children: [] }],
+          techniques: [],
+        },
+        { name: 'Plongée', slug: 'plongee', families: [], techniques: [] },
+      ],
+    };
+
+    it('met les trois univers en premier, familles repliées', () => {
+      render(
+        withShop(<MenuContent menu={WITH_UNIVERSES} onNavigate={() => {}} />),
+      );
+      const menu = screen.getByRole('navigation', { name: 'Menu' });
+      const links = within(menu).getAllByRole('link');
+      expect(
+        links.slice(0, 3).map((link) => link.getAttribute('href')),
+      ).toEqual(['/univers/peche', '/univers/camping', '/univers/plongee']);
+      expect(within(menu).queryByRole('link', { name: 'Tentes' })).toBeNull();
+      expect(
+        within(menu).queryByRole('heading', { name: 'Techniques' }),
+      ).toBeNull();
+    });
+
+    it('chaque univers déplie ses familles ; Pêche ajoute ses techniques', () => {
+      render(
+        withShop(<MenuContent menu={WITH_UNIVERSES} onNavigate={() => {}} />),
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Familles de l’univers Camping' }),
+      );
+      expect(screen.getByRole('link', { name: 'Tentes' })).toHaveAttribute(
+        'href',
+        '/categorie/tentes',
+      );
+      expect(screen.queryByRole('link', { name: 'Spinning' })).toBeNull();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Familles de l’univers Pêche' }),
+      );
+      expect(screen.getByRole('link', { name: 'Spinning' })).toHaveAttribute(
+        'href',
+        '/categorie/spinning',
+      );
+      expect(screen.getByRole('link', { name: 'Leurres' })).toHaveAttribute(
+        'href',
+        '/categorie/leurres',
+      );
+    });
   });
 });

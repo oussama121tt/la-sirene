@@ -66,6 +66,14 @@ describe('Réglages de la boutique', () => {
       deliveryTimes: null,
       returnsPolicy: null,
       about: null,
+      banner: {
+        title: "L'aventure commence ici.",
+        slogan: 'PÊCHE • CAMPING • OUTDOOR',
+        text: 'Équipez vos passions, vivez vos aventures.',
+        ctaLabel: 'Découvrir nos produits',
+        ctaHref: '/produits',
+      },
+      social: { facebook: null, instagram: null, tiktok: null },
       shipping: { defaultFee: null, freeAbove: null, perGovernorate: {} },
     });
     expect(res.headers['cache-control']).toMatch(/max-age|s-maxage/);
@@ -180,6 +188,83 @@ describe('Réglages de la boutique', () => {
       await put(client, valid(await stamp())).expect(403);
     }
     await request(app.getHttpServer()).get('/api/admin/settings').expect(401);
+  });
+
+  describe('bannière de l’accueil et réseaux sociaux', () => {
+    it('les textes et le bouton se modifient, la boutique les lit', async () => {
+      await put(
+        admin,
+        valid(await stamp(), {
+          heroTitle: 'Nouveau titre',
+          heroCtaLabel: 'Voir les promos',
+          heroCtaHref: '/promos',
+          socialFacebook: 'https://www.facebook.com/lasirene',
+          socialInstagram: 'https://instagram.com/lasirene',
+        }),
+      ).expect(200);
+      const { body } = await request(app.getHttpServer())
+        .get('/api/settings')
+        .expect(200);
+      expect(body.banner).toMatchObject({
+        title: 'Nouveau titre',
+        slogan: 'PÊCHE • CAMPING • OUTDOOR',
+        ctaLabel: 'Voir les promos',
+        ctaHref: '/promos',
+      });
+      expect(body.social).toEqual({
+        facebook: 'https://www.facebook.com/lasirene',
+        instagram: 'https://instagram.com/lasirene',
+        tiktok: null,
+      });
+    });
+
+    it.each([
+      ['https://evil.example/x'],
+      ['//evil.example'],
+      ['/\\evil.example'],
+      ['/%2F/evil.example'],
+      ['javascript:alert(1)'],
+      ['promos'],
+      ['/api/orders'],
+      ['/admin/connexion'],
+      ['/promos x'],
+      ['/promos\tx'],
+    ])('refuse le lien du bouton %s', async (href) => {
+      await put(admin, valid(await stamp(), { heroCtaHref: href })).expect(400);
+    });
+
+    it('refuse un texte de bouton de plus de 30 caractères', async () => {
+      await put(
+        admin,
+        valid(await stamp(), { heroCtaLabel: 'x'.repeat(31) }),
+      ).expect(400);
+      await put(
+        admin,
+        valid(await stamp(), { heroCtaLabel: 'x'.repeat(30) }),
+      ).expect(200);
+    });
+
+    it.each([
+      ['socialFacebook', 'http://facebook.com/x'],
+      ['socialFacebook', 'https://instagram.com/x'],
+      ['socialFacebook', 'https://facebook.com.evil.example/x'],
+      ['socialInstagram', 'https://user:pass@instagram.com/x'],
+      ['socialInstagram', 'javascript:alert(1)'],
+      ['socialTiktok', 'https://tiktok.com:8443/@x'],
+      ['socialTiktok', 'tiktok.com/@x'],
+      ['socialTiktok', 'https://tiktok.com/@x y'],
+    ])('refuse %s = %s', async (key, value) => {
+      await put(admin, valid(await stamp(), { [key]: value })).expect(400);
+    });
+
+    it('un champ vidé revient à la valeur par défaut ou masqué', async () => {
+      await put(admin, valid(await stamp())).expect(200);
+      const { body } = await request(app.getHttpServer())
+        .get('/api/settings')
+        .expect(200);
+      expect(body.banner.title).toBe("L'aventure commence ici.");
+      expect(body.social.facebook).toBeNull();
+    });
   });
 
   describe('pages légales', () => {

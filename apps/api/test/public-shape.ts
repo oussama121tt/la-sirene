@@ -63,12 +63,17 @@ const FORBIDDEN = new Set([
 const ALLOWED_KEYS: Record<string, Set<string>> = {
   home: new Set([
     'hero',
-    'techniques',
-    'families',
+    'banner',
+    'social',
+    'universes',
     'brands',
     'newProducts',
     'promotions',
+    'bestsellers',
   ]),
+  banner: new Set(['title', 'slogan', 'text', 'ctaLabel', 'ctaHref']),
+  social: new Set(['facebook', 'instagram', 'tiktok']),
+  homeUniverse: new Set(['name', 'slug', 'image', 'productCount']),
   homeCategory: new Set(['name', 'slug', 'image']),
   imageUrls: new Set(['400', '800', '1600']),
   homeBrand: new Set(['name', 'slug', 'logo']),
@@ -119,7 +124,7 @@ const ALLOWED_KEYS: Record<string, Set<string>> = {
   formattedAttribute: new Set(['label', 'value']),
   axis: new Set(['key', 'label', 'options']),
   axisOption: new Set(['value', 'label']),
-  family: new Set(['name', 'slug', 'parents']),
+  family: new Set(['name', 'slug', 'parents', 'universe']),
   breadcrumb: new Set(['name', 'slug']),
   category: new Set([
     'type',
@@ -136,6 +141,7 @@ const ALLOWED_KEYS: Record<string, Set<string>> = {
     'type',
     'intro',
     'image',
+    'universe',
     'breadcrumbs',
     'children',
     'filters',
@@ -147,6 +153,7 @@ const ALLOWED_KEYS: Record<string, Set<string>> = {
   seo: new Set(['title', 'description']),
   search: new Set(['items', 'total', 'page', 'limit', 'facets']),
   facets: new Set([
+    'universes',
     'brands',
     'techniques',
     'subfamilies',
@@ -173,9 +180,15 @@ const ALLOWED_KEYS: Record<string, Set<string>> = {
 
 /** Les clés dont le contenu diffère d'une réponse à l'autre. */
 const NESTED_BY_KIND: Record<string, Record<string, string>> = {
-  home: { hero: 'imageUrls' },
+  home: {
+    hero: 'imageUrls',
+    banner: 'banner',
+    social: 'social',
+    universes: 'homeUniverse',
+  },
   search: { items: 'card', facets: 'facets' },
   facets: {
+    universes: 'facetEntry',
     brands: 'facetEntry',
     techniques: 'facetEntry',
     subfamilies: 'facetEntry',
@@ -218,6 +231,7 @@ export function assertPublicShape(
         brands: 'homeBrand',
         newProducts: 'card',
         promotions: 'card',
+        bestsellers: 'card',
         items: 'card',
         brand: 'homeBrand',
         image: 'image',
@@ -225,6 +239,7 @@ export function assertPublicShape(
         family: 'family',
         parents: 'breadcrumb',
         breadcrumbs: 'breadcrumb',
+        universe: 'breadcrumb',
         axes: 'axis',
         options: kind === 'axis' ? 'axisOption' : 'filterOption',
         attributesFormatted: 'formattedAttribute',

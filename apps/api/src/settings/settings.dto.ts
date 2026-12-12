@@ -11,6 +11,7 @@ import {
   ValidateBy,
 } from 'class-validator';
 import { toE164 } from '../common/phone.js';
+import { CTA_LABEL_MAX, isInternalLink, isSocialUrl } from './home-config.js';
 import { GOVERNORATES } from './governorates.js';
 
 const FEE_PATTERN = /^\d{1,6}(\.\d{1,3})?$/;
@@ -209,6 +210,79 @@ export class UpdateSettingsDto {
   @IsString()
   @MaxLength(30000, { message: 'Trop long : 30 000 caractères au maximum.' })
   cookiesText?: string | null;
+
+  // Bannière de l'accueil.
+  @IsOptional()
+  @Transform(plain)
+  @IsString()
+  @MaxLength(80, { message: 'Trop long : 80 caractères au maximum.' })
+  heroTitle?: string | null;
+
+  @IsOptional()
+  @Transform(plain)
+  @IsString()
+  @MaxLength(80, { message: 'Trop long : 80 caractères au maximum.' })
+  heroSlogan?: string | null;
+
+  @IsOptional()
+  @Transform(plain)
+  @IsString()
+  @MaxLength(200, { message: 'Trop long : 200 caractères au maximum.' })
+  heroText?: string | null;
+
+  @IsOptional()
+  @Transform(plain)
+  @IsString()
+  @MaxLength(30, { message: 'Le texte du bouton est limité à 30 caractères.' })
+  heroCtaLabel?: string | null;
+
+  @IsOptional()
+  @Transform(plain)
+  @ValidateBy({
+    name: 'heroCtaHref',
+    validator: {
+      validate: (value) => isInternalLink(value),
+      defaultMessage: () =>
+        'Lien interne invalide : une adresse du site qui commence par « / » (aucun lien externe).',
+    },
+  })
+  heroCtaHref?: string | null;
+
+  @IsOptional()
+  @Transform(plain)
+  @ValidateBy({
+    name: 'socialFacebook',
+    validator: {
+      validate: (value) => isSocialUrl('facebook', value),
+      defaultMessage: () =>
+        'Adresse Facebook invalide : https:// et le site du réseau uniquement.',
+    },
+  })
+  socialFacebook?: string | null;
+
+  @IsOptional()
+  @Transform(plain)
+  @ValidateBy({
+    name: 'socialInstagram',
+    validator: {
+      validate: (value) => isSocialUrl('instagram', value),
+      defaultMessage: () =>
+        'Adresse Instagram invalide : https:// et le site du réseau uniquement.',
+    },
+  })
+  socialInstagram?: string | null;
+
+  @IsOptional()
+  @Transform(plain)
+  @ValidateBy({
+    name: 'socialTiktok',
+    validator: {
+      validate: (value) => isSocialUrl('tiktok', value),
+      defaultMessage: () =>
+        'Adresse Tiktok invalide : https:// et le site du réseau uniquement.',
+    },
+  })
+  socialTiktok?: string | null;
 
   /** Nom du gouvernorat → montant. Seuls les 24 gouvernorats sont acceptés. */
   @IsOptional()

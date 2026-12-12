@@ -47,6 +47,12 @@ export class SearchQueryDto {
 
   @IsOptional()
   @Transform(list)
+  @ArrayMaxSize(5, { message: 'Cinq univers au maximum.' })
+  @Matches(SLUG, { each: true, message: 'Univers invalide.' })
+  universe?: string[];
+
+  @IsOptional()
+  @Transform(list)
   @ArrayMaxSize(20, { message: 'Vingt marques au maximum.' })
   @Matches(SLUG, { each: true, message: 'Marque invalide.' })
   brand?: string[];

@@ -10,6 +10,7 @@ import type {
   SearchData,
   SettingsData,
   SitemapData,
+  UniverseData,
 } from './types';
 import { withSameOriginMedia } from '../media';
 
@@ -51,7 +52,11 @@ async function api<T>(path: string, tags: string[]): Promise<T> {
   // Les images passent par la boutique (même adresse que la page).
   return withSameOriginMedia((await response.json()) as T);
 }
-export const getHome = () => api<HomeData>('/api/home', []);
+// L'accueil porte la bannière et les réseaux sociaux : il suit les réglages.
+export const getHome = () => api<HomeData>('/api/home', ['settings']);
+export const getUniverses = () => api<UniverseData[]>('/api/universes', []);
+export const getUniverse = (slug: string) =>
+  api<UniverseData>(`/api/universes/${encodeURIComponent(slug)}`, []);
 export const getCategories = () => api<CategoriesData>('/api/categories', []);
 export const getCategory = (slug: string) =>
   api<CategoryData>(`/api/categories/${encodeURIComponent(slug)}`, [

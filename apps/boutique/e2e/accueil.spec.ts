@@ -18,50 +18,52 @@ test.describe('page d’accueil', () => {
     });
     await expect(search).toBeVisible();
     await expect(search).toContainText('Rechercher une canne, une turlutte…');
-    // 2. La bannière : du texte (sans photo en base, le dégradé seul).
+    // 2. La bannière : du texte (sans photo en base, le dégradé seul) et
+    // UN SEUL bouton.
     const banner = page.getByRole('region', {
-      name: 'Tout pour la pêche en mer',
+      name: "L'aventure commence ici.",
     });
     await expect(
       banner.getByRole('heading', {
         level: 1,
-        name: 'Tout pour la pêche en mer',
+        name: "L'aventure commence ici.",
       }),
     ).toBeVisible();
+    await expect(banner).toContainText('PÊCHE • CAMPING • OUTDOOR');
     await expect(banner).toContainText(
-      'Livraison partout en Tunisie · Paiement à la livraison',
+      'Équipez vos passions, vivez vos aventures.',
     );
     await expect(banner.locator('img')).toHaveCount(0);
+    await expect(banner.getByRole('link')).toHaveCount(1);
+    const cta = banner.getByRole('link', { name: 'Découvrir nos produits' });
+    await expect(cta).toHaveAttribute('href', '/produits');
+    // Pleine largeur sur téléphone, assez haut pour le doigt.
+    const box = (await cta.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    const bannerBox = (await banner.boundingBox())!;
+    expect(box.width).toBeGreaterThan(bannerBox.width * 0.7);
+    // 3. Livraison et paiement, juste sous la bannière.
+    const promise = page.getByRole('region', { name: 'Nos engagements' });
+    await expect(promise).toContainText('Livraison partout en Tunisie');
+    await expect(promise).toContainText('Paiement à la livraison');
     await expect(
-      banner.getByRole('link', { name: 'Voir les promos' }),
-    ).toBeVisible();
-    await expect(
-      banner.getByRole('link', { name: 'Nos techniques' }),
-    ).toBeVisible();
-
-    // 3. Les techniques.
-    const techniques = page.getByRole('list', { name: 'Nos techniques' });
-    for (const name of [
-      'Spinning',
-      'Jigging',
-      'Surfcasting',
-      'Egging (calamar)',
+      promise.getByRole('link', { name: /Conseils par téléphone/ }),
+    ).toHaveAttribute('href', /^tel:\+216/);
+    expect((await promise.boundingBox())!.y).toBeGreaterThan(
+      bannerBox.y + bannerBox.height - 1,
+    );
+    // 4. Les trois univers, en grandes cartes.
+    const universes = page.getByRole('region', { name: 'Nos univers' });
+    for (const [name, slug] of [
+      ['Pêche', 'peche'],
+      ['Camping', 'camping'],
+      ['Plongée', 'plongee'],
     ]) {
-      await expect(techniques.getByRole('link', { name })).toHaveCount(1);
+      await expect(
+        universes.getByRole('link', { name: new RegExp(`^${name}`) }),
+      ).toHaveAttribute('href', `/univers/${slug}`);
     }
-    // 4. Les promos du moment, avec un prix barré.
-    await expect(
-      page.getByRole('heading', { name: 'Promos du moment' }),
-    ).toBeVisible();
-    const promos = page.getByRole('list', { name: 'Promos du moment' });
-    expect(await promos.getByRole('listitem').count()).toBeGreaterThan(0);
-    await expect(promos.locator('s').first()).toBeVisible();
-    // 5. Les familles : des cartes.
-    const families = page.getByRole('region', { name: 'Nos familles' });
-    for (const name of ['Cannes', 'Moulinets', 'Leurres', 'Bagagerie']) {
-      await expect(families.getByRole('link', { name })).toBeVisible();
-    }
-    // 6. Les nouveautés, avec leur lien.
+    // 5. Les nouveautés, avec leur lien.
     await expect(
       page.getByRole('heading', { name: 'Nouveautés' }),
     ).toBeVisible();
@@ -72,8 +74,15 @@ test.describe('page d’accueil', () => {
         .first(),
     ).toBeVisible();
     await expect(
-      page.getByRole('link', { name: 'Voir tout' }).nth(2),
-    ).toHaveAttribute('href', '/recherche?sort=newest');
+      page.getByRole('link', { name: 'Voir tout' }).first(),
+    ).toHaveAttribute('href', '/produits?sort=newest');
+    // 6. Les promos du moment, avec un prix barré.
+    await expect(
+      page.getByRole('heading', { name: 'Promos du moment' }),
+    ).toBeVisible();
+    const promos = page.getByRole('list', { name: 'Promos du moment' });
+    expect(await promos.getByRole('listitem').count()).toBeGreaterThan(0);
+    await expect(promos.locator('s').first()).toBeVisible();
     // 7. Les marques.
     const brands = page.getByRole('region', { name: 'Nos marques' });
     for (const name of ['Akami', 'Sele', 'DTD', 'Alcedo']) {
@@ -82,13 +91,13 @@ test.describe('page d’accueil', () => {
         `/marque/${name.toLowerCase()}`,
       );
     }
-    // 8. La réassurance.
-    const promise = page.getByRole('region', { name: 'Nos engagements' });
-    await expect(promise).toContainText('Livraison partout en Tunisie');
-    await expect(promise).toContainText('Paiement à la livraison');
+    // Sans ventes ni réseaux saisis : ces deux sections n'existent pas.
     await expect(
-      promise.getByRole('link', { name: /Conseils par téléphone/ }),
-    ).toHaveAttribute('href', /^tel:\+216/);
+      page.getByRole('heading', { name: 'Meilleures ventes' }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', { name: 'Suivez-nous' }),
+    ).toHaveCount(0);
   });
 
   test('la recherche mène à /recherche?q=', async ({ page }) => {
@@ -111,25 +120,32 @@ test.describe('page d’accueil', () => {
     ).toBeVisible();
   });
 
-  test('« Voir les promos » ouvre la page des promotions', async ({ page }) => {
-    await page.getByRole('link', { name: 'Voir les promos' }).click();
-    await expect(page).toHaveURL('/promos');
+  test('le bouton de la bannière ouvre la liste de tous les produits', async ({
+    page,
+  }) => {
+    await page.getByRole('link', { name: 'Découvrir nos produits' }).click();
+    await expect(page).toHaveURL('/produits');
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Promos' }),
+      page.getByRole('heading', { level: 1, name: 'Tous nos produits' }),
     ).toBeVisible();
+    // La vraie liste : des produits des trois univers, pas une page vide.
     await expect(
       page.getByRole('link', { name: /Canne/ }).first(),
     ).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: /Tente dôme 4 places/ }).first(),
+    ).toBeVisible();
   });
 
-  test('« Nos techniques » conduit à la rangée des techniques', async ({
-    page,
-  }) => {
-    await page.getByRole('link', { name: 'Nos techniques' }).first().click();
-    await expect(page).toHaveURL('/#techniques');
+  test('une carte d’univers ouvre sa page', async ({ page }) => {
+    await page
+      .getByRole('region', { name: 'Nos univers' })
+      .getByRole('link', { name: /^Camping/ })
+      .click();
+    await expect(page).toHaveURL('/univers/camping');
     await expect(
-      page.getByRole('list', { name: 'Nos techniques' }),
-    ).toBeInViewport();
+      page.getByRole('heading', { level: 1, name: 'Camping' }),
+    ).toBeVisible();
   });
 
   test('une seule image est prioritaire', async ({ page }) => {
@@ -137,7 +153,7 @@ test.describe('page d’accueil', () => {
     await expect(
       page.getByRole('heading', {
         level: 1,
-        name: 'Tout pour la pêche en mer',
+        name: "L'aventure commence ici.",
       }),
     ).toBeVisible();
     await expect(page.locator('main img').first()).toBeVisible();
@@ -159,11 +175,17 @@ test.describe('menu', () => {
     await expect.poll(async () => (await drawer.boundingBox())!.x).toBe(0);
     expect((await drawer.boundingBox())!.width).toBeLessThan(390);
 
-    for (const heading of ['Techniques', 'Familles', 'Marques']) {
-      await expect(
-        drawer.getByRole('heading', { name: heading }),
-      ).toBeVisible();
-    }
+    // Les trois univers viennent en premier, familles repliées.
+    const universes = drawer.getByRole('list', { name: 'Univers' });
+    await expect(universes.getByRole('link')).toHaveText([
+      'Pêche',
+      'Camping',
+      'Plongée',
+    ]);
+    await expect(
+      drawer.getByRole('heading', { name: 'Marques' }),
+    ).toBeVisible();
+    await expect(drawer.getByRole('link', { name: 'Spinning' })).toHaveCount(0);
     for (const link of [
       'Promos',
       'Livraison et paiement',
@@ -178,6 +200,15 @@ test.describe('menu', () => {
       '/marque/akami',
     );
 
+    // Pêche déplie ses familles et ses techniques ; Camping, les siennes.
+    await drawer
+      .getByRole('button', { name: 'Familles de l’univers Camping' })
+      .click();
+    await expect(drawer.getByRole('link', { name: 'Tentes' })).toBeVisible();
+    await expect(drawer.getByRole('link', { name: 'Spinning' })).toHaveCount(0);
+    await drawer
+      .getByRole('button', { name: 'Familles de l’univers Pêche' })
+      .click();
     await drawer.getByRole('link', { name: 'Spinning' }).click();
     await expect(page).toHaveURL('/categorie/spinning');
     await expect(
@@ -190,6 +221,9 @@ test.describe('menu', () => {
     await page.goto('/');
     await menuButton(page).click();
     const drawer = page.getByRole('dialog', { name: 'Menu' });
+    await drawer
+      .getByRole('button', { name: 'Familles de l’univers Pêche' })
+      .click();
     const toggle = drawer.getByRole('button', {
       name: 'Sous-familles de Leurres',
     });
@@ -243,7 +277,7 @@ test.describe('menu', () => {
 
     // Un toucher dans le tiroir ne le ferme pas.
     await menuButton(page).click();
-    await drawer.getByRole('heading', { name: 'Techniques' }).click();
+    await drawer.getByRole('heading', { name: 'Marques' }).click();
     await expect(drawer).toBeVisible();
   });
 });
@@ -261,7 +295,11 @@ test.describe('catégories', () => {
       page.getByRole('heading', { level: 1, name: 'Catégories' }),
     ).toBeVisible();
 
-    const techniques = page.getByRole('region', { name: 'Techniques' });
+    // Rangées par univers.
+    const peche = page.getByRole('region', { name: 'Pêche' });
+    await expect(page.getByRole('region', { name: 'Camping' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Plongée' })).toBeVisible();
+    const techniques = peche.getByRole('list').first();
     expect(await techniques.getByRole('link').count()).toBe(4);
     // Deux colonnes sur téléphone.
     const [first, second, third] = await Promise.all(
@@ -270,12 +308,11 @@ test.describe('catégories', () => {
     expect(Math.abs(first!.y - second!.y)).toBeLessThan(2);
     expect(third!.y).toBeGreaterThan(first!.y + 40);
 
-    const families = page.getByRole('region', { name: 'Familles' });
-    await expect(families.getByRole('link', { name: /Cannes/ })).toContainText(
+    await expect(peche.getByRole('link', { name: /Cannes/ })).toContainText(
       'produits',
     );
     // Les sous-familles sont sous leur famille.
-    const sub = families.getByRole('list', {
+    const sub = peche.getByRole('list', {
       name: 'Sous-familles de Leurres',
     });
     for (const name of ['Leurres de spinning', 'Jigs', 'Turluttes']) {
@@ -283,6 +320,17 @@ test.describe('catégories', () => {
         sub.getByRole('link', { name: new RegExp(name) }),
       ).toBeVisible();
     }
+    // Camping et Plongée ont leurs familles.
+    await expect(
+      page
+        .getByRole('region', { name: 'Camping' })
+        .getByRole('link', { name: /Tentes/ }),
+    ).toBeVisible();
+    await expect(
+      page
+        .getByRole('region', { name: 'Plongée' })
+        .getByRole('link', { name: /Palmes/ }),
+    ).toBeVisible();
   });
 
   test('l’onglet reste actif sur une page de catégorie', async ({ page }) => {
