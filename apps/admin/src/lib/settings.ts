@@ -17,6 +17,23 @@ export interface Settings {
   emailOrderCancelled: boolean;
   adminAlertEmail: string | null;
   maxOrderAmount: string | null;
+  legalName: string | null;
+  taxId: string | null;
+  tradeRegister: string | null;
+  legalEmail: string | null;
+  publisherName: string | null;
+  hostName: string | null;
+  hostAddress: string | null;
+  hostPhone: string | null;
+  returnDelay: string | null;
+  jurisdiction: string | null;
+  retentionOrders: string | null;
+  retentionAccounts: string | null;
+  retentionReviews: string | null;
+  cgvText: string | null;
+  mentionsText: string | null;
+  privacyText: string | null;
+  cookiesText: string | null;
   updatedAt: string;
 }
 

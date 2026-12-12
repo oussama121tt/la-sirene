@@ -882,5 +882,25 @@ model ShopSettings {
   // Anti-abus (4.3) : commande refusée au-delà de ce montant (vide = aucune
   // limite) ; vérifié après remise et frais de livraison.
   maxOrderAmount      Decimal? @db.Decimal(12, 3)
+  // Pages légales (étape L) : à remplir par le propriétaire ; une ligne des
+  // textes par défaut dont le champ est vide n'est pas affichée.
+  legalName String?
+  taxId String?
+  tradeRegister String?
+  legalEmail String?
+  publisherName String?
+  hostName String?
+  hostAddress String?
+  hostPhone String?
+  returnDelay String?
+  jurisdiction String?
+  retentionOrders String?
+  retentionAccounts String?
+  retentionReviews String?
+  // Texte de remplacement (Markdown simple) ; vide = texte par défaut.
+  cgvText String?
+  mentionsText String?
+  privacyText String?
+  cookiesText String?
   updatedAt           DateTime @updatedAt @db.Timestamptz(3)
 }

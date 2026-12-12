@@ -106,6 +106,109 @@ export class UpdateSettingsDto {
   @IsFee()
   maxOrderAmount?: string | null;
 
+  // Pages légales : informations à remplir, puis textes de remplacement.
+  @IsOptional()
+  @Transform(plain)
+  @IsString()
+  @MaxLength(300, { message: MAX_SHORT })
+  legalName?: string | null;
+
+  @IsOptional()
+  @Transform(plain)
+  @IsString()
+  @MaxLength(300, { message: MAX_SHORT })
+  taxId?: string | null;
+
+  @IsOptional()
+  @Transform(plain)
+  @IsString()
+  @MaxLength(300, { message: MAX_SHORT })
+  tradeRegister?: string | null;
+
+  @IsOptional()
+  @Transform(plain)
+  @IsString()
+  @MaxLength(300, { message: MAX_SHORT })
+  legalEmail?: string | null;
+
+  @IsOptional()
+  @Transform(plain)
+  @IsString()
+  @MaxLength(300, { message: MAX_SHORT })
+  publisherName?: string | null;
+
+  @IsOptional()
+  @Transform(plain)
+  @IsString()
+  @MaxLength(300, { message: MAX_SHORT })
+  hostName?: string | null;
+
+  @IsOptional()
+  @Transform(plain)
+  @IsString()
+  @MaxLength(300, { message: MAX_SHORT })
+  hostAddress?: string | null;
+
+  @IsOptional()
+  @Transform(plain)
+  @IsString()
+  @MaxLength(300, { message: MAX_SHORT })
+  hostPhone?: string | null;
+
+  @IsOptional()
+  @Transform(plain)
+  @IsString()
+  @MaxLength(300, { message: MAX_SHORT })
+  returnDelay?: string | null;
+
+  @IsOptional()
+  @Transform(plain)
+  @IsString()
+  @MaxLength(300, { message: MAX_SHORT })
+  jurisdiction?: string | null;
+
+  @IsOptional()
+  @Transform(plain)
+  @IsString()
+  @MaxLength(300, { message: MAX_SHORT })
+  retentionOrders?: string | null;
+
+  @IsOptional()
+  @Transform(plain)
+  @IsString()
+  @MaxLength(300, { message: MAX_SHORT })
+  retentionAccounts?: string | null;
+
+  @IsOptional()
+  @Transform(plain)
+  @IsString()
+  @MaxLength(300, { message: MAX_SHORT })
+  retentionReviews?: string | null;
+
+  @IsOptional()
+  @Transform(plain)
+  @IsString()
+  @MaxLength(30000, { message: 'Trop long : 30 000 caractères au maximum.' })
+  cgvText?: string | null;
+
+  @IsOptional()
+  @Transform(plain)
+  @IsString()
+  @MaxLength(30000, { message: 'Trop long : 30 000 caractères au maximum.' })
+  mentionsText?: string | null;
+
+  @IsOptional()
+  @Transform(plain)
+  @IsString()
+  @MaxLength(30000, { message: 'Trop long : 30 000 caractères au maximum.' })
+  privacyText?: string | null;
+
+  @IsOptional()
+  @Transform(plain)
+  @IsString()
+  @MaxLength(30000, { message: 'Trop long : 30 000 caractères au maximum.' })
+  cookiesText?: string | null;
+
   /** Nom du gouvernorat → montant. Seuls les 24 gouvernorats sont acceptés. */
   @IsOptional()
   @IsObject({ message: 'Frais par gouvernorat invalides.' })

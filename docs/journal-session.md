@@ -1265,4 +1265,22 @@ Les PR #33, #34, #35 héritent de ces causes ; leur CI n'a pas été attendue.
   prouvé par test, mais ce n'est donc peut-être pas la seule cause. Le message
   d'échec indique désormais ce que Mailpit a reçu (nombre de messages,
   destinataires) : à lire au prochain échec avant toute autre hypothèse.
-- **Reste à faire** : 1.2 (parcours e2e mobile complet), L, M, N.
+- **Bug du double ajout au panier (#37, fusionnée)** : cause = `add` appelait
+  `saveCart` et `notifyCartChanged` DANS la fonction passée à `setItems`, que
+  React exécute deux fois en mode strict (`cart-provider.tsx`). Correctif :
+  `itemsRef` synchrone et `commit()` hors de l'updater ; clic ignoré pendant
+  l'état « ajouté » ; tests unitaires en mode strict et e2e.
+- **Étape L, textes légaux** : modèles de `docs/legal/` relus et corrigés (retrait
+  de « camping et plongée », de la section plongée, du formulaire de contact et
+  des e-mails « de confirmation » qui n'existent pas ; cookies réels :
+  `customer_session` 30 jours, `csrf_token`, `panier`, `recherches-recentes`,
+  stockage de session de la commande). `scripts/legal-defaults.mjs` génère
+  `src/legal/default-texts.ts` depuis ces fichiers (un test échoue s'il est
+  périmé). Réglages : 13 champs à remplir + 4 textes de remplacement (ADMIN
+  seulement) ; `GET /api/legal/:page` ; une ligne dont un champ `[…]` est vide
+  est masquée, ainsi que le titre de section devenu vide. Rendu en blocs de
+  texte brut (jamais de HTML). Pages `/cgv`, `/mentions-legales`,
+  `/confidentialite`, `/cookies`, liens du pied de page, plan du site, test
+  anti-débordement. À faire par le propriétaire : remplir les champs et faire
+  relire par un juriste.
+- **Reste à faire** : 1.2 (parcours e2e mobile complet), M, N, chatbot.

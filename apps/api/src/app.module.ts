@@ -26,6 +26,7 @@ import { MediaModule } from './media/media.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ProductsModule } from './products/products.module.js';
+import { LegalModule } from './legal/legal.module.js';
 import { PublicCatalogModule } from './public-catalog/public-catalog.module.js';
 import { ReviewsModule } from './reviews/reviews.module.js';
 import { StatsModule } from './stats/stats.module.js';
@@ -77,6 +78,7 @@ import { SearchModule } from './search/search.module.js';
     ExcelModule,
     SearchModule,
     SettingsModule,
+    LegalModule,
     CartModule,
     OrdersModule,
     AccountModule,

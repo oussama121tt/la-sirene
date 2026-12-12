@@ -47,6 +47,8 @@ test('la page Réglages affiche ses sections', async () => {
   for (const title of [
     'La boutique',
     'Textes de la boutique',
+    'Pages légales',
+    'Textes des pages légales',
     'Frais de livraison',
     'E-mails envoyés aux clients',
     'Alertes pour l’équipe',
@@ -87,6 +89,20 @@ test('enregistre, puis relit les valeurs normalisées', async () => {
   await expect(
     page.getByRole('switch', { name: 'Commande annulée' }),
   ).toHaveAttribute('aria-checked', 'false');
+});
+
+test('les informations légales s’enregistrent et se relisent', async () => {
+  await page.getByLabel('Raison sociale').fill('Sirène SARL');
+  await page.getByLabel('Délai de retour').fill('7 jours');
+  await page.getByLabel('Conditions générales de vente').fill('## Mes CGV');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByText('Réglages enregistrés.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Raison sociale')).toHaveValue('Sirène SARL');
+  await expect(page.getByLabel('Délai de retour')).toHaveValue('7 jours');
+  await expect(page.getByLabel('Conditions générales de vente')).toHaveValue(
+    '## Mes CGV',
+  );
 });
 
 test('une modification faite ailleurs est refusée', async () => {

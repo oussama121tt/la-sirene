@@ -180,3 +180,15 @@ export interface AssociatedData {
     variantId: string | null;
   })[];
 }
+
+/** Une page légale : des blocs de texte brut, jamais du HTML. */
+export type LegalInline = { text: string; bold?: true };
+export type LegalBlock =
+  | { type: 'h3'; text: string }
+  | { type: 'p'; inline: LegalInline[] }
+  | { type: 'ul' | 'ol'; items: LegalInline[][] }
+  | { type: 'table'; head: string[]; rows: string[][] };
+export interface LegalData {
+  title: string;
+  blocks: LegalBlock[];
+}

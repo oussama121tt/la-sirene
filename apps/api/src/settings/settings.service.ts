@@ -27,6 +27,23 @@ export interface AdminSettings {
   emailOrderCancelled: boolean;
   adminAlertEmail: string | null;
   maxOrderAmount: string | null;
+  legalName: string | null;
+  taxId: string | null;
+  tradeRegister: string | null;
+  legalEmail: string | null;
+  publisherName: string | null;
+  hostName: string | null;
+  hostAddress: string | null;
+  hostPhone: string | null;
+  returnDelay: string | null;
+  jurisdiction: string | null;
+  retentionOrders: string | null;
+  retentionAccounts: string | null;
+  retentionReviews: string | null;
+  cgvText: string | null;
+  mentionsText: string | null;
+  privacyText: string | null;
+  cookiesText: string | null;
   updatedAt: Date;
 }
 
@@ -54,6 +71,23 @@ function adminView(row: ShopSettings): AdminSettings {
     emailOrderCancelled: row.emailOrderCancelled,
     adminAlertEmail: row.adminAlertEmail,
     maxOrderAmount: money(row.maxOrderAmount),
+    legalName: row.legalName,
+    taxId: row.taxId,
+    tradeRegister: row.tradeRegister,
+    legalEmail: row.legalEmail,
+    publisherName: row.publisherName,
+    hostName: row.hostName,
+    hostAddress: row.hostAddress,
+    hostPhone: row.hostPhone,
+    returnDelay: row.returnDelay,
+    jurisdiction: row.jurisdiction,
+    retentionOrders: row.retentionOrders,
+    retentionAccounts: row.retentionAccounts,
+    retentionReviews: row.retentionReviews,
+    cgvText: row.cgvText,
+    mentionsText: row.mentionsText,
+    privacyText: row.privacyText,
+    cookiesText: row.cookiesText,
     updatedAt: row.updatedAt,
   };
 }
@@ -133,11 +167,39 @@ export class SettingsService {
           emailOrderCancelled: dto.emailOrderCancelled,
           adminAlertEmail: dto.adminAlertEmail ?? null,
           maxOrderAmount: dto.maxOrderAmount ?? null,
+          legalName: dto.legalName ?? null,
+          taxId: dto.taxId ?? null,
+          tradeRegister: dto.tradeRegister ?? null,
+          legalEmail: dto.legalEmail ?? null,
+          publisherName: dto.publisherName ?? null,
+          hostName: dto.hostName ?? null,
+          hostAddress: dto.hostAddress ?? null,
+          hostPhone: dto.hostPhone ?? null,
+          returnDelay: dto.returnDelay ?? null,
+          jurisdiction: dto.jurisdiction ?? null,
+          retentionOrders: dto.retentionOrders ?? null,
+          retentionAccounts: dto.retentionAccounts ?? null,
+          retentionReviews: dto.retentionReviews ?? null,
+          cgvText: dto.cgvText ?? null,
+          mentionsText: dto.mentionsText ?? null,
+          privacyText: dto.privacyText ?? null,
+          cookiesText: dto.cookiesText ?? null,
         },
       });
       // Le journal garde les réglages publics et les choix, pas l'e-mail de l'équipe.
-      const { adminAlertEmail: _before, ...beforeLog } = adminView(before);
-      const { adminAlertEmail: _after, ...afterLog } = adminView(after);
+      const omitLong = <T extends AdminSettings>(view: T) => {
+        const {
+          adminAlertEmail: _mail,
+          cgvText: _a,
+          mentionsText: _b,
+          privacyText: _c,
+          cookiesText: _d,
+          ...rest
+        } = view;
+        return rest;
+      };
+      const beforeLog = omitLong(adminView(before));
+      const afterLog = omitLong(adminView(after));
       await writeAudit(tx, actor, 'settings.update', 'ShopSettings', ID, {
         before: beforeLog,
         after: afterLog,
