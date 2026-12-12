@@ -902,6 +902,15 @@ model ShopSettings {
   retentionOrders String?
   retentionAccounts String?
   retentionReviews String?
+  // Bannière de l'accueil et réseaux sociaux (vide = défaut / masqué).
+  heroTitle String?
+  heroSlogan String?
+  heroText String?
+  heroCtaLabel String?
+  heroCtaHref String?
+  socialFacebook String?
+  socialInstagram String?
+  socialTiktok String?
   // Texte de remplacement (Markdown simple) ; vide = texte par défaut.
   cgvText String?
   mentionsText String?
